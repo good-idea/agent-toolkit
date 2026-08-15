@@ -39,4 +39,6 @@ Create files in `./subtasks/` only when this task needs to be broken into indepe
 ## Postmortem
 
 **Models:** Run `/session` and record the models used.
-**Notes:** What went well, what was tricky, approximations made, and anything to improve next time.
+
+**Learnings:**
+<!-- If an LLM was used, review the session(s) associated with this worktree. Briefly assess their effectiveness, including what went wrong, how the work was steered back on track, and lessons for future workflows. -->
