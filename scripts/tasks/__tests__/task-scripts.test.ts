@@ -43,7 +43,7 @@ describe('task scripts', () => {
     expect(state.writes[0]?.markdown).not.toContain('priority')
   })
 
-  it('removes template-only HTML comments when generating a task', async () => {
+  it('preserves template guidance when generating a task', async () => {
     const { adapter, state } = createInMemoryTaskAdapter({
       template: `---
 id: '000'
@@ -71,7 +71,7 @@ Create files in \`./subtasks/\` only when needed.
 
     await createTask(adapter, { title: 'Generated task' })
 
-    expect(state.writes[0]?.markdown).not.toContain('<!--')
+    expect(state.writes[0]?.markdown).toContain('<!-- Template-only guidance -->')
     expect(state.writes[0]?.markdown).not.toContain(
       './subtasks/001-placeholder/SUBTASK.md'
     )

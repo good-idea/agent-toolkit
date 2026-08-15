@@ -105,7 +105,6 @@ export function renderTaskMarkdown(
   return template
     .replace(/^---\r?\n[\s\S]*?\r?\n---/m, renderFrontmatter(frontmatter))
     .replace(/^# \[Task Title\]$/m, `# ${title}`)
-    .replace(/<!--[\s\S]*?-->\r?\n?/g, '')
     .replace(/^- \[ \].*\]\(\.\/subtasks\/[^)\r\n]+\/SUBTASK\.md\)\r?\n?/gm, '')
 }
 

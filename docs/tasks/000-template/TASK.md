@@ -38,42 +38,11 @@ Create files in `./subtasks/` only when this task needs to be broken into indepe
 
 ## Postmortem
 
-**Models:** Run `/session` and record the models used.
+<!-- Run `/session` to get session information including models used and total cost -->
+
+**Models:**
+
+**Cost:**
 
 **Learnings:**
-<!-- If an LLM was used, review the session(s) associated with this worktree. Briefly assess their effectiveness, including what went wrong, how the work was steered back on track, and lessons for future workflows. -->
-
-<!--
-## Template Instructions
-
-This template provides a minimal starting point. Feel free to:
-
-### Add sections as needed:
-- **Dependencies** - Other work that must complete first
-- **Technical Details** - Architecture, design decisions
-- **Resources** - Links to designs, docs, or references
-- **Discussion** - Open questions, trade-offs
-- **Testing Strategy** - Specific test requirements
-- **Rollout Plan** - Deployment or migration steps
-
-### Remove sections that don't apply:
-- Small bugs might not need an Approach section
-- Simple features might not need subtask breakdown
-- Research items might not have clear Requirements
-
-### Keep it natural:
-- Write for both humans and agents
-- Focus on clarity over structure
-- Add detail where it helps, skip where it doesn't
-
-### Directory structure:
-```
-docs/tasks/001-feature-name/
-├── TASK.md           # This file
-└── subtasks/         # Optional, only if breaking down
-    ├── 001-subtask-name/
-    │   └── SUBTASK.md
-    └── 002-subtask-name/
-        └── SUBTASK.md
-```
--->
+<!-- If an LLM was used, review the session(s) associated with this worktree. Briefly assess their effectiveness, including what went wrong, how the work was steered back on track, and lessons for future workflows. Provide your notes as a bullet list. -->
