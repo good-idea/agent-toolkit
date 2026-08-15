@@ -9,5 +9,4 @@ Repository-maintenance scripts are grouped by workflow:
 
 These utilities have no `pnpm` alias and are invoked directly:
 
-- `node scripts/run-package-command.mjs <script-name>` — run a package script across configured workspace packages.
 - `bash scripts/get_service_port.sh dev` — read the configured development port from `web/.env`.

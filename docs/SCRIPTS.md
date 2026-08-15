@@ -21,13 +21,12 @@ pnpm lint
 pnpm test
 ```
 
-`pnpm test` runs both the Vitest task-script tests and the Node utility-script tests.
+`pnpm test` runs the Vitest task-script tests.
 
 ## Direct utilities
 
 Not every utility has a `pnpm` alias. Invoke these scripts directly:
 
 ```bash
-node scripts/run-package-command.mjs <script-name>
 bash scripts/get_service_port.sh dev
 ```
