@@ -1,6 +1,15 @@
 {
   "name": "agent-toolkit",
   "private": true,
+  "keywords": ["pi-package"],
+  "pi": {
+    "skills": ["./.agents/skills"],
+    "extensions": ["./extensions"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
   "type": "module",
   "packageManager": "pnpm@10.29.3",
   "scripts": {
