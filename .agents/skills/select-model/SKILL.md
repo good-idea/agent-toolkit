@@ -8,71 +8,74 @@ description: >
 
 # Select Model
 
-Use this skill to choose the right model before spawning a sub-agent or switching models for a new phase of work. The goal is **minimum cost for the required capability** — do not default to the most powerful model when a cheaper one is sufficient.
+Use this skill before spawning a sub-agent or switching models for a new phase of work. Choose the minimum-cost model with the capability the work requires.
 
 ## Model tiers
 
-| Tier           | Fuzzy name | Anthropic example   | OpenAI example      | Best for                                                                                                              |
-| -------------- | ---------- | ------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Flagship**   | `sol`      | `claude-opus-4-5`   | `gpt-5.6` (sol)     | Complex reasoning, architecture design, multi-step synthesis, ambiguous requirements, final review of critical output |
-| **Balanced**   | `terra`    | `claude-sonnet-4-5` | `gpt-5.6` (terra)   | Most implementation work, code generation, visual analysis, moderate complexity sub-agents                            |
-| **Fast/cheap** | `luna`     | `claude-haiku-4-5`  | `gpt-5.6` (luna)    | Simple lookups, grep-and-report, file reads, repetitive mechanical transforms, browser automation loops               |
+Use only these scoped model IDs. Prefer the same provider family as the calling model unless the user requests a provider or the current family lacks the required tier.
 
-> Prefer fuzzy names (`sol`, `terra`, `luna`) so this skill stays stable across model releases. Use full model IDs only when you need a specific version.
+| Tier | Claude Bridge | OpenAI Codex | Best for |
+|---|---|---|---|
+| **Mega** | `claude-bridge/claude-fable-5` | `openai-codex/gpt-6-astra` | Exceptional complexity, judgment, or large-scope planning when flagship is insufficient |
+| **Flagship** | `claude-bridge/claude-opus-5` | `openai-codex/gpt-5.6-sol` | Architecture, ambiguous requirements, critical synthesis and review |
+| **Balanced** | `claude-bridge/claude-sonnet-5` | `openai-codex/gpt-5.6-terra` | Most implementation, analysis, and moderate-complexity agent work |
+| **Fast/cheap** | `claude-bridge/claude-haiku-4-5` | `openai-codex/gpt-5.6-luna` | Lookups, structured extraction, repetitive work, and bounded automation |
+
+Do not substitute stale aliases or provider-specific fallback models. If an ID is unavailable, report that rather than silently changing provider families.
 
 ## Decision guide
 
-### Use **Fast/cheap** (`luna`) when the agent will:
+### Use **Fast/cheap** when the agent will:
 
 - Read files and report structured findings without synthesis
-- Run a single CLI command and return stdout
-- Perform repetitive mechanical work (e.g., check off items, append log lines)
-- Drive Playwright sessions (browser automation loops)
+- Run a simple command and return its output
+- Perform repetitive mechanical work
+- Drive browser automation loops
 - Parse and extract data from a known format
 
-### Use **Balanced** (`terra`) when the agent will:
+### Use **Balanced** when the agent will:
 
 - Write or refactor code
-- Perform visual diff analysis or image comparison
-- Execute a multi-step sub-task with moderate judgment
-- Investigate an unfamiliar codebase section
+- Perform visual analysis
+- Execute a multi-step subtask with moderate judgment
+- Investigate an unfamiliar codebase area
 - Orchestrate a small number of sequential steps
 
-### Use **Flagship** (`sol`) when the agent will:
+### Use **Flagship** when the agent will:
 
 - Design or review architecture
 - Resolve ambiguous requirements or conflicting constraints
-- Perform the final human-facing review / approval synthesis
-- Handle a task with a human-set estimate ≥ 8
-- Work on security, accessibility, or correctness-critical code paths
+- Perform final review of critical output
+- Handle security, accessibility, or correctness-critical work
+- Coordinate a task with a human-set estimate of 8 or greater
+
+### Use **Mega** when:
+
+- Flagship is demonstrably insufficient for the reasoning or context demands
+- The work has unusually high stakes or breadth
+- The user has approved the heavier model usage
 
 ## Thinking level
 
 If the selected model supports extended thinking, set it explicitly:
 
-| Scenario                               | `thinking` value  |
-| -------------------------------------- | ----------------- |
-| Routine work                           | `off` or omit     |
-| Implementation with non-trivial logic  | `low` or `medium` |
-| Architecture / complex synthesis       | `high`            |
-| Debugging a subtle correctness problem | `high` or `xhigh` |
+| Scenario | `thinking` value |
+|---|---|
+| Routine work | `off` or omit |
+| Implementation with non-trivial logic | `low` or `medium` |
+| Architecture or complex synthesis | `high` |
+| Subtle correctness debugging | `high` |
+| Exceptional complexity after user approval | `xhigh` |
 
 ## Practical rules
 
-- **Never upgrade unnecessarily.** If **Fast/cheap** is sufficient, use it. Token cost compounds fast across many sub-agents.
-- **Match model to output complexity, not input complexity.** A large codebase lookup is still **Fast/cheap** work if the answer is a list of file paths.
-- **Escalate within a task, not upfront.** Start with **Balanced** for implementation sub-agents; escalate a specific sub-agent to **Flagship** only when it encounters genuinely hard decisions.
-- When in doubt, default to **Balanced**.
+- **Stay in the provider family.** Match the calling model's provider unless instructed otherwise or that family lacks the required tier.
+- **Never upgrade unnecessarily.** Cost compounds across sub-agents.
+- **Match the model to output complexity, not input size.** A large lookup can still be Fast/cheap work.
+- **Escalate within a task, not upfront.** Start at Balanced for implementation and escalate only when concrete difficulty requires it.
+- **Default to Balanced** when requirements do not clearly indicate another tier.
+- **Record the choice.** When orchestrating, identify the selected model and why its tier fits the assigned role.
 
-## Using this skill
+## Permission rule
 
-Read this file at the start of any orchestration phase where you will spawn multiple sub-agents. Apply the decision guide per sub-agent role, then record your choices in your reasoning before spawning.
-
-Example reasoning pattern:
-
-```
-- Audit sub-agents (read + report): luna
-- Implementation sub-agents (write code): terra
-- Final review + commit summary: terra
-- Architecture decision (blocking ambiguity): sol
-```
+Ask the user before using a **Mega** or **Flagship** model or `xhigh` thinking. Approval for one assignment does not imply blanket approval for unrelated heavy usage.

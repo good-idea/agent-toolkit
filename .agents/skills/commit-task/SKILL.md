@@ -14,7 +14,7 @@ Use this skill to verify a human-approved implementation, commit it, and mark th
 
 - [`task`](../task/SKILL.md) — canonical task rules, status values, and PR workflow
 - [`execute-task`](../execute-task/SKILL.md) — direct implementation
-- [`orchestrate-task`](../orchestrate-task/SKILL.md) — orchestrated implementation
+- [`orchestrate`](../orchestrate/SKILL.md) — orchestrated implementation
 
 ## 1. Read the task
 

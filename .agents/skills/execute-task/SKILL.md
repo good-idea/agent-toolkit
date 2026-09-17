@@ -2,7 +2,7 @@
 name: execute-task
 description: >
   Reads the current TASK file and begins implementation. For complex tasks
-  (estimate ≥ 8, or many subtasks), delegates to the orchestrate-task skill
+  (estimate ≥ 8, or many subtasks), delegates to the orchestrate skill
   instead. The executing agent does the work directly.
 ---
 
@@ -13,7 +13,7 @@ Use this skill when asked to implement, run, start, or execute a task. It covers
 ## Related skills
 
 - [`task` skill](../task/SKILL.md) — canonical rules for task frontmatter, status values, scripts, estimates
-- [`orchestrate-task` skill](../orchestrate-task/SKILL.md) — use instead when the task is large or has multiple independent subtasks
+- [`orchestrate` skill](../orchestrate/SKILL.md) — use instead when the task is large or has multiple independent subtasks
 - [`commit-task` skill](../commit-task/SKILL.md) — run after implementation to wrap up and commit
 - [`select-model` skill](../select-model/SKILL.md) — use when spawning sub-agents to pick the right model
 
@@ -35,7 +35,7 @@ find docs/tasks/<NNN-name>/subtasks -name "SUBTASK.md" | sort
 
 ## Step 2 — Decide: execute or orchestrate?
 
-**Escalate to `orchestrate-task`** if any of these are true:
+**Escalate to `orchestrate`** if any of these are true:
 
 - A human-set task `estimate` is 8 or greater
 - There are 3 or more independent subtasks that could run in parallel
