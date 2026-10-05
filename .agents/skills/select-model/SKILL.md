@@ -12,16 +12,25 @@ Use this skill before spawning a sub-agent or switching models for a new phase o
 
 ## Model tiers
 
-Use only these scoped model IDs. Prefer the same provider family as the calling model unless the user requests a provider or the current family lacks the required tier.
+Model IDs and lineups change frequently. Never hardcode or assume an ID — always resolve the current scoped list first.
 
-| Tier | Claude Bridge | OpenAI Codex | Best for |
-|---|---|---|---|
-| **Mega** | `claude-bridge/claude-fable-5` | `openai-codex/gpt-6-astra` | Exceptional complexity, judgment, or large-scope planning when flagship is insufficient |
-| **Flagship** | `claude-bridge/claude-opus-5` | `openai-codex/gpt-5.6-sol` | Architecture, ambiguous requirements, critical synthesis and review |
-| **Balanced** | `claude-bridge/claude-sonnet-5` | `openai-codex/gpt-5.6-terra` | Most implementation, analysis, and moderate-complexity agent work |
-| **Fast/cheap** | `claude-bridge/claude-haiku-4-5` | `openai-codex/gpt-5.6-luna` | Lookups, structured extraction, repetitive work, and bounded automation |
+1. Run `/list-available-models` (or inspect `ctx.scopedModels`) to get the live list of full model IDs (`provider/model-id`) currently enabled.
+2. Group the results by provider prefix (e.g. `claude-bridge/...`, `openai-codex/...`).
+3. Within each provider group, rank the models from cheapest/lightest to most expensive/capable. Use whatever signal is available — known naming conventions (e.g. haiku < sonnet < opus < fable for Claude; mini/luna < sol/terra < astra for Codex), or relative cost/context-window data from the model registry if names are unfamiliar. When genuinely unsure how two models in the same family rank, ask the user rather than guessing.
+4. Map the ranked positions to tiers:
 
-Do not substitute stale aliases or provider-specific fallback models. If an ID is unavailable, report that rather than silently changing provider families.
+| Tier | Position within provider group | Best for |
+|---|---|---|
+| **Mega** | Most expensive/capable, only if a distinct top tier exists above flagship | Exceptional complexity, judgment, or large-scope planning when flagship is insufficient |
+| **Flagship** | Second-highest | Architecture, ambiguous requirements, critical synthesis and review |
+| **Balanced** | Middle | Most implementation, analysis, and moderate-complexity agent work |
+| **Fast/cheap** | Cheapest/lightest | Lookups, structured extraction, repetitive work, and bounded automation |
+
+Prefer the same provider family as the calling model unless the user requests a provider or the current family lacks the required tier. Only use IDs present in the live `/list-available-models` output — never substitute a remembered or guessed ID.
+
+### Provider fallback on failure
+
+If a sub-agent invocation fails due to a provider error, outage, or subscription/usage rate limit, retry once with the equivalent tier from a different provider family in the scoped list (e.g. swap `claude-bridge` for `openai-codex`) before giving up. Report which provider ultimately served the request. If no other provider offers that tier, report the failure rather than silently downgrading tiers.
 
 ## Decision guide
 
@@ -75,6 +84,7 @@ If the selected model supports extended thinking, set it explicitly:
 - **Escalate within a task, not upfront.** Start at Balanced for implementation and escalate only when concrete difficulty requires it.
 - **Default to Balanced** when requirements do not clearly indicate another tier.
 - **Record the choice.** When orchestrating, identify the selected model and why its tier fits the assigned role.
+- **Fail over across providers, not tiers.** On provider errors or rate limits, switch provider family before dropping to a lower tier.
 
 ## Permission rule
 
