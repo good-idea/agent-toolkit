@@ -15,6 +15,24 @@ See `docs/SKILLS.md` for an overview. The key starting points:
 - **Committing & closing** → `.agents/skills/commit-task/SKILL.md`
 - **Full task lifecycle** → `.agents/skills/task/SKILL.md`
 
+## CodeMode and classifiers
+
+When available, use CodeMode to batch independent tool calls and filter
+large results before returning them to your context. Discover unfamiliar
+tools with `searchTools()` and `describeTool()`; MCP tools are callable
+through `tools` too. Await all calls and preserve relevant evidence and errors.
+
+For bounded semantic questions—such as relevance, triage, or routing
+suggestions—consider Jev through `models.classify()`. Discover authenticated
+models with `models.getAvailableOfType("classifier", "typesafe")`.
+Use explicit criteria, check `stopReason`, and treat probabilities as
+estimates, not guarantees. Prefer deterministic checks for exact conditions.
+
+Classifiers are advisory, not substitutes for tests, user approval, or
+open-ended investigation. Use sub-agents when work needs independent
+reasoning and context. Start with a simple script or prompt; introduce
+a reusable skill or workflow only when repeated use warrants it.
+
 ## Working in worktrees
 
 If you are running inside a worktree (`worktrees/<NNN>-<slug>/`), work only within this directory. Do not push, merge, or remove the worktree unless explicitly instructed.
