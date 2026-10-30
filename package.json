@@ -26,7 +26,7 @@
     "wt:wrap": "bash ./scripts/worktree/wt-wrap.sh",
     "build": "tsc -p tsconfig.web.json",
     "build:watch": "tsc -p tsconfig.web.json --watch",
-    "test": "vitest run --project tasks",
+    "test": "vitest run",
     "test:all": "pnpm test",
     "type-check": "tsc --noEmit",
     "lint": "echo 'Configure lint for your project (e.g. eslint .)'",

@@ -1,9 +1,11 @@
 ---
 name: select-model
 description: >
-  A skill agents can use to pick the appropriate model for a particular piece
-  of work. Covers cost/capability trade-offs, task complexity signals, and
-  recommended defaults for common sub-agent roles.
+  Required before every sub-agent launch or model switch, including when
+  the user explicitly requests delegation. Read this skill before calling
+  subagent: resolve available models, select the minimum-cost capable model,
+  obtain any required approval, and explicitly set the model argument.
+  Never rely on implicit or inherited model defaults.
 ---
 
 # Select Model
@@ -14,19 +16,19 @@ Use this skill before spawning a sub-agent or switching models for a new phase o
 
 Model IDs and lineups change frequently. Never hardcode or assume an ID — always resolve the current scoped list first.
 
-1. Run `/list-available-models` (or inspect `ctx.scopedModels`) to get the live list of full model IDs (`provider/model-id`) currently enabled.
+1. Call the `list_available_models` tool (discover it through tool search if necessary) to get the live scoped, authenticated IDs (`provider/model-id`). `/list-available-models` is the human-facing equivalent; `ctx.scopedModels` is an extension API, not agent-accessible state. If the tool is unavailable or returns an empty list, stop and ask the user. Never substitute the full registry, CLI model listing, or CodeMode's `models.getAvailableOfType("chat")`: authenticated does not mean scoped.
 2. Group the results by provider prefix (e.g. `claude-bridge/...`, `openai-codex/...`).
 3. Within each provider group, rank the models from cheapest/lightest to most expensive/capable. Use whatever signal is available — known naming conventions (e.g. haiku < sonnet < opus < fable for Claude; mini/luna < sol/terra < astra for Codex), or relative cost/context-window data from the model registry if names are unfamiliar. When genuinely unsure how two models in the same family rank, ask the user rather than guessing.
 4. Map the ranked positions to tiers:
 
-| Tier | Position within provider group | Best for |
-|---|---|---|
-| **Mega** | Most expensive/capable, only if a distinct top tier exists above flagship | Exceptional complexity, judgment, or large-scope planning when flagship is insufficient |
-| **Flagship** | Second-highest | Architecture, ambiguous requirements, critical synthesis and review |
-| **Balanced** | Middle | Most implementation, analysis, and moderate-complexity agent work |
-| **Fast/cheap** | Cheapest/lightest | Lookups, structured extraction, repetitive work, and bounded automation |
+| Tier           | Position within provider group                                            | Best for                                                                                |
+| -------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Mega**       | Most expensive/capable, only if a distinct top tier exists above flagship | Exceptional complexity, judgment, or large-scope planning when flagship is insufficient |
+| **Flagship**   | Second-highest                                                            | Architecture, ambiguous requirements, critical synthesis and review                     |
+| **Balanced**   | Middle                                                                    | Most implementation, analysis, and moderate-complexity agent work                       |
+| **Fast/cheap** | Cheapest/lightest                                                         | Lookups, structured extraction, repetitive work, and bounded automation                 |
 
-Prefer the same provider family as the calling model unless the user requests a provider or the current family lacks the required tier. Only use IDs present in the live `/list-available-models` output — never substitute a remembered or guessed ID.
+Prefer the same provider family as the calling model unless the user requests a provider or the current family lacks the required tier. Only use IDs present in the live `list_available_models` tool output — never substitute a remembered or guessed ID. Recheck immediately before dispatch, including retries and resumes, and pass the exact full ID explicitly. Do not use fuzzy names. If an agent configuration locks a different model, do not launch it; ask the user to change the configuration. The separate `subagent-model-guard` extension checks requested IDs, but cannot guarantee what a third-party extension selects internally.
 
 ### Provider fallback on failure
 
@@ -68,13 +70,13 @@ If a sub-agent invocation fails due to a provider error, outage, or subscription
 
 If the selected model supports extended thinking, set it explicitly:
 
-| Scenario | `thinking` value |
-|---|---|
-| Routine work | `off` or omit |
-| Implementation with non-trivial logic | `low` or `medium` |
-| Architecture or complex synthesis | `high` |
-| Subtle correctness debugging | `high` |
-| Exceptional complexity after user approval | `xhigh` |
+| Scenario                                   | `thinking` value  |
+| ------------------------------------------ | ----------------- |
+| Routine work                               | `off` or omit     |
+| Implementation with non-trivial logic      | `low` or `medium` |
+| Architecture or complex synthesis          | `high`            |
+| Subtle correctness debugging               | `high`            |
+| Exceptional complexity after user approval | `xhigh`           |
 
 ## Practical rules
 
