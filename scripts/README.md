@@ -3,9 +3,3 @@
 Repository-maintenance scripts are grouped by workflow:
 
 - [Task scripts](./tasks/README.md) — task creation, updates, validation, and listing (`pnpm task:*`).
-
-## Direct utilities
-
-These utilities have no `pnpm` alias and are invoked directly:
-
-- `bash scripts/get_service_port.sh dev` — read the configured development port from `web/.env`.

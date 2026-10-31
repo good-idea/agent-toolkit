@@ -19,15 +19,12 @@
     "task:validate": "tsx ./scripts/tasks/validate-task.ts",
     "task:validate-all": "tsx ./scripts/tasks/validate-all.ts",
     "task:fix-order": "tsx ./scripts/tasks/fix-order.ts",
-    "build": "tsc -p tsconfig.web.json",
-    "build:watch": "tsc -p tsconfig.web.json --watch",
     "test": "vitest run",
     "test:all": "pnpm test",
     "type-check": "tsc --noEmit && tsc -p tsconfig.session-tags.json && tsc -p tsconfig.scoped-models.json",
     "lint": "prettier --check \"extensions/session-tags/**/*.ts\" extensions/session-tags/README.md .pi/session-settings.json vitest.config.ts tsconfig.session-tags.json extensions/tests/scoped-models.test.ts tsconfig.scoped-models.json",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "serve": "pnpm --filter web serve"
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.0.0",
