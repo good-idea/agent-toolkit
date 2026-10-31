@@ -54,7 +54,7 @@ The postmortem belongs in the task document body under `## Postmortem`, never in
 
 ## Wrap this worktree
 
-When asked to wrap a worktree, work **inside that worktree directory**. `wt:wrap` requires a completed task and a clean worktree, so use this order:
+When asked to wrap a worktree, work **inside that worktree directory** and use the manual workflow below. Do not push, merge, or remove the worktree unless explicitly instructed.
 
 ### 1. Review and obtain human approval
 
@@ -75,15 +75,20 @@ git commit -m "docs: mark task <NNN> completed"
 
 Record any postmortem content in the `## Postmortem` body before committing. Do not place it in frontmatter.
 
-### 3. Run normal preflight
+### 3. Run manual preflight
+
+Confirm the task is completed and `git status --short` is empty, then check mergeability and run the standard checks:
 
 ```bash
-pnpm wt:wrap
+git status --short
+git fetch origin main
+git merge-tree --write-tree origin/main HEAD
+pnpm type-check
+pnpm lint
+pnpm test
 ```
 
-The script reads `.worktree-info`; it does not push, create a PR, or merge. It confirms that the task is completed, the worktree is clean, the branch can merge into `origin/main` using `git merge-tree`, and `pnpm type-check`, `pnpm lint`, and `pnpm test` pass.
-
-Use `pnpm wt:wrap -- --allow-incomplete` only for an explicitly requested early diagnostic. It does not replace human approval or the normal completed-task preflight.
+Stop if the worktree is dirty, mergeability fails, or any check fails. Report outstanding issues before proceeding. These checks do not push, create a PR, or merge into the current branch.
 
 ### 4. Write the PR description
 

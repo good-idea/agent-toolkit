@@ -3,7 +3,6 @@
 Repository-maintenance scripts are grouped by workflow:
 
 - [Task scripts](./tasks/README.md) — task creation, updates, validation, and listing (`pnpm task:*`).
-- [Worktree scripts](./worktree/README.md) — task worktree lifecycle (`pnpm wt:*`).
 
 ## Direct utilities
 

@@ -1,7 +1,7 @@
 import type {
   TaskDocumentInput,
   TaskScriptAdapter,
-  TaskTreeNode,
+  TaskTreeNode
 } from '../ports.js'
 
 export type InMemoryTaskAdapterOptions = {
@@ -35,7 +35,7 @@ export function createInMemoryTaskAdapter(
     }>,
     taskDirectories: [...(options.taskDirectories ?? [])],
     documents: [...(options.documents ?? [])],
-    taskTree: options.taskTree ?? [],
+    taskTree: options.taskTree ?? []
   }
 
   const adapter: TaskScriptAdapter = {
@@ -45,18 +45,8 @@ export function createInMemoryTaskAdapter(
     async listTaskDirectories() {
       return [...state.taskDirectories]
     },
-    allocateTaskId(existingTaskDirectories: string[]) {
-      const nextId =
-        existingTaskDirectories.reduce((maximum, directory) => {
-          const match = /^(\d{3})-/.exec(directory.split('/').at(-1) ?? '')
-          if (!match) {
-            return maximum
-          }
-
-          return Math.max(maximum, Number(match[1]))
-        }, 0) + 1
-
-      return String(nextId).padStart(3, '0')
+    allocateTaskId() {
+      return '042'
     },
     async readTaskTemplate() {
       return options.template ?? DEFAULT_TEMPLATE
@@ -66,7 +56,7 @@ export function createInMemoryTaskAdapter(
       state.writes.push({
         taskDirectoryName,
         markdown: taskMarkdown,
-        taskFilePath,
+        taskFilePath
       })
       state.taskDirectories.push(`docs/tasks/${taskDirectoryName}`)
       return taskFilePath
@@ -89,7 +79,7 @@ export function createInMemoryTaskAdapter(
     },
     async loadTaskTree() {
       return state.taskTree
-    },
+    }
   }
 
   return { adapter, state }

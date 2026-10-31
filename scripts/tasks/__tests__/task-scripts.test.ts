@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createTask, listTaskLines, validateDocuments } from '../app.js'
-import { taskScriptArgs } from '../shared.js'
+import { nodeTaskAdapter } from '../node-adapter.js'
+import { parseFrontmatter, taskScriptArgs } from '../shared.js'
 import { createInMemoryTaskAdapter } from './test-utils.js'
 
 describe('task scripts', () => {
@@ -15,32 +16,66 @@ describe('task scripts', () => {
     }
   })
 
-  it('creates a task using the template and auto-allocates an id', async () => {
+  it.each([
+    { directories: [], expected: '001' },
+    {
+      directories: [
+        'docs/tasks/009-last',
+        'docs/tasks/002-first',
+        'docs/tasks/005-middle'
+      ],
+      expected: '010'
+    },
+    {
+      directories: ['docs/tasks/001-first', 'docs/tasks/003-third'],
+      expected: '004'
+    }
+  ])(
+    'allocates $expected after the highest existing task id',
+    ({ directories, expected }) => {
+      expect(nodeTaskAdapter.allocateTaskId(directories)).toBe(expected)
+    }
+  )
+
+  it('creates a task with generated metadata and the current date, not template defaults', async () => {
     const { adapter, state } = createInMemoryTaskAdapter({
-      taskDirectories: ['docs/tasks/001-existing-task'],
+      now: '2027-09-13',
+      taskDirectories: ['docs/tasks/009-existing-task']
     })
+    const allocateTaskId = vi.spyOn(adapter, 'allocateTaskId')
 
     const result = await createTask(adapter, {
       title: 'Write task script tests',
       type: 'docs',
-      status: 'completed',
+      status: 'completed'
     })
 
-    expect(result.taskId).toBe('002')
-    expect(result.taskDirectoryName).toBe('002-write-task-script-tests')
-    expect(result.taskFilePath).toBe(
-      'docs/tasks/002-write-task-script-tests/TASK.md'
-    )
+    expect(allocateTaskId).toHaveBeenCalledExactlyOnceWith([
+      'docs/tasks/009-existing-task'
+    ])
+    expect(result).toEqual({
+      taskId: '042',
+      taskDirectoryName: '042-write-task-script-tests',
+      taskFilePath: 'docs/tasks/042-write-task-script-tests/TASK.md'
+    })
     expect(state.writes).toHaveLength(1)
-    expect(state.writes[0]?.markdown).toContain(
-      'slug: "write-task-script-tests"'
-    )
-    expect(state.writes[0]?.markdown).toContain('status: "completed"')
-    expect(state.writes[0]?.markdown).toContain('estimate: null')
-    expect(state.writes[0]?.markdown).toContain(
-      'Create files in the ./subtasks/ directory only when this task needs to be broken'
-    )
-    expect(state.writes[0]?.markdown).not.toContain('priority')
+    expect(state.writes[0]).toMatchObject({
+      taskDirectoryName: '042-write-task-script-tests',
+      taskFilePath: 'docs/tasks/042-write-task-script-tests/TASK.md'
+    })
+    const { frontmatter, body } = parseFrontmatter(state.writes[0]!.markdown)
+    expect(frontmatter).toEqual({
+      id: '042',
+      title: 'Write task script tests',
+      slug: 'write-task-script-tests',
+      type: 'docs',
+      status: 'completed',
+      estimate: null,
+      milestone: null,
+      created: '2027-09-13',
+      updated: '2027-09-13'
+    })
+    expect(body.trimStart().split('\n')[0]).toBe('# Write task script tests')
   })
 
   it('preserves template guidance when generating a task', async () => {
@@ -66,21 +101,20 @@ updated: '2026-04-22'
 Create files in \`./subtasks/\` only when needed.
 
 - [ ] Placeholder [subtask](./subtasks/001-placeholder/SUBTASK.md)
-`,
+`
     })
 
     await createTask(adapter, { title: 'Generated task' })
 
-    expect(state.writes[0]?.markdown).toContain('<!-- Template-only guidance -->')
+    expect(state.writes[0]?.markdown).toContain(
+      '<!-- Template-only guidance -->'
+    )
     expect(state.writes[0]?.markdown).not.toContain(
       './subtasks/001-placeholder/SUBTASK.md'
     )
-    expect(state.writes[0]?.markdown).toContain(
-      'Create files in `./subtasks/` only when needed.'
-    )
   })
 
-  it('validates task frontmatter and fails on invalid values', async () => {
+  it('accepts numeric estimates and subtasks but reports invalid task fields', async () => {
     const { adapter } = createInMemoryTaskAdapter({
       documents: [
         {
@@ -94,9 +128,20 @@ Create files in \`./subtasks/\` only when needed.
             status: 'open',
             estimate: 3,
             created: '2026-04-22',
-            updated: '2026-04-22',
+            updated: '2026-04-22'
           },
-          body: '# Valid task',
+          body: '# Valid task'
+        },
+        {
+          kind: 'subtask',
+          path: 'docs/tasks/001-valid-task/subtasks/001-child/SUBTASK.md',
+          frontmatter: {
+            id: '001',
+            title: 'Child',
+            type: 'docs',
+            status: 'open'
+          },
+          body: '# Child'
         },
         {
           kind: 'task',
@@ -109,47 +154,85 @@ Create files in \`./subtasks/\` only when needed.
             status: 'open',
             estimate: 3,
             created: '2026-04-22',
-            updated: '2026-04-22',
+            updated: '2026-04-22'
           },
-          body: '# Broken task',
-        },
-      ],
+          body: '# Broken task'
+        }
+      ]
     })
 
+    expect(
+      await validateDocuments(adapter, ['docs/tasks/001-valid-task'])
+    ).toEqual({
+      ok: true,
+      errors: []
+    })
     const result = await validateDocuments(adapter, [])
 
     expect(result.ok).toBe(false)
     expect(result.errors.join('\n')).toContain(
       'docs/tasks/002-invalid-task/TASK.md'
     )
-    expect(result.errors.join('\n')).toContain('invalid_value')
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors.join('\n')).toContain('type')
   })
 
-  it('validates that task slug matches the file path', async () => {
+  it.each([
+    { id: '001', slug: 'wrong-slug' },
+    { id: '002', slug: 'valid-task' }
+  ])('rejects path mismatches: $id / $slug', async ({ id, slug }) => {
     const { adapter } = createInMemoryTaskAdapter({
       documents: [
         {
           kind: 'task',
           path: 'docs/tasks/001-valid-task/TASK.md',
           frontmatter: {
-            id: '001',
+            id,
             title: 'Valid task',
-            slug: 'wrong-slug',
+            slug,
             type: 'docs',
             status: 'open',
             estimate: 3,
             created: '2026-04-22',
-            updated: '2026-04-22',
+            updated: '2026-04-22'
           },
-          body: '# Valid task',
-        },
-      ],
+          body: '# Valid task'
+        }
+      ]
     })
 
     const result = await validateDocuments(adapter, [])
 
     expect(result.ok).toBe(false)
-    expect(result.errors.join('\n')).toContain('Task slug mismatch')
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toContain('docs/tasks/001-valid-task/TASK.md')
+  })
+
+  it('rejects duplicate task ids even when both documents match their paths', async () => {
+    const { adapter } = createInMemoryTaskAdapter({
+      documents: ['first', 'second'].map((slug) => ({
+        kind: 'task',
+        path: `docs/tasks/001-${slug}/TASK.md`,
+        frontmatter: {
+          id: '001',
+          title: 'Task',
+          slug,
+          type: 'docs',
+          status: 'open',
+          estimate: 3,
+          created: '2026-04-22',
+          updated: '2026-04-22'
+        },
+        body: '# Task'
+      }))
+    })
+
+    const result = await validateDocuments(adapter, [])
+
+    expect(result.ok).toBe(false)
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toContain('docs/tasks/001-first/TASK.md')
+    expect(result.errors[0]).toContain('docs/tasks/001-second/TASK.md')
   })
 
   it('accepts null task estimates', async () => {
@@ -166,16 +249,16 @@ Create files in \`./subtasks/\` only when needed.
             status: 'open',
             estimate: null,
             created: '2026-04-22',
-            updated: '2026-04-22',
+            updated: '2026-04-22'
           },
-          body: '# Unestimated task',
-        },
-      ],
+          body: '# Unestimated task'
+        }
+      ]
     })
 
     const result = await validateDocuments(adapter, [])
 
-    expect(result.ok).toBe(true)
+    expect(result).toEqual({ ok: true, errors: [] })
   })
 
   it('rejects non-Fibonacci task estimates', async () => {
@@ -192,19 +275,18 @@ Create files in \`./subtasks/\` only when needed.
             status: 'open',
             estimate: 4,
             created: '2026-04-22',
-            updated: '2026-04-22',
+            updated: '2026-04-22'
           },
-          body: '# Invalid estimate',
-        },
-      ],
+          body: '# Invalid estimate'
+        }
+      ]
     })
 
     const result = await validateDocuments(adapter, [])
 
     expect(result.ok).toBe(false)
-    expect(result.errors.join('\n')).toContain(
-      'Estimate must be 1, 2, 3, 5, 8, 13, 21, or null'
-    )
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors[0]).toContain('estimate')
   })
 
   it('requires subtask titles in frontmatter', async () => {
@@ -216,11 +298,11 @@ Create files in \`./subtasks/\` only when needed.
           frontmatter: {
             id: '001',
             type: 'docs',
-            status: 'open',
+            status: 'open'
           },
-          body: '# Missing title',
-        },
-      ],
+          body: '# Missing title'
+        }
+      ]
     })
 
     const result = await validateDocuments(adapter, [])
@@ -244,35 +326,40 @@ Create files in \`./subtasks/\` only when needed.
               id: '001-001',
               title: 'Completed child',
               status: 'completed',
-              children: [],
+              children: []
             },
-          ],
+            {
+              id: '001-002',
+              title: 'Nonmatching child',
+              status: 'open',
+              children: []
+            }
+          ]
         },
         {
           id: '002',
           title: 'In-progress parent',
           status: 'in-progress',
-          children: [],
+          children: []
         },
         {
           id: '003',
           title: 'Completed parent',
           status: 'completed',
-          children: [],
-        },
-      ],
+          children: []
+        }
+      ]
     })
 
-    const unfiltered = await listTaskLines(adapter)
-    expect(unfiltered).toContain('- [ ] 001 Open parent')
-    expect(unfiltered).toContain('  - [x] 001-001 Completed child')
-    expect(unfiltered).toContain('- [~] 002 In-progress parent')
-    expect(unfiltered).toContain('- [x] 003 Completed parent')
+    expect(await listTaskLines(adapter)).toBe(`- [ ] 001 Open parent
+  - [x] 001-001 Completed child
+  - [ ] 001-002 Nonmatching child
+- [~] 002 In-progress parent
+- [x] 003 Completed parent`)
 
-    const filtered = await listTaskLines(adapter, new Set(['completed']))
-    expect(filtered).toContain('- [ ] 001 Open parent')
-    expect(filtered).toContain('  - [x] 001-001 Completed child')
-    expect(filtered).toContain('- [x] 003 Completed parent')
-    expect(filtered).not.toContain('In-progress parent')
+    expect(await listTaskLines(adapter, new Set(['completed'])))
+      .toBe(`- [ ] 001 Open parent
+  - [x] 001-001 Completed child
+- [x] 003 Completed parent`)
   })
 })

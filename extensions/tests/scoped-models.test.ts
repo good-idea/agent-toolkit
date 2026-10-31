@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type {
 	ExtensionAPI,
-	ExtensionContext,
+	ExtensionToolContext,
+	ExtensionHandler,
+	ToolCallEvent,
+	ToolCallEventResult,
+	ToolDefinition,
 } from '@earendil-works/pi-coding-agent'
+import type { TSchema } from 'typebox'
 import listAvailableModels, {
 	scopedModelIds,
 } from '../list-available-models.js'
 import subagentModelGuard from '../subagent-model-guard.js'
 
-// Only the context surfaces used by these extensions are supplied.
-function context(scoped: string[], available: string[]) {
+// These extensions only read provider/id at the registry boundary. Keep the
+// available array live so credential changes do not require a new context.
+function context(scoped: string[], available: string[]): ExtensionToolContext {
 	const model = (id: string) => {
 		const slash = id.indexOf('/')
 		return { provider: id.slice(0, slash), id: id.slice(slash + 1) }
@@ -17,16 +23,60 @@ function context(scoped: string[], available: string[]) {
 	return {
 		scopedModels: scoped.map((id) => ({ model: model(id) })),
 		modelRegistry: { getAvailable: () => available.map(model) },
-	} as unknown as ExtensionContext
+	} as unknown as ExtensionToolContext
+}
+
+type ModelTool = ToolDefinition<TSchema, unknown, unknown>
+type Guard = ExtensionHandler<ToolCallEvent, ToolCallEventResult>
+
+function modelTool(): ModelTool {
+	const tools = new Map<string, ModelTool>()
+	listAvailableModels({
+		registerTool: (definition: ModelTool) => {
+			tools.set(definition.name, definition)
+		},
+		registerCommand: () => {},
+	} as unknown as ExtensionAPI)
+	const tool = tools.get('list_available_models')
+	if (!tool) throw new Error('list_available_models was not registered')
+	return tool
+}
+
+function textOutput(
+	result: Awaited<ReturnType<ModelTool['execute']>>,
+): unknown {
+	const block = result.content[0]
+	if (block?.type !== 'text') throw new Error('Expected text tool output')
+	return JSON.parse(block.text)
+}
+
+function guard(): Guard {
+	const handlers = new Map<string, Guard>()
+	subagentModelGuard({
+		on: (event: string, handler: Guard) => {
+			handlers.set(event, handler)
+			return () => {}
+		},
+	} as unknown as ExtensionAPI)
+	const handler = handlers.get('tool_call')
+	if (!handler) throw new Error('tool_call handler was not registered')
+	return handler
+}
+
+function toolCall(
+	input: Record<string, unknown>,
+	toolName = 'subagent',
+): ToolCallEvent {
+	return { type: 'tool_call', toolCallId: 'call-1', toolName, input }
 }
 
 describe('scoped model discovery', () => {
 	it('intersects authentication and scope without confusing same-named providers or nested IDs', () => {
 		const ctx = context(
 			[
-				'bridge/shared',
 				'gateway/family/model',
-				'missing/no-auth',
+				'bridge/shared',
+				'missing/shared',
 				'bridge/shared',
 			],
 			[
@@ -46,74 +96,74 @@ describe('scoped model discovery', () => {
 		expect(scopedModelIds(context([], ['provider/model']))).toEqual([])
 	})
 
-	it('returns fresh structured tool output instead of only UI notifications', async () => {
-		let tool: any
-		listAvailableModels({
-			registerTool: (definition: unknown) => {
-				tool = definition
-			},
-			registerCommand: () => {},
-		} as unknown as ExtensionAPI)
-		const ctx = context(
-			['provider/first'],
-			['provider/first', 'provider/second'],
-		)
+	it('returns live structured and text output after credentials or scope change', async () => {
+		const tool = modelTool()
+		const available = ['provider/first', 'provider/second', 'other/first']
+		const ctx = context(['provider/first', 'missing/first'], available)
 		const first = await tool.execute('1', {}, undefined, undefined, ctx)
 		expect(first.structuredContent).toEqual({ models: ['provider/first'] })
-		expect(JSON.parse(first.content[0].text)).toEqual(first.structuredContent)
-		ctx.scopedModels = context(['provider/second'], []).scopedModels
+		expect(textOutput(first)).toEqual({ models: ['provider/first'] })
+
+		// Scope stays unchanged: another provider's credentials cannot keep
+		// provider/first available after its own credentials disappear.
+		available.splice(0, 1)
 		const second = await tool.execute('2', {}, undefined, undefined, ctx)
-		expect(second.structuredContent).toEqual({ models: ['provider/second'] })
+		expect(second.structuredContent).toEqual({ models: [] })
+		expect(textOutput(second)).toEqual({ models: [] })
+
+		ctx.scopedModels = context(['provider/second'], []).scopedModels
+		const third = await tool.execute('3', {}, undefined, undefined, ctx)
+		expect(third.structuredContent).toEqual({ models: ['provider/second'] })
+		expect(textOutput(third)).toEqual({ models: ['provider/second'] })
 	})
 })
 
 describe('subagent requested-model guard', () => {
-	function guard() {
-		let handler: any
-		subagentModelGuard({
-			on: (_event: string, callback: unknown) => {
-				handler = callback
-			},
-		} as unknown as ExtensionAPI)
-		return handler
-	}
-
 	it.each([
 		undefined,
 		'model',
 		'other/model',
 		'provider/unscoped',
-		'provider/no-auth',
+		'missing/model',
 	])(
 		'blocks missing, fuzzy, unscoped or unauthenticated model %s, also on resume',
-		(model) => {
+		async (model) => {
 			const ctx = context(
-				['provider/model', 'provider/no-auth'],
+				['provider/model', 'missing/model'],
 				['provider/model', 'provider/unscoped', 'other/model'],
 			)
 			expect(
-				guard()(
-					{ toolName: 'subagent', input: { model, resume: 'existing-agent' } },
-					ctx,
-				),
+				await guard()(toolCall({ model, resume: 'existing-agent' }), ctx),
 			).toMatchObject({ block: true })
 		},
 	)
 
-	it('allows only exact live IDs and blocks them after scope removal', () => {
+	it('allows exact live IDs on dispatch and resume, but blocks after credential or scope removal', async () => {
 		const handler = guard()
-		const event = { toolName: 'subagent', input: { model: 'provider/model' } }
-		expect(
-			handler(event, context(['provider/model'], ['provider/model'])),
-		).toBeUndefined()
-		expect(handler(event, context([], ['provider/model']))).toMatchObject({
-			block: true,
+		const available = ['provider/model', 'other/model']
+		const ctx = context(['provider/model'], available)
+		const dispatch = toolCall({ model: 'provider/model' })
+		const resume = toolCall({
+			model: 'provider/model',
+			resume: 'existing-agent',
 		})
+		expect(await handler(dispatch, ctx)).toBeUndefined()
+		expect(await handler(resume, ctx)).toBeUndefined()
+
+		available.splice(0, 1)
+		expect(await handler(dispatch, ctx)).toMatchObject({ block: true })
+		expect(await handler(resume, ctx)).toMatchObject({ block: true })
+
+		available.push('provider/model')
+		expect(await handler(resume, ctx)).toBeUndefined()
+		ctx.scopedModels = []
+		expect(await handler(dispatch, ctx)).toMatchObject({ block: true })
+		expect(await handler(resume, ctx)).toMatchObject({ block: true })
 	})
 
-	it('does not constrain unrelated tools', () => {
+	it('does not constrain unrelated tools', async () => {
 		expect(
-			guard()({ toolName: 'another_tool', input: {} }, context([], [])),
+			await guard()(toolCall({}, 'another_tool'), context([], [])),
 		).toBeUndefined()
 	})
 })

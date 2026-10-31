@@ -21,7 +21,7 @@ execute-task skill  → implement (or escalate to orchestrate for large work)
 commit-task skill   → run checks, get approval, commit, mark completed
 ```
 
-`wt:start --autostart` invokes `execute-task` automatically when creating a worktree session.
+Invoke `execute-task` explicitly when starting implementation, including in a manually created Git worktree.
 
 ## Adding a skill
 

@@ -81,7 +81,7 @@ git add -A
 git commit -m "<message>"
 ```
 
-If working on a worktree branch, check mergeability the same way `wt:wrap` does:
+If working on a worktree branch, check mergeability manually:
 
 ```bash
 git fetch origin main
@@ -108,7 +108,7 @@ git commit -m "docs: mark task <NNN> completed"
 
 ## 8. Final report
 
-Report the commit hash and message, changed-file categories, check results, models from `/session`, and follow-up tasks or known issues. For a worktree, run `pnpm wt:wrap` next and open a PR targeting `main`.
+Report the commit hash and message, changed-file categories, check results, models from `/session`, and follow-up tasks or known issues. For a worktree, follow the manual preflight and PR workflow in the `task` skill, targeting `main`. Do not push, merge, or remove the worktree unless explicitly instructed.
 
 ## Rules
 

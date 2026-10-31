@@ -4,7 +4,7 @@ dist/
 # Git worktrees — each is its own checkout, not tracked by the parent repo
 worktrees/
 
-# Per-worktree metadata written by wt:create
+# Legacy worktree metadata — keep existing local files untracked
 .worktree-info
 
 # Environment files — ignore .env variants but retain examples

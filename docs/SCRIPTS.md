@@ -10,7 +10,6 @@ pnpm install
 
 - [Task authoring](TASKS.md) — write task bodies, subtasks, and postmortems.
 - [Task scripts](../scripts/tasks/README.md) — create, update, validate, list, and repair task documents.
-- [Worktree scripts](../scripts/worktree/README.md) — create, start, and preflight task worktrees. All worktree branches and pull requests target `main`.
 - [Script index](../scripts/README.md) — direct utility scripts and their invocation.
 
 ## Standard checks
