@@ -11,6 +11,12 @@ export default defineConfig({
 			},
 			{
 				test: {
+					name: 'session-tags',
+					include: ['extensions/session-tags/tests/**/*.test.ts'],
+				},
+			},
+			{
+				test: {
 					name: 'tasks',
 					include: ['scripts/tasks/**/*.test.ts'],
 				},

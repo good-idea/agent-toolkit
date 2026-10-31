@@ -1,0 +1,5 @@
+{
+	"extends": "./tsconfig.json",
+	"include": ["extensions/session-tags/**/*.ts"],
+	"exclude": ["node_modules"]
+}

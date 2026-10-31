@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
+import { reconstructTagState } from "./session-tags/state.js";
 
 const schema = Type.Object({
   scope: Type.Optional(
@@ -29,6 +30,8 @@ type SessionInfo = {
   scope: "branch" | "all";
   sessionFile: string | null;
   currentModel: string | null;
+  tags?: string[];
+  tagsError?: string;
   modelsUsed: ModelStats[];
   modelSwitches: Array<{
     provider: string;
@@ -43,7 +46,10 @@ function isObject(value: unknown): value is Record<string, any> {
 
 function collectSessionInfo(ctx: ExtensionContext, params: SessionInfoParams = {}): SessionInfo {
   const scope = params.scope ?? "branch";
-  const entries = scope === "all" ? ctx.sessionManager.getEntries() : ctx.sessionManager.getBranch();
+  const allEntries = ctx.sessionManager.getEntries();
+  const entries = scope === "all" ? allEntries : ctx.sessionManager.getBranch();
+  // Tags are whole-session metadata, regardless of the model accounting scope.
+  const tagState = reconstructTagState(allEntries);
   const models = new Map<string, ModelStats>();
   const modelSwitches: SessionInfo["modelSwitches"] = [];
 
@@ -62,7 +68,7 @@ function collectSessionInfo(ctx: ExtensionContext, params: SessionInfoParams = {
     const provider = typeof entry.message.provider === "string" ? entry.message.provider : "unknown";
     const model = typeof entry.message.model === "string" ? entry.message.model : "unknown";
     const key = `${provider}/${model}`;
-    const usage = isObject(entry.message.usage) ? entry.message.usage : {};
+    const usage: Partial<typeof entry.message.usage> = isObject(entry.message.usage) ? entry.message.usage : {};
     const cost = isObject(usage.cost) && typeof usage.cost.total === "number" ? usage.cost.total : 0;
     const timestamp = typeof entry.timestamp === "string" ? entry.timestamp : undefined;
 
@@ -96,6 +102,8 @@ function collectSessionInfo(ctx: ExtensionContext, params: SessionInfoParams = {
     scope,
     sessionFile: ctx.sessionManager.getSessionFile() ?? null,
     currentModel: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : null,
+    ...(tagState.status === "saved" ? { tags: tagState.tags } : {}),
+    ...(tagState.status === "invalid" ? { tagsError: tagState.error } : {}),
     modelsUsed: [...models.values()],
     modelSwitches,
   };
@@ -106,9 +114,14 @@ function formatSessionInfo(info: SessionInfo): string {
     `Session file: ${info.sessionFile ?? "ephemeral"}`,
     `Current model: ${info.currentModel ?? "none"}`,
     `Scope: ${info.scope}`,
-    "",
-    "Models used:",
   ];
+
+  if (info.tags !== undefined) {
+    lines.push(`Tags: ${JSON.stringify(info.tags)}`);
+  } else if (info.tagsError) {
+    lines.push(`Tags: unavailable (${info.tagsError})`);
+  }
+  lines.push("", "Models used:");
 
   if (info.modelsUsed.length === 0) {
     lines.push("- None recorded yet.");
@@ -135,8 +148,8 @@ export default function sessionInfo(pi: ExtensionAPI) {
   pi.registerTool({
     name: "session_info",
     label: "Session Info",
-    description: "Return metadata about the current Pi session, including models used.",
-    promptSnippet: "Inspect current session metadata such as models used, model switches, token usage, and cost.",
+    description: "Return metadata about the current Pi session, including models used and saved session tags.",
+    promptSnippet: "Inspect current session metadata such as models used, model switches, token usage, cost, and saved session tags.",
     promptGuidelines: [
       "Use session_info when the user asks what models were used in this session or asks about session-level metadata.",
     ],
@@ -151,7 +164,7 @@ export default function sessionInfo(pi: ExtensionAPI) {
   });
 
   pi.registerCommand("session-info", {
-    description: "Show session metadata, including models used. Usage: /session-info [all|branch]",
+    description: "Show session metadata, including models used and saved session tags. Usage: /session-info [all|branch]",
     handler: async (args, ctx) => {
       const scope = args.trim() === "all" ? "all" : "branch";
       const info = collectSessionInfo(ctx, { scope });
