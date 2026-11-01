@@ -36,7 +36,6 @@ Agent handoff—the transition of work from an AI agent to a human developer—i
 3. **Evaluate trade-offs**: Consider discoverability, editor coupling, workflow integration, and developer preferences
 4. **Document results**: Summarize findings, including whether this warrants further investment or if current approaches are sufficient
 
-
 ---
 
 ## Postmortem
@@ -48,4 +47,5 @@ Agent handoff—the transition of work from an AI agent to a human developer—i
 **Cost:**
 
 **Learnings:**
+
 <!-- If an LLM was used, review the session(s) associated with this worktree. Briefly assess their effectiveness, including what went wrong, how the work was steered back on track, and lessons for future workflows. Provide your notes as a bullet list. -->

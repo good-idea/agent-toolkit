@@ -4,20 +4,7 @@
   "keywords": [
     "pi-package"
   ],
-  "pi": {
-    "skills": [
-      "./.agents/skills"
-    ],
-    "extensions": [
-      "./extensions"
-    ]
-  },
-  "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*",
-    "typebox": "*"
-  },
   "type": "module",
-  "packageManager": "pnpm@10.29.3",
   "scripts": {
     "task:create": "tsx ./scripts/tasks/create-task.ts",
     "task:list": "tsx ./scripts/tasks/list-tasks.ts",
@@ -45,5 +32,18 @@
     "typescript": "^5.0.0",
     "vitest": "^4.1.5",
     "zod": "^4.3.6"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "packageManager": "pnpm@10.29.3",
+  "pi": {
+    "skills": [
+      "./.agents/skills"
+    ],
+    "extensions": [
+      "./extensions"
+    ]
   }
 }

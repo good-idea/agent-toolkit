@@ -4,16 +4,16 @@ The cleaner is deterministic and conservative — false positives are cheaper th
 
 ## Pattern list
 
-| Name | What it catches | Replacement |
-|---|---|---|
-| `github_token` | `ghp_…`, `gho_…`, `ghu_…`, `ghs_…`, `ghr_…`, `github_pat_…` | `[REDACTED:github_token]` |
-| `aws_access_key` | `AKIA…` / `ASIA…` (16 chars) | `[REDACTED:aws_key]` |
-| `openai_key` | `sk-…` / `sk-proj-…` | `[REDACTED:openai_key]` |
-| `anthropic_key` | `sk-ant-…` | `[REDACTED:anthropic_key]` |
-| `bearer` | `Bearer <token>` headers | `Bearer [REDACTED:bearer]` |
-| `kv_secret` | `API_KEY=…`, `password: …`, `SECRET_TOKEN=…` (12+ char value) | `KEY=[REDACTED:key]` |
-| `url_basic_auth` | `https://user:password@host` | password component blanked |
-| `url_token_query` | `?token=…`, `?api_key=…`, `&access_token=…` | value blanked |
+| Name              | What it catches                                               | Replacement                |
+| ----------------- | ------------------------------------------------------------- | -------------------------- |
+| `github_token`    | `ghp_…`, `gho_…`, `ghu_…`, `ghs_…`, `ghr_…`, `github_pat_…`   | `[REDACTED:github_token]`  |
+| `aws_access_key`  | `AKIA…` / `ASIA…` (16 chars)                                  | `[REDACTED:aws_key]`       |
+| `openai_key`      | `sk-…` / `sk-proj-…`                                          | `[REDACTED:openai_key]`    |
+| `anthropic_key`   | `sk-ant-…`                                                    | `[REDACTED:anthropic_key]` |
+| `bearer`          | `Bearer <token>` headers                                      | `Bearer [REDACTED:bearer]` |
+| `kv_secret`       | `API_KEY=…`, `password: …`, `SECRET_TOKEN=…` (12+ char value) | `KEY=[REDACTED:key]`       |
+| `url_basic_auth`  | `https://user:password@host`                                  | password component blanked |
+| `url_token_query` | `?token=…`, `?api_key=…`, `&access_token=…`                   | value blanked              |
 
 ## Sensitive paths
 

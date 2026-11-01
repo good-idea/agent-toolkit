@@ -27,7 +27,7 @@ implement a requirement, which hypothesis best explains a bug, which test
 strategy fits) are actually classification problems wearing a chat costume.
 TypeSafe's Jev is one possible backend for this pattern (arbitrary state in,
 constrained typed decision out), but the pattern itself — separating
-*investigation and framing* (LLM) from *bounded judgment* (a dedicated call)
+_investigation and framing_ (LLM) from _bounded judgment_ (a dedicated call)
 — is valuable independent of which model answers the question. This task
 builds the tool and skill contract with a plain LLM call as the backend;
 Task 006 builds one concrete predefined tool on top of it; a future task

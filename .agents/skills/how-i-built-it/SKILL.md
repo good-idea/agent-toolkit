@@ -63,13 +63,17 @@ Structure (use these exact H2s):
 # Agent analysis: <slug>
 
 ## TL;DR for the post
+
 2–4 sentences. What this build was actually about — not what was asked for, what it became.
 
 ## The arc
+
 A short narrative (5–10 sentences) of how the work moved from initial framing to final outcome. Name the pivots.
 
 ## Moments worth writing about
+
 Bulleted list. Each item: a concrete moment + why it matters + a `sessions/<id>.minutes.md` reference (line range or quoted excerpt). Lean toward:
+
 - bad assumptions that got corrected
 - ideas that came up mid-stream and changed direction
 - back-and-forth that produced a better answer than either side started with
@@ -77,19 +81,24 @@ Bulleted list. Each item: a concrete moment + why it matters + a `sessions/<id>.
 - a moment the agent pushed back and was right
 
 ## How the final differed from the initial ask
+
 Quote the first user message (or paraphrase if long) and the actual outcome. Name the delta and why it happened.
 
 ## Prompts/asks that worked
+
 2–5 short examples of user prompts that meaningfully unblocked progress. Quote them.
 
 ## Open threads
+
 Things still unresolved, half-explored, or worth a follow-up post.
 
 ## Suggested post angle
+
 One paragraph. If the user wrote this up as a single post, what's the spine? Offer one strong angle, not three.
 ```
 
 Source material rules:
+
 - Cite specific sessions by id and bullet/line where possible.
 - Do not invent quotes — pull from `*.minutes.md` or `*.cleaned.md`.
 - Skip flattery. Skip hedging. If something didn't go well, say so.
@@ -107,18 +116,21 @@ Source material rules:
 Deterministic, no model involvement. See [references/redaction.md](references/redaction.md) for the full pattern list and rationale.
 
 Cleaned transcript rules:
+
 - Drop: `thinking` blocks, `model_change`, `thinking_level_change`, `session` records.
 - Keep: user `text`, assistant `text` verbatim (post-redaction).
 - Tool calls collapse to one-liners (`→ read(path)`, `→ bash("cmd")`, `→ edit(path)`) followed by the **first 10 lines** of the result, fenced. Errors always shown in full.
 - Any `read`/`bash cat` of a path matching `.env*`, `*secret*`, `*.pem`, `*.key`, `id_rsa*` → result body fully redacted to `[REDACTED: sensitive file]`.
 
 Minutes rules (`*.minutes.md`):
+
 - Bullet per turn. Format:
   - `- **User:** <first ~200 chars, ellipsized>`
   - `- **Agent:** <text summary or "ran <N> tool calls: read, bash, edit">`
 - No interpretation. Mechanical record. Think meeting minutes.
 
 `REVIEW.md`:
+
 - Lists every redaction match with line + pattern name.
 - Lists any cleaned-transcript line longer than 500 chars (likely paste — eyeball before publishing).
 - Header: `Reviewed: [ ]` — user ticks when done.

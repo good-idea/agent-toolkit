@@ -7,8 +7,8 @@ import {
   getTaskFilePathFromDirectory,
   listTaskDirectories,
   parseFrontmatter,
-  TASKS_ROOT,
   taskFrontmatterSchema,
+  TASKS_ROOT,
   taskScriptArgs,
 } from './shared.js'
 
@@ -29,16 +29,14 @@ async function main() {
 
   if (!rawId) {
     throw new Error(
-      'A task number is required. Example: pnpm task:update -- 006 --status=in-progress'
+      'A task number is required. Example: pnpm task:update -- 006 --status=in-progress',
     )
   }
 
   const taskId = rawId.padStart(3, '0')
 
   const taskDirectories = await listTaskDirectories(TASKS_ROOT)
-  const taskDirectory = taskDirectories.find((dir) =>
-    path.basename(dir).startsWith(`${taskId}-`)
-  )
+  const taskDirectory = taskDirectories.find((dir) => path.basename(dir).startsWith(`${taskId}-`))
 
   if (!taskDirectory) {
     throw new Error(`No task found with ID ${taskId}`)
@@ -53,11 +51,13 @@ async function main() {
 
   if (values.status !== undefined) updates.status = values.status
   if (values.type !== undefined) updates.type = values.type
-  if (values.milestone !== undefined)
+  if (values.milestone !== undefined) {
     updates.milestone = values.milestone === 'null' ? null : values.milestone
+  }
   if (values.title !== undefined) updates.title = values.title
-  if (values.estimate !== undefined)
+  if (values.estimate !== undefined) {
     updates.estimate = values.estimate === 'null' ? null : values.estimate
+  }
 
   const merged = { ...rawFrontmatter, ...updates }
   const frontmatter = taskFrontmatterSchema.parse(merged)
@@ -69,7 +69,7 @@ async function main() {
     ['fmt', taskFilePath],
     {
       stdio: 'inherit',
-    }
+    },
   )
 
   const updatedFields = Object.keys(updates).join(', ')

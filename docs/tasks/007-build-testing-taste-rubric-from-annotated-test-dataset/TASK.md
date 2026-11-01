@@ -27,7 +27,7 @@ This is explicitly a two-step process per the source conversation: don't ask
 an evaluator "is this a good test?" directly — decompose "taste" into
 observable dimensions (behavioral value, implementation coupling,
 duplication, mock dependence/justification, maintenance burden) that
-`evaluate_choice` can assess from evidence, then apply *your own* threshold
+`evaluate_choice` can assess from evidence, then apply _your own_ threshold
 policy in deterministic code on top. The rubric encodes taste; the evaluator
 supplies the fuzzy measurements. This depends on Task 005
 (`evaluate_choice`) for the evaluation mechanism, and benefits from Task 002
@@ -37,7 +37,7 @@ supplies the fuzzy measurements. This depends on Task 005
 
 - [ ] Annotate 20–30 real tests — pulled from `meljac` and/or other real
       repos you've worked in — that you've previously kept, deleted, or
-      specifically liked/disliked, with a short note on *why* for each.
+      specifically liked/disliked, with a short note on _why_ for each.
 - [ ] From that dataset, extract 6–10 candidate dimensions (e.g. behavioral
       value, implementation coupling, duplication, mock dependence, mock
       justification, maintenance burden) — derive these from the actual

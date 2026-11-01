@@ -1,13 +1,13 @@
+import { readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { renderFrontmatter } from './app.js'
 import {
   listTaskDirectories,
-  sortByNumericPrefix,
   parseFrontmatter,
+  sortByNumericPrefix,
   taskFrontmatterSchema,
 } from './shared.js'
-import { renderFrontmatter } from './app.js'
-import { readFile, writeFile, rename } from 'node:fs/promises'
 
 const isDirectExecution = process.argv[1]
   ? import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
@@ -71,7 +71,7 @@ export async function main(): Promise<void> {
     if (duplicateTasks.length > 1) {
       hasChanges = true
       console.log(
-        `Found duplicate ID "${id}" in ${duplicateTasks.length} tasks:`
+        `Found duplicate ID "${id}" in ${duplicateTasks.length} tasks:`,
       )
 
       // Keep the first one, reassign the rest
@@ -88,19 +88,19 @@ export async function main(): Promise<void> {
         const newIdStr = String(newId).padStart(3, '0')
 
         console.log(
-          `  - Reassigning "${task.id}" in ${task.directory} → "${newIdStr}"`
+          `  - Reassigning "${task.id}" in ${task.directory} → "${newIdStr}"`,
         )
 
         // Update frontmatter
         const updated = { ...task.frontmatter, id: newIdStr }
         const newFrontmatter = renderFrontmatter(
-          taskFrontmatterSchema.parse(updated)
+          taskFrontmatterSchema.parse(updated),
         )
 
         // Replace frontmatter in content
         const newContent = task.content.replace(
           /^---\r?\n[\s\S]*?\r?\n---/m,
-          newFrontmatter
+          newFrontmatter,
         )
 
         // Write back

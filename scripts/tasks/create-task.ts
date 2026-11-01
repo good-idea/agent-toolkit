@@ -2,7 +2,7 @@ import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { createTask } from './app.js'
 import { nodeTaskAdapter } from './node-adapter.js'
-import { taskScriptArgs, type TaskFrontmatter } from './shared.js'
+import { type TaskFrontmatter, taskScriptArgs } from './shared.js'
 
 const { values, positionals } = parseArgs({
   args: taskScriptArgs(),
@@ -20,7 +20,7 @@ const title = positionals.join(' ').trim()
 async function main() {
   if (!title) {
     throw new Error(
-      'A task title is required. Example: pnpm task:create -- "Add task scripts"'
+      'A task title is required. Example: pnpm task:create -- "Add task scripts"',
     )
   }
 
@@ -33,7 +33,7 @@ async function main() {
   })
 
   console.log(
-    `Created ${path.relative(process.cwd(), path.join('docs/tasks', result.taskDirectoryName))}`
+    `Created ${path.relative(process.cwd(), path.join('docs/tasks', result.taskDirectoryName))}`,
   )
   console.log(`  ${path.relative(process.cwd(), result.taskFilePath)}`)
 }

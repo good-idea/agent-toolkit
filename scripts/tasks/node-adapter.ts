@@ -1,5 +1,6 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import type { TaskDocumentInput, TaskScriptAdapter, TaskTreeNode } from './ports.js'
 import {
   getSubtaskFilePathFromDirectory,
   getTaskFilePathFromDirectory,
@@ -7,19 +8,14 @@ import {
   listTaskDirectories,
   parseFrontmatter,
   sortByNumericPrefix,
-  TASKS_ROOT,
   type SubtaskFrontmatter,
   type TaskFrontmatter,
+  TASKS_ROOT,
 } from './shared.js'
-import type {
-  TaskDocumentInput,
-  TaskScriptAdapter,
-  TaskTreeNode,
-} from './ports.js'
 
 const TEMPLATE_PATH = path.resolve(
   process.cwd(),
-  'docs/tasks/000-template/TASK.md'
+  'docs/tasks/000-template/TASK.md',
 )
 
 export const nodeTaskAdapter: TaskScriptAdapter = {
@@ -32,15 +28,14 @@ export const nodeTaskAdapter: TaskScriptAdapter = {
   },
 
   allocateTaskId(existingTaskDirectories: string[]) {
-    const nextId =
-      existingTaskDirectories.reduce((maximum, directory) => {
-        const match = /^(\d{3})-/.exec(path.basename(directory))
-        if (!match) {
-          return maximum
-        }
+    const nextId = existingTaskDirectories.reduce((maximum, directory) => {
+      const match = /^(\d{3})-/.exec(path.basename(directory))
+      if (!match) {
+        return maximum
+      }
 
-        return Math.max(maximum, Number(match[1]))
-      }, 0) + 1
+      return Math.max(maximum, Number(match[1]))
+    }, 0) + 1
 
     return String(nextId).padStart(3, '0')
   },
@@ -101,14 +96,12 @@ export const nodeTaskAdapter: TaskScriptAdapter = {
       const children: TaskTreeNode[] = []
 
       const subtaskDirectories = sortByNumericPrefix(
-        await listSubtaskDirectories(taskDirectory)
+        await listSubtaskDirectories(taskDirectory),
       )
       for (const subtaskDirectory of subtaskDirectories) {
-        const subtaskFilePath =
-          getSubtaskFilePathFromDirectory(subtaskDirectory)
+        const subtaskFilePath = getSubtaskFilePathFromDirectory(subtaskDirectory)
         const subtaskContents = await readFile(subtaskFilePath, 'utf8')
-        const { frontmatter: subtaskFrontmatter } =
-          parseFrontmatter(subtaskContents)
+        const { frontmatter: subtaskFrontmatter } = parseFrontmatter(subtaskContents)
         const subtask = subtaskFrontmatter as SubtaskFrontmatter
 
         children.push({
@@ -189,7 +182,7 @@ async function collectAllTaskFiles(): Promise<string[]> {
 }
 
 async function collectTaskFilesInDirectory(
-  directory: string
+  directory: string,
 ): Promise<string[]> {
   const taskFile = getTaskFilePathFromDirectory(directory)
   const subtaskFile = getSubtaskFilePathFromDirectory(directory)
@@ -207,9 +200,7 @@ async function collectTaskFilesInDirectory(
 
 async function collectSubtaskFiles(taskDirectory: string): Promise<string[]> {
   const subtaskDirectories = await listSubtaskDirectories(taskDirectory)
-  return subtaskDirectories.map((directory) =>
-    getSubtaskFilePathFromDirectory(directory)
-  )
+  return subtaskDirectories.map((directory) => getSubtaskFilePathFromDirectory(directory))
 }
 
 async function fileExists(filePath: string): Promise<boolean> {

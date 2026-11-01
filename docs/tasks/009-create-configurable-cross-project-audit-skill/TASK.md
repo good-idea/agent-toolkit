@@ -49,4 +49,5 @@ No subtasks are defined yet. Decompose before implementation only if the human-s
 **Cost:**
 
 **Learnings:**
+
 <!-- If an LLM was used, review the session(s) associated with this worktree. Briefly assess their effectiveness, including what went wrong, how the work was steered back on track, and lessons for future workflows. Provide your notes as a bullet list. -->

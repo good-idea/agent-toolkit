@@ -1,8 +1,4 @@
-import type {
-  TaskDocumentInput,
-  TaskScriptAdapter,
-  TaskTreeNode
-} from '../ports.js'
+import type { TaskDocumentInput, TaskScriptAdapter, TaskTreeNode } from '../ports.js'
 
 export type InMemoryTaskAdapterOptions = {
   template?: string
@@ -13,7 +9,7 @@ export type InMemoryTaskAdapterOptions = {
 }
 
 export function createInMemoryTaskAdapter(
-  options: InMemoryTaskAdapterOptions = {}
+  options: InMemoryTaskAdapterOptions = {},
 ): {
   adapter: TaskScriptAdapter
   state: {
@@ -35,7 +31,7 @@ export function createInMemoryTaskAdapter(
     }>,
     taskDirectories: [...(options.taskDirectories ?? [])],
     documents: [...(options.documents ?? [])],
-    taskTree: options.taskTree ?? []
+    taskTree: options.taskTree ?? [],
   }
 
   const adapter: TaskScriptAdapter = {
@@ -56,7 +52,7 @@ export function createInMemoryTaskAdapter(
       state.writes.push({
         taskDirectoryName,
         markdown: taskMarkdown,
-        taskFilePath
+        taskFilePath,
       })
       state.taskDirectories.push(`docs/tasks/${taskDirectoryName}`)
       return taskFilePath
@@ -66,20 +62,17 @@ export function createInMemoryTaskAdapter(
         return [...state.documents]
       }
 
-      const normalizedTargets = targets.map((target) =>
-        target.replace(/\\/g, '/')
-      )
+      const normalizedTargets = targets.map((target) => target.replace(/\\/g, '/'))
 
       return state.documents.filter((document) =>
         normalizedTargets.some(
-          (target) =>
-            document.path === target || document.path.startsWith(`${target}/`)
+          (target) => document.path === target || document.path.startsWith(`${target}/`),
         )
       )
     },
     async loadTaskTree() {
       return state.taskTree
-    }
+    },
   }
 
   return { adapter, state }

@@ -110,8 +110,8 @@ The child uses the same tagging tool:
 
 ```ts
 session_tags({
-	action: 'add',
-	tags: ['meljac__task-101__subtask-002'],
+  action: 'add',
+  tags: ['meljac__task-101__subtask-002'],
 })
 ```
 
@@ -209,4 +209,5 @@ run; automated SDK and lifecycle tests are not claims of live verification.
 **Cost:**
 
 **Learnings:**
+
 <!-- If an LLM was used, review the session(s) associated with this worktree. Briefly assess their effectiveness, including what went wrong, how the work was steered back on track, and lessons for future workflows. Provide your notes as a bullet list. -->

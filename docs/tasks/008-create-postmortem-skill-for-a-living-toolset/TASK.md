@@ -24,7 +24,7 @@ the loop this milestone is built around.
 ## Context
 
 You already do a version of this per-task via the `## Postmortem` section in
-`TASK.md`. What's missing is a step that looks *across* that raw material —
+`TASK.md`. What's missing is a step that looks _across_ that raw material —
 friction points, skills that were ignored or misfired, verification gaps
 that survived, decisions that would have benefited from a decision tool —
 and turns it into action instead of a paragraph nobody revisits. This task
@@ -65,7 +65,7 @@ drifting.
   (TASK.md, diff, session info) rather than inventing new tracking
   infrastructure. Reuse `pnpm task:create` as the only "backlog" mechanism
   unless dogfooding reveals a real need for something lighter-weight.
-- Be explicit that this skill's job is to *propose*, not silently apply,
+- Be explicit that this skill's job is to _propose_, not silently apply,
   changes to other skills — a human reviews and executes the filed task like
   any other.
 - Consider whether this should eventually gate on Task 001's harness (i.e.

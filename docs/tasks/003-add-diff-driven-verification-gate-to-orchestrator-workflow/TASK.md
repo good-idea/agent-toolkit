@@ -15,7 +15,7 @@ updated: '2026-09-17'
 ## Summary
 
 Add a step to `orchestrate-task` (and/or `execute-task` for non-orchestrated
-work) that audits the *actual diff* — not just the original requirements —
+work) that audits the _actual diff_ — not just the original requirements —
 before presenting work as complete, and dispatches follow-up agents to close
 machine-verifiable gaps rather than surfacing them directly to the user.
 

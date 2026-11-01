@@ -30,11 +30,11 @@ Before writing the test body, answer: **what production change should make this 
 
 ```typescript
 // ❌ Mirror assertion: the same builder computes both sides — always true
-const expected = buildSearchQuery({ tag: 'urgent' });
-expect(buildSearchQuery({ tag: 'urgent' })).toBe(expected);
+const expected = buildSearchQuery({ tag: 'urgent' })
+expect(buildSearchQuery({ tag: 'urgent' })).toBe(expected)
 
 // ✅ Hand-derived literal
-expect(buildSearchQuery({ tag: 'urgent' })).toBe('tag:"urgent"');
+expect(buildSearchQuery({ tag: 'urgent' })).toBe('tag:"urgent"')
 ```
 
 **No change detectors.** If only intentional decisions can fail a test — a constant's value, exact message wording, private structure — it fires on redesign and sleeps through bugs. Test the behavior that depends on the decision: not `expect(MAX_RETRIES).toBe(5)` but "a failing call is retried 5 times and the 6th attempt never happens."
@@ -65,10 +65,10 @@ BEFORE writing the test body:
 
 ```typescript
 // ✅ Real behavior
-expect(screen.getByRole('navigation')).toBeInTheDocument();
+expect(screen.getByRole('navigation')).toBeInTheDocument()
 
 // ❌ Mock existence
-expect(screen.getByTestId('sidebar-mock')).toBeInTheDocument();
+expect(screen.getByTestId('sidebar-mock')).toBeInTheDocument()
 ```
 
 Ask: **are we testing the behavior of a mock?**
@@ -78,11 +78,11 @@ Ask: **are we testing the behavior of a mock?**
 ```typescript
 // ❌ The mock swallows the config write that duplicate detection reads
 vi.mock('ToolCatalog', () => ({
-  discoverAndCacheTools: vi.fn().mockResolvedValue(undefined)
-}));
+  discoverAndCacheTools: vi.fn().mockResolvedValue(undefined),
+}))
 
 // ✅ Mock only the slow server startup; the config write stays real
-vi.mock('MCPServerManager');
+vi.mock('MCPServerManager')
 ```
 
 **Make doubles specific.** When arguments, call counts, or ordering are part of the contract, assert them — a fake that accepts anything verifies nothing. Give each branch (success, error, malformed) its own fixture or spy, so the wrong branch cannot satisfy the expectation.
@@ -126,18 +126,18 @@ A mutation nothing catches marks the behavior as unprotected — or the test as 
 
 ## Quick Reference
 
-| When you... | Do |
-|-------------|-----|
-| Write any test | Name the break it catches — a bug, not a decision |
-| Build an expected value | Derive it by hand; never with the code under test |
-| Test a script or document | Run it / pressure-test its consumer; never grep its text |
-| Reach for a dependency test | Test your boundary contract, not their documented mechanics |
-| Want to assert on a mocked element | Test the real component, or unmock it |
-| Are about to mock a method | Learn its side effects; mock the slow/external level |
-| Build a mock response | Mirror the real structure completely |
-| Need cleanup only tests use | Put it in test utilities |
-| Watch mock setup balloon | Switch to an integration test with real components |
-| Finish a test file | Run the mutation check |
+| When you...                        | Do                                                          |
+| ---------------------------------- | ----------------------------------------------------------- |
+| Write any test                     | Name the break it catches — a bug, not a decision           |
+| Build an expected value            | Derive it by hand; never with the code under test           |
+| Test a script or document          | Run it / pressure-test its consumer; never grep its text    |
+| Reach for a dependency test        | Test your boundary contract, not their documented mechanics |
+| Want to assert on a mocked element | Test the real component, or unmock it                       |
+| Are about to mock a method         | Learn its side effects; mock the slow/external level        |
+| Build a mock response              | Mirror the real structure completely                        |
+| Need cleanup only tests use        | Put it in test utilities                                    |
+| Watch mock setup balloon           | Switch to an integration test with real components          |
+| Finish a test file                 | Run the mutation check                                      |
 
 ## Warning Signs
 

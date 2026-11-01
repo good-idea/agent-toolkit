@@ -77,9 +77,9 @@ Stable transcript contract:
 
 ```json
 {
-	"type": "custom",
-	"customType": "agent-toolkit.session-tags",
-	"data": { "version": 1, "tags": ["project"] }
+  "type": "custom",
+  "customType": "agent-toolkit.session-tags",
+  "data": { "version": 1, "tags": ["project"] }
 }
 ```
 

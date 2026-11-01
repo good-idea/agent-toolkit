@@ -22,46 +22,46 @@ describe('task scripts', () => {
       directories: [
         'docs/tasks/009-last',
         'docs/tasks/002-first',
-        'docs/tasks/005-middle'
+        'docs/tasks/005-middle',
       ],
-      expected: '010'
+      expected: '010',
     },
     {
       directories: ['docs/tasks/001-first', 'docs/tasks/003-third'],
-      expected: '004'
-    }
+      expected: '004',
+    },
   ])(
     'allocates $expected after the highest existing task id',
     ({ directories, expected }) => {
       expect(nodeTaskAdapter.allocateTaskId(directories)).toBe(expected)
-    }
+    },
   )
 
   it('creates a task with generated metadata and the current date, not template defaults', async () => {
     const { adapter, state } = createInMemoryTaskAdapter({
       now: '2027-09-13',
-      taskDirectories: ['docs/tasks/009-existing-task']
+      taskDirectories: ['docs/tasks/009-existing-task'],
     })
     const allocateTaskId = vi.spyOn(adapter, 'allocateTaskId')
 
     const result = await createTask(adapter, {
       title: 'Write task script tests',
       type: 'docs',
-      status: 'completed'
+      status: 'completed',
     })
 
     expect(allocateTaskId).toHaveBeenCalledExactlyOnceWith([
-      'docs/tasks/009-existing-task'
+      'docs/tasks/009-existing-task',
     ])
     expect(result).toEqual({
       taskId: '042',
       taskDirectoryName: '042-write-task-script-tests',
-      taskFilePath: 'docs/tasks/042-write-task-script-tests/TASK.md'
+      taskFilePath: 'docs/tasks/042-write-task-script-tests/TASK.md',
     })
     expect(state.writes).toHaveLength(1)
     expect(state.writes[0]).toMatchObject({
       taskDirectoryName: '042-write-task-script-tests',
-      taskFilePath: 'docs/tasks/042-write-task-script-tests/TASK.md'
+      taskFilePath: 'docs/tasks/042-write-task-script-tests/TASK.md',
     })
     const { frontmatter, body } = parseFrontmatter(state.writes[0]!.markdown)
     expect(frontmatter).toEqual({
@@ -73,7 +73,7 @@ describe('task scripts', () => {
       estimate: null,
       milestone: null,
       created: '2027-09-13',
-      updated: '2027-09-13'
+      updated: '2027-09-13',
     })
     expect(body.trimStart().split('\n')[0]).toBe('# Write task script tests')
   })
@@ -101,16 +101,16 @@ updated: '2026-04-22'
 Create files in \`./subtasks/\` only when needed.
 
 - [ ] Placeholder [subtask](./subtasks/001-placeholder/SUBTASK.md)
-`
+`,
     })
 
     await createTask(adapter, { title: 'Generated task' })
 
     expect(state.writes[0]?.markdown).toContain(
-      '<!-- Template-only guidance -->'
+      '<!-- Template-only guidance -->',
     )
     expect(state.writes[0]?.markdown).not.toContain(
-      './subtasks/001-placeholder/SUBTASK.md'
+      './subtasks/001-placeholder/SUBTASK.md',
     )
   })
 
@@ -128,9 +128,9 @@ Create files in \`./subtasks/\` only when needed.
             status: 'open',
             estimate: 3,
             created: '2026-04-22',
-            updated: '2026-04-22'
+            updated: '2026-04-22',
           },
-          body: '# Valid task'
+          body: '# Valid task',
         },
         {
           kind: 'subtask',
@@ -139,9 +139,9 @@ Create files in \`./subtasks/\` only when needed.
             id: '001',
             title: 'Child',
             type: 'docs',
-            status: 'open'
+            status: 'open',
           },
-          body: '# Child'
+          body: '# Child',
         },
         {
           kind: 'task',
@@ -154,24 +154,24 @@ Create files in \`./subtasks/\` only when needed.
             status: 'open',
             estimate: 3,
             created: '2026-04-22',
-            updated: '2026-04-22'
+            updated: '2026-04-22',
           },
-          body: '# Broken task'
-        }
-      ]
+          body: '# Broken task',
+        },
+      ],
     })
 
     expect(
-      await validateDocuments(adapter, ['docs/tasks/001-valid-task'])
+      await validateDocuments(adapter, ['docs/tasks/001-valid-task']),
     ).toEqual({
       ok: true,
-      errors: []
+      errors: [],
     })
     const result = await validateDocuments(adapter, [])
 
     expect(result.ok).toBe(false)
     expect(result.errors.join('\n')).toContain(
-      'docs/tasks/002-invalid-task/TASK.md'
+      'docs/tasks/002-invalid-task/TASK.md',
     )
     expect(result.errors).toHaveLength(1)
     expect(result.errors.join('\n')).toContain('type')
@@ -179,7 +179,7 @@ Create files in \`./subtasks/\` only when needed.
 
   it.each([
     { id: '001', slug: 'wrong-slug' },
-    { id: '002', slug: 'valid-task' }
+    { id: '002', slug: 'valid-task' },
   ])('rejects path mismatches: $id / $slug', async ({ id, slug }) => {
     const { adapter } = createInMemoryTaskAdapter({
       documents: [
@@ -194,11 +194,11 @@ Create files in \`./subtasks/\` only when needed.
             status: 'open',
             estimate: 3,
             created: '2026-04-22',
-            updated: '2026-04-22'
+            updated: '2026-04-22',
           },
-          body: '# Valid task'
-        }
-      ]
+          body: '# Valid task',
+        },
+      ],
     })
 
     const result = await validateDocuments(adapter, [])
@@ -221,10 +221,10 @@ Create files in \`./subtasks/\` only when needed.
           status: 'open',
           estimate: 3,
           created: '2026-04-22',
-          updated: '2026-04-22'
+          updated: '2026-04-22',
         },
-        body: '# Task'
-      }))
+        body: '# Task',
+      })),
     })
 
     const result = await validateDocuments(adapter, [])
@@ -249,11 +249,11 @@ Create files in \`./subtasks/\` only when needed.
             status: 'open',
             estimate: null,
             created: '2026-04-22',
-            updated: '2026-04-22'
+            updated: '2026-04-22',
           },
-          body: '# Unestimated task'
-        }
-      ]
+          body: '# Unestimated task',
+        },
+      ],
     })
 
     const result = await validateDocuments(adapter, [])
@@ -275,11 +275,11 @@ Create files in \`./subtasks/\` only when needed.
             status: 'open',
             estimate: 4,
             created: '2026-04-22',
-            updated: '2026-04-22'
+            updated: '2026-04-22',
           },
-          body: '# Invalid estimate'
-        }
-      ]
+          body: '# Invalid estimate',
+        },
+      ],
     })
 
     const result = await validateDocuments(adapter, [])
@@ -298,18 +298,18 @@ Create files in \`./subtasks/\` only when needed.
           frontmatter: {
             id: '001',
             type: 'docs',
-            status: 'open'
+            status: 'open',
           },
-          body: '# Missing title'
-        }
-      ]
+          body: '# Missing title',
+        },
+      ],
     })
 
     const result = await validateDocuments(adapter, [])
 
     expect(result.ok).toBe(false)
     expect(result.errors.join('\n')).toContain(
-      'docs/tasks/001-valid-task/subtasks/001-missing-title/SUBTASK.md'
+      'docs/tasks/001-valid-task/subtasks/001-missing-title/SUBTASK.md',
     )
     expect(result.errors.join('\n')).toContain('title')
   })
@@ -326,29 +326,29 @@ Create files in \`./subtasks/\` only when needed.
               id: '001-001',
               title: 'Completed child',
               status: 'completed',
-              children: []
+              children: [],
             },
             {
               id: '001-002',
               title: 'Nonmatching child',
               status: 'open',
-              children: []
-            }
-          ]
+              children: [],
+            },
+          ],
         },
         {
           id: '002',
           title: 'In-progress parent',
           status: 'in-progress',
-          children: []
+          children: [],
         },
         {
           id: '003',
           title: 'Completed parent',
           status: 'completed',
-          children: []
-        }
-      ]
+          children: [],
+        },
+      ],
     })
 
     expect(await listTaskLines(adapter)).toBe(`- [ ] 001 Open parent

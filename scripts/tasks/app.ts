@@ -1,24 +1,24 @@
-import {
-  createTaskDirectoryName,
-  extractSlugFromDirectoryName,
-  extractTaskSlugFromFilePath,
-  extractTaskIdFromFilePath,
-  subtaskFrontmatterSchema,
-  taskFrontmatterSchema,
-  type TaskStatus,
-} from './shared.js'
 import type {
   CreateTaskInput,
   CreateTaskResult,
   TaskDocumentInput,
-  TaskTreeNode,
   TaskScriptAdapter,
+  TaskTreeNode,
   ValidationResult,
 } from './ports.js'
+import {
+  createTaskDirectoryName,
+  extractSlugFromDirectoryName,
+  extractTaskIdFromFilePath,
+  extractTaskSlugFromFilePath,
+  subtaskFrontmatterSchema,
+  taskFrontmatterSchema,
+  type TaskStatus,
+} from './shared.js'
 
 export async function createTask(
   adapter: TaskScriptAdapter,
-  input: CreateTaskInput
+  input: CreateTaskInput,
 ): Promise<CreateTaskResult> {
   const existingTaskDirectories = await adapter.listTaskDirectories()
   const taskId = input.id ?? adapter.allocateTaskId(existingTaskDirectories)
@@ -51,7 +51,7 @@ export async function createTask(
 
 export async function validateDocuments(
   adapter: TaskScriptAdapter,
-  targets: string[]
+  targets: string[],
 ): Promise<ValidationResult> {
   const documents = await adapter.loadTaskDocuments(targets)
   const errors: string[] = []
@@ -90,7 +90,7 @@ export async function validateDocuments(
 
 export async function listTaskLines(
   adapter: TaskScriptAdapter,
-  statusFilter?: ReadonlySet<TaskStatus> | null
+  statusFilter?: ReadonlySet<TaskStatus> | null,
 ): Promise<string> {
   const tree = await adapter.loadTaskTree()
   const filtered = filterTaskTree(tree, statusFilter ?? null)
@@ -100,7 +100,7 @@ export async function listTaskLines(
 export function renderTaskMarkdown(
   template: string,
   frontmatter: ReturnType<typeof taskFrontmatterSchema.parse>,
-  title: string
+  title: string,
 ): string {
   return template
     .replace(/^---\r?\n[\s\S]*?\r?\n---/m, renderFrontmatter(frontmatter))
@@ -116,13 +116,17 @@ export function validateDocument(document: TaskDocumentInput): void {
 
     if (frontmatter.slug !== expectedSlug) {
       throw new Error(
-        `Task slug mismatch for ${document.path}: expected ${JSON.stringify(expectedSlug)}, received ${JSON.stringify(frontmatter.slug)}`
+        `Task slug mismatch for ${document.path}: expected ${
+          JSON.stringify(expectedSlug)
+        }, received ${JSON.stringify(frontmatter.slug)}`,
       )
     }
 
     if (frontmatter.id !== expectedId) {
       throw new Error(
-        `Task id mismatch for ${document.path}: expected ${JSON.stringify(expectedId)}, received ${JSON.stringify(frontmatter.id)}`
+        `Task id mismatch for ${document.path}: expected ${JSON.stringify(expectedId)}, received ${
+          JSON.stringify(frontmatter.id)
+        }`,
       )
     }
 
@@ -134,7 +138,7 @@ export function validateDocument(document: TaskDocumentInput): void {
 
 export function filterTaskTree(
   nodes: TaskTreeNode[],
-  filter: ReadonlySet<TaskStatus> | null
+  filter: ReadonlySet<TaskStatus> | null,
 ): TaskTreeNode[] {
   return nodes
     .map((node) => ({
@@ -142,8 +146,7 @@ export function filterTaskTree(
       children: filterTaskTree(node.children, filter),
     }))
     .filter(
-      (node) =>
-        filter === null || filter.has(node.status) || node.children.length > 0
+      (node) => filter === null || filter.has(node.status) || node.children.length > 0,
     )
 }
 
@@ -176,7 +179,7 @@ export function renderTaskTree(nodes: TaskTreeNode[], depth = 0): string {
 }
 
 export function renderFrontmatter(
-  frontmatter: ReturnType<typeof taskFrontmatterSchema.parse>
+  frontmatter: ReturnType<typeof taskFrontmatterSchema.parse>,
 ): string {
   return [
     '---',

@@ -25,6 +25,4 @@ _The body. The interesting middle. Lean on `artifacts/AGENT_ANALYSIS.md` for mom
 
 - See [`artifacts/AGENT_ANALYSIS.md`](artifacts/AGENT_ANALYSIS.md) for the agent's collaborator/editor take.
 - Cleaned session transcripts: [`sessions/`](sessions/)
-- Inspirations / references:
-  -
-
+- ## Inspirations / references:

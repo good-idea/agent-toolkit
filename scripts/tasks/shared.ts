@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 
@@ -41,7 +41,7 @@ const estimateSchema = z.union([
       (value) => ESTIMATES.includes(value as (typeof ESTIMATES)[number]),
       {
         message: 'Estimate must be 1, 2, 3, 5, 8, 13, 21, or null',
-      }
+      },
     ),
 ])
 
@@ -105,10 +105,10 @@ export function stripInlineComment(value: string): string {
     }
 
     if (
-      character === '#' &&
-      !inSingleQuotes &&
-      !inDoubleQuotes &&
-      (index === 0 || /\s/.test(previousCharacter ?? ''))
+      character === '#'
+      && !inSingleQuotes
+      && !inDoubleQuotes
+      && (index === 0 || /\s/.test(previousCharacter ?? ''))
     ) {
       return value.slice(0, index).trimEnd()
     }
@@ -125,8 +125,8 @@ export function parseScalarValue(rawValue: string): unknown {
   if (value === 'false') return false
 
   if (
-    (value.startsWith('"') && value.endsWith('"')) ||
-    (value.startsWith("'") && value.endsWith("'"))
+    (value.startsWith('"') && value.endsWith('"'))
+    || (value.startsWith("'") && value.endsWith("'"))
   ) {
     return value.slice(1, -1)
   }
@@ -191,7 +191,7 @@ export function getTaskFilePathFromDirectory(taskDirectory: string): string {
 }
 
 export function getSubtaskFilePathFromDirectory(
-  subtaskDirectory: string
+  subtaskDirectory: string,
 ): string {
   return path.join(subtaskDirectory, 'SUBTASK.md')
 }
@@ -202,7 +202,7 @@ export function checkboxForStatus(status: TaskStatus): '[ ]' | '[x]' {
 
 export function includesStatusFilter(
   filter: ReadonlySet<TaskStatus> | null,
-  status: TaskStatus
+  status: TaskStatus,
 ): boolean {
   return filter === null || filter.has(status)
 }
@@ -213,7 +213,7 @@ export function taskScriptArgs(): string[] {
 }
 
 export function parseStatusFilter(
-  rawValue: string | undefined
+  rawValue: string | undefined,
 ): ReadonlySet<TaskStatus> | null {
   if (!rawValue) {
     return null
@@ -270,22 +270,22 @@ export async function readTextFile(filePath: string): Promise<string> {
 }
 
 export async function listTaskDirectories(
-  tasksRoot = TASKS_ROOT
+  tasksRoot = TASKS_ROOT,
 ): Promise<string[]> {
   const entries = await readdir(tasksRoot, { withFileTypes: true })
 
   return entries
     .filter(
       (entry) =>
-        entry.isDirectory() &&
-        /^\d{3}-/.test(entry.name) &&
-        entry.name !== '000-template'
+        entry.isDirectory()
+        && /^\d{3}-/.test(entry.name)
+        && entry.name !== '000-template',
     )
     .map((entry) => path.join(tasksRoot, entry.name))
 }
 
 export async function listSubtaskDirectories(
-  taskDirectory: string
+  taskDirectory: string,
 ): Promise<string[]> {
   const subtasksDirectory = path.join(taskDirectory, 'subtasks')
 
@@ -312,8 +312,8 @@ export function sortByNumericPrefix(paths: string[]): string[] {
       : Number.POSITIVE_INFINITY
 
     return (
-      leftNumber - rightNumber ||
-      path.basename(left).localeCompare(path.basename(right))
+      leftNumber - rightNumber
+      || path.basename(left).localeCompare(path.basename(right))
     )
   })
 }

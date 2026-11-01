@@ -1,9 +1,9 @@
 {
-	"extends": "./tsconfig.json",
-	"include": [
-		"extensions/list-available-models.ts",
-		"extensions/subagent-model-guard.ts",
-		"extensions/tests/scoped-models.test.ts"
-	],
-	"exclude": ["node_modules"]
+  "extends": "./tsconfig.json",
+  "include": [
+    "extensions/list-available-models.ts",
+    "extensions/subagent-model-guard.ts",
+    "extensions/tests/scoped-models.test.ts"
+  ],
+  "exclude": ["node_modules"]
 }

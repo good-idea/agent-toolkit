@@ -5,7 +5,6 @@ type: "feature"
 status: "open"
 ---
 
-
 # Subtask: [Subtask Title]
 
 ## Summary
