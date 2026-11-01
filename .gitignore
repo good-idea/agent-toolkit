@@ -22,3 +22,8 @@ package-lock.json
 .idea/
 *.swp
 *.swo
+
+# Future Rust projects live under packages/; no Cargo project exists yet.
+/target/
+**/target/
+coverage/

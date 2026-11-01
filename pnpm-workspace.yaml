@@ -1,1 +1,7 @@
-packages: []
+# All future projects belong here, regardless of implementation language.
+packages:
+  - 'packages/*'
+
+# Hook installation is explicit and repository-scoped, never a dependency side effect.
+ignoredBuiltDependencies:
+  - lefthook

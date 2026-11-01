@@ -62,11 +62,11 @@ async function main() {
   const merged = { ...rawFrontmatter, ...updates }
   const frontmatter = taskFrontmatterSchema.parse(merged)
 
-  const newContents = renderFrontmatter(frontmatter) + '\n' + body
+  const newContents = `${renderFrontmatter(frontmatter)}\n${body}`
   await writeFile(taskFilePath, newContents, 'utf8')
   execFileSync(
-    'pnpm',
-    ['exec', 'prettier', '--write', taskFilePath, '--log-level', 'silent'],
+    'dprint',
+    ['fmt', taskFilePath],
     {
       stdio: 'inherit',
     }

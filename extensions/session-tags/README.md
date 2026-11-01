@@ -161,7 +161,8 @@ the first model call. No existing definitions or third-party files are modified.
 
 `pnpm type-check`, `pnpm lint`, and `pnpm test` include this extension. Type checking
 uses the real pinned Pi declarations without imposing checks on older extensions;
-lint is a scoped Prettier formatting check. Tests use real SessionManager
+lint uses repository-wide Biome and ShellCheck, with formatting checked separately
+by dprint/shfmt (`just ci`). Tests use real SessionManager
 persistence/context/forks, real SDK binding/allowlist/nested execution, and narrow
 UI/lifecycle doubles for concurrency and permissions. No live model-driven
 third-party dispatch, terminal interaction, or RPC client round trip is exercised;

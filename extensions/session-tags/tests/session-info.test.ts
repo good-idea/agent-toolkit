@@ -9,7 +9,9 @@ import sessionInfo from '../../session-info.js'
 
 // Capture registrations at the extension boundary; persistence/branching is real.
 function setup() {
+	// biome-ignore lint/suspicious/noExplicitAny: capture a generic SDK registration at the test boundary.
 	let tool: any
+	// biome-ignore lint/suspicious/noExplicitAny: capture a generic SDK registration at the test boundary.
 	let command: any
 	sessionInfo({
 		registerTool(definition: unknown) {

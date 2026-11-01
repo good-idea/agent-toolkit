@@ -26,7 +26,13 @@ if [[ "$mode" == "latest" ]]; then
     fi
     # latest by mtime: filenames encode session START time, but pi keeps
     # appending to the active session, so mtime is the right signal.
-    latest="$(ls -1t "$dir"/*.jsonl 2>/dev/null | head -1)"
+    latest=""
+    for candidate in "$dir"/*.jsonl; do
+        [[ -f "$candidate" ]] || continue
+        if [[ -z "$latest" || "$candidate" -nt "$latest" ]]; then
+            latest="$candidate"
+        fi
+    done
     if [[ -z "$latest" ]]; then
         echo "No .jsonl sessions in $dir" >&2
         exit 1

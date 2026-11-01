@@ -46,3 +46,9 @@ pnpm type-check
 pnpm lint
 pnpm test
 ```
+
+Also run `mise exec -- just ci` for CI-equivalent format, lint, type-check,
+fixture hook tests, and redacted secret scanning. Use `just format` for formatting;
+Biome is lint-only. Do not use Prettier or mise tasks. All new projects, in any
+language, belong under `packages/`. See CONTRIBUTING.md before changing hooks;
+never silently stage partially staged content or reset global `core.hooksPath`.

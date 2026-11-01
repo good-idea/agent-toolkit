@@ -1,11 +1,8 @@
 import path from 'node:path'
-import { parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
-import { nodeTaskAdapter } from './node-adapter.js'
 import {
   listTaskDirectories,
   sortByNumericPrefix,
-  extractSlugFromDirectoryName,
   parseFrontmatter,
   taskFrontmatterSchema,
 } from './shared.js'

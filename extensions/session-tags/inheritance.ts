@@ -33,10 +33,11 @@ const shared = globalThis as typeof globalThis & {
 }
 
 function registry(): Registry {
-	return (shared[REGISTRY_KEY] ??= {
+	shared[REGISTRY_KEY] ??= {
 		sessions: Object.create(null) as Record<string, SessionState>,
 		children: Object.create(null) as Record<string, ChildRelation>,
-	})
+	}
+	return shared[REGISTRY_KEY]
 }
 
 function signals(): EventEmitter {

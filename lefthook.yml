@@ -1,0 +1,14 @@
+min_version: 2.2.2
+assert_lefthook_installed: true
+lefthook: mise exec -- node scripts/tooling/lefthook.mjs
+
+# One sequential command owns validation, mutation, and explicit re-staging.
+# Do not enable stage_fixed: it cannot enforce our partial-staging policy.
+pre-commit:
+  commands:
+    staged-checks:
+      run: node scripts/tooling/pre-commit.mjs
+commit-msg:
+  commands:
+    conventional-commit:
+      run: pnpm exec commitlint --edit "{1}"

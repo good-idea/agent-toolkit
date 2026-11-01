@@ -1,0 +1,11 @@
+[tools]
+node = "24.16.0"
+pnpm = "10.29.3"
+just = "1.59.0"
+dprint = "0.64.3"
+shellcheck = "0.11.0"
+shfmt = "3.14.1"
+gitleaks = "8.30.1"
+
+[settings]
+idiomatic_version_file_enable_tools = ["rust"]

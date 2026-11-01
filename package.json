@@ -1,10 +1,16 @@
 {
   "name": "agent-toolkit",
   "private": true,
-  "keywords": ["pi-package"],
+  "keywords": [
+    "pi-package"
+  ],
   "pi": {
-    "skills": ["./.agents/skills"],
-    "extensions": ["./extensions"]
+    "skills": [
+      "./.agents/skills"
+    ],
+    "extensions": [
+      "./extensions"
+    ]
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
@@ -22,14 +28,18 @@
     "test": "vitest run",
     "test:all": "pnpm test",
     "type-check": "tsc --noEmit && tsc -p tsconfig.session-tags.json && tsc -p tsconfig.scoped-models.json",
-    "lint": "prettier --check \"extensions/session-tags/**/*.ts\" extensions/session-tags/README.md .pi/session-settings.json vitest.config.ts tsconfig.session-tags.json extensions/tests/scoped-models.test.ts tsconfig.scoped-models.json",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "lint": "biome lint --error-on-warnings . && node scripts/tooling/shell.mjs check",
+    "format": "dprint fmt && node scripts/tooling/shell.mjs format",
+    "format:check": "dprint check && node scripts/tooling/shell.mjs format-check",
+    "lint:fix": "biome lint --write .",
+    "hooks:install": "node scripts/tooling/install-hooks.mjs"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "@commitlint/cli": "21.2.4",
     "@earendil-works/pi-coding-agent": "1.0.0",
     "@types/node": "^22.0.0",
-    "prettier": "^3.6.2",
+    "lefthook": "2.2.2",
     "tsx": "^4.22.3",
     "typebox": "1.3.27",
     "typescript": "^5.0.0",

@@ -40,6 +40,7 @@ type SessionInfo = {
   }>;
 };
 
+// biome-ignore lint/suspicious/noExplicitAny: session entries include legacy SDK payloads; each consumed property is narrowed below.
 function isObject(value: unknown): value is Record<string, any> {
   return typeof value === "object" && value !== null;
 }
