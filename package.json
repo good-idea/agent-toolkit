@@ -40,7 +40,8 @@
   "packageManager": "pnpm@10.29.3",
   "pi": {
     "skills": [
-      "./.agents/skills"
+      "./.agents/skills",
+      "./packages/pr-walkthrough/skills"
     ],
     "extensions": [
       "./extensions"

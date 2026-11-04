@@ -33,6 +33,13 @@ open-ended investigation. Use sub-agents when work needs independent
 reasoning and context. Start with a simple script or prompt; introduce
 a reusable skill or workflow only when repeated use warrants it.
 
+## New Pi packages
+
+When creating a Pi package under `packages/`, automatically register its exposed
+resources in the root `package.json` → `pi` manifest as part of implementation.
+Follow [CONTRIBUTING.md](CONTRIBUTING.md#pi-package-registration); do not require
+users to install each nested package separately or edit their personal Pi config.
+
 ## Working in worktrees
 
 If you are running inside a worktree (`worktrees/<NNN>-<slug>/`), work only within this directory. Do not push, merge, or remove the worktree unless explicitly instructed.

@@ -54,6 +54,27 @@ our language-neutral workflow runner; do not add mise tasks. pnpm scripts remain
 leaf entrypoints for the JS tooling and task scripts, never wrappers back to
 Just. New projects of every language belong in `packages/<name>/`.
 
+### Pi package registration
+
+The repository itself is an installed Pi package. When adding a Pi package under
+`packages/<name>/`, register its resources in the root `package.json` → `pi`
+manifest automatically, alongside existing package entries:
+
+- Add `./packages/<name>/skills` to `pi.skills` when it exposes skills.
+- Add its extension entry point to `pi.extensions` when it exposes extensions;
+  use the package's public entry point, not a broad glob over helper modules.
+- Likewise register exposed prompts or themes in `pi.prompts` or `pi.themes`.
+- Keep the nested package's own `pi` manifest for independent installation.
+  Root paths are relative to the repository root; nested manifests are not
+  automatically composed into the root manifest.
+- Do not register ordinary libraries or tooling that expose no Pi resources.
+
+Document toolkit loading as the default, with standalone installation optional.
+Do not add separate entries to personal Pi settings unless explicitly requested;
+loading both the toolkit and a nested package can duplicate resources. Check that
+registered paths exist and match the nested manifest, and use `/reload` to verify
+resource discovery in Pi after changes.
+
 ### Formatting and lint ownership
 
 - **dprint** owns JS/TS (including JSX/TSX and module extensions), JSON/JSONC,
