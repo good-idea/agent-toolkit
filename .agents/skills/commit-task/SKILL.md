@@ -3,7 +3,7 @@ name: commit-task
 description: >
   Reads the current TASK file, summarizes changed files, runs preflight checks,
   writes a conventional commit message, and marks status 'completed'.
-  Run after implementation is done and the user has given approval.
+  Run after full implementation for a TASK is done and the user has given approval. Do not run for ordinary git commit operations.
 ---
 
 # Commit Task
