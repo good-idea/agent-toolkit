@@ -45,8 +45,7 @@
   "pi": {
     "skills": [
       "./.agents/skills",
-      "./packages/select-model/skills",
-      "./packages/pr-walkthrough/skills"
+      "./packages/select-model/skills"
     ],
     "extensions": [
       "./extensions",
