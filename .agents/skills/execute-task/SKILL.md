@@ -15,7 +15,7 @@ Use this skill when asked to implement, run, start, or execute a task. It covers
 - [`task` skill](../task/SKILL.md) — canonical rules for task frontmatter, status values, scripts, estimates
 - [`orchestrate` skill](../orchestrate/SKILL.md) — use instead when the task is large or has multiple independent subtasks
 - [`commit-task` skill](../commit-task/SKILL.md) — run after implementation to wrap up and commit
-- [`select-model` skill](../select-model/SKILL.md) — use when spawning sub-agents to pick the right model
+- [`select-model` skill](../../../packages/select-model/skills/select-model/SKILL.md) — use when spawning sub-agents to pick the right model
 
 ## Step 1 — Orient
 

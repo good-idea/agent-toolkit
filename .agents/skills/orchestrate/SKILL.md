@@ -28,7 +28,7 @@ Otherwise, do the work directly — orchestration adds overhead.
 - [`task` skill](../task/SKILL.md) — task rules when the work is driven by a TASK file
 - [`execute-task` skill](../execute-task/SKILL.md) — direct execution for simpler work
 - [`commit-task` skill](../commit-task/SKILL.md) — task completion after implementation
-- [`select-model` skill](../select-model/SKILL.md) — consult before assigning models to sub-agents
+- [`select-model` skill](../../../packages/select-model/skills/select-model/SKILL.md) — consult before assigning models to sub-agents
 
 ## Step 1 — Orient
 
@@ -50,7 +50,7 @@ Break the work into units that are:
 
 If the breakdown is non-obvious or the work is substantial, propose it for **human approval** before dispatching.
 
-Build a dispatch plan and select each model using the [`select-model` skill](../select-model/SKILL.md):
+Build a dispatch plan and select each model using the [`select-model` skill](../../../packages/select-model/skills/select-model/SKILL.md):
 
 ```
 Unit 001: [description]  → agent A (parallel: yes)

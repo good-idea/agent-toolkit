@@ -21,11 +21,15 @@
     "lint:fix": "biome lint --write .",
     "hooks:install": "node scripts/tooling/install-hooks.mjs"
   },
+  "dependencies": {
+    "proper-lockfile": "4.1.2"
+  },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",
     "@commitlint/cli": "21.2.4",
     "@earendil-works/pi-coding-agent": "1.0.0",
     "@types/node": "^22.0.0",
+    "@types/proper-lockfile": "4.1.4",
     "lefthook": "2.2.2",
     "tsx": "^4.22.3",
     "typebox": "1.3.27",
@@ -41,10 +45,12 @@
   "pi": {
     "skills": [
       "./.agents/skills",
+      "./packages/select-model/skills",
       "./packages/pr-walkthrough/skills"
     ],
     "extensions": [
-      "./extensions"
+      "./extensions",
+      "./packages/select-model/extensions/index.ts"
     ]
   }
 }

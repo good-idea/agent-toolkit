@@ -6,7 +6,7 @@ export default defineConfig({
       {
         test: {
           name: 'scoped-models',
-          include: ['extensions/tests/**/*.test.ts'],
+          include: ['packages/select-model/tests/**/*.test.ts'],
         },
       },
       {

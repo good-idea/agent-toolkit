@@ -1,0 +1,19 @@
+{
+  "name": "@good-idea/select-model",
+  "private": true,
+  "keywords": [
+    "pi-package"
+  ],
+  "type": "module",
+  "dependencies": {
+    "proper-lockfile": "4.1.2"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/index.ts"
+    ],
+    "skills": [
+      "./skills"
+    ]
+  }
+}

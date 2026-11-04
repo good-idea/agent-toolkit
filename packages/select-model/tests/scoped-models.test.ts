@@ -8,8 +8,8 @@ import type {
 } from '@earendil-works/pi-coding-agent'
 import type { TSchema } from 'typebox'
 import { describe, expect, it } from 'vitest'
-import listAvailableModels, { scopedModelIds } from '../list-available-models.js'
-import subagentModelGuard from '../subagent-model-guard.js'
+import listAvailableModels, { scopedModelIds } from '../extensions/list-available-models.js'
+import subagentModelGuard from '../extensions/subagent-model-guard.js'
 
 // These extensions only read provider/id at the registry boundary. Keep the
 // available array live so credential changes do not require a new context.
@@ -99,8 +99,8 @@ describe('scoped model discovery', () => {
     const available = ['provider/first', 'provider/second', 'other/first']
     const ctx = context(['provider/first', 'missing/first'], available)
     const first = await tool.execute('1', {}, undefined, undefined, ctx)
-    expect(first.structuredContent).toEqual({ models: ['provider/first'] })
-    expect(textOutput(first)).toEqual({ models: ['provider/first'] })
+    expect(first.structuredContent).toEqual({ models: [{ id: 'provider/first', tier: null }] })
+    expect(textOutput(first)).toEqual({ models: [{ id: 'provider/first', tier: null }] })
 
     // Scope stays unchanged: another provider's credentials cannot keep
     // provider/first available after its own credentials disappear.
@@ -111,8 +111,8 @@ describe('scoped model discovery', () => {
 
     ctx.scopedModels = context(['provider/second'], []).scopedModels
     const third = await tool.execute('3', {}, undefined, undefined, ctx)
-    expect(third.structuredContent).toEqual({ models: ['provider/second'] })
-    expect(textOutput(third)).toEqual({ models: ['provider/second'] })
+    expect(third.structuredContent).toEqual({ models: [{ id: 'provider/second', tier: null }] })
+    expect(textOutput(third)).toEqual({ models: [{ id: 'provider/second', tier: null }] })
   })
 })
 
