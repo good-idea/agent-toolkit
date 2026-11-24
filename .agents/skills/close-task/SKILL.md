@@ -1,14 +1,14 @@
 ---
-name: commit-task
+name: close-task
 description: >
-  Reads the current TASK file, summarizes changed files, runs preflight checks,
-  writes a conventional commit message, and marks status 'completed'.
-  Run after full implementation for a TASK is done and the user has given approval. Do not run for ordinary git commit operations.
+  Closes an entire implemented task after human approval: checks readiness,
+  accounts for implementation commits, and marks it completed. Not for ordinary
+  commits or intermediate slices.
 ---
 
-# Commit Task
+# Close Task
 
-Use this skill to verify a human-approved implementation, commit it, and mark the task completed as ready for a PR. **Do not run it without explicit human approval.** A completed task is ready for a PR; it is not necessarily merged.
+Use this skill only for full task closure after human approval. Verify the implementation, account for its commits, and mark the task completed as ready for a PR. **Do not run it without explicit human approval.** It is not for ordinary Git commits or intermediate slices. A completed task is not necessarily merged.
 
 ## Related skills
 
@@ -27,11 +27,12 @@ Confirm the number, title, current status, requirements, and subtasks.
 ## 2. Summarize changed files
 
 ```bash
-git diff --name-only HEAD
 git status --short
+git diff --name-only HEAD
+# Also inspect implementation commits and their diffs against the task's base.
 ```
 
-Group source, content/data, tests, and documentation/task-file changes. Surface unexpected files before proceeding.
+Review existing implementation commits as well as uncommitted work. Group source, content/data, tests, and documentation/task-file changes. Surface unexpected files before proceeding.
 
 ## 3. Run standard checks
 
@@ -59,12 +60,12 @@ Show the user:
 
 1. Changed-files summary
 2. Results of every standard check
-3. Proposed commit message
+3. Existing commits and any proposed remaining slice commits
 4. Outstanding items or limitations
 
-Wait for explicit approval before committing or marking the task completed.
+Obtain explicit human approval that the full task is ready for a PR before marking it completed. Follow the agreed commit timing; plan approval alone is not commit authorization.
 
-## 6. Write and create the implementation commit
+## 6. Commit any remaining approved slices
 
 Use Conventional Commits with the task number:
 
@@ -76,10 +77,7 @@ Use Conventional Commits with the task number:
 
 Keep the subject at 72 characters or fewer and write the body in imperative mood. Choose `feat`, `fix`, `refactor`, `style`, `test`, `docs`, `chore`, or `agent` as appropriate.
 
-```bash
-git add -A
-git commit -m "<message>"
-```
+Preserve existing implementation commits; do not squash them or create a giant final commit. If approved slices remain uncommitted, verify and stage only their intended paths, review the staged diff, and commit them according to the agreed policy. Do not include unrelated changes. If all implementation is already committed, do not create an empty implementation commit.
 
 If working on a worktree branch, check mergeability manually:
 
@@ -92,7 +90,7 @@ A non-zero result means the branch cannot cleanly merge into `main`; report and 
 
 ## 7. Mark completed
 
-After approval and the implementation commit, update and validate the task:
+After readiness approval and all implementation commits, update and validate the task:
 
 ```bash
 pnpm task:update -- <NNN> --status=completed
@@ -108,7 +106,7 @@ git commit -m "docs: mark task <NNN> completed"
 
 ## 8. Final report
 
-Report the commit hash and message, changed-file categories, check results, models from `/session`, and follow-up tasks or known issues. For a worktree, follow the manual preflight and PR workflow in the `task` skill, targeting `main`. Do not push, merge, or remove the worktree unless explicitly instructed.
+Report the relevant commit hashes and messages, changed-file categories, check results, models from `/session`, and follow-up tasks or known issues. For a worktree, follow the manual preflight and PR workflow in the `task` skill, targeting `main`. Do not push, merge, or remove the worktree unless explicitly instructed.
 
 ## Rules
 

@@ -10,9 +10,10 @@ Before starting work, orient yourself:
 
 See `docs/SKILLS.md` for an overview. The key starting points:
 
+- **Planning task scope** → `.agents/skills/plan-task/SKILL.md`
 - **Starting a task** → `.agents/skills/execute-task/SKILL.md`
 - **Large / parallel task** → `.agents/skills/orchestrate/SKILL.md`
-- **Committing & closing** → `.agents/skills/commit-task/SKILL.md`
+- **Closing an approved task** → `.agents/skills/close-task/SKILL.md`
 - **Full task lifecycle** → `.agents/skills/task/SKILL.md`
 
 ## CodeMode and classifiers

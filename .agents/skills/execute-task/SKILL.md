@@ -1,9 +1,8 @@
 ---
 name: execute-task
 description: >
-  Reads the current TASK file and begins implementation. For complex tasks
-  (estimate ≥ 8, or many subtasks), delegates to the orchestrate skill
-  instead. The executing agent does the work directly.
+  Scopes a task, then implements directly or routes complex work to the
+  orchestrate skill. The executing agent does the work directly.
 ---
 
 # Execute Task
@@ -14,7 +13,8 @@ Use this skill when asked to implement, run, start, or execute a task. It covers
 
 - [`task` skill](../task/SKILL.md) — canonical rules for task frontmatter, status values, scripts, estimates
 - [`orchestrate` skill](../orchestrate/SKILL.md) — use instead when the task is large or has multiple independent subtasks
-- [`commit-task` skill](../commit-task/SKILL.md) — run after implementation to wrap up and commit
+- [`plan-task` skill](../plan-task/SKILL.md) — agree on scope and commit timing before routing
+- [`close-task` skill](../close-task/SKILL.md) — close the entire task after human approval
 - [`select-model` skill](../../../packages/select-model/skills/select-model/SKILL.md) — use when spawning sub-agents to pick the right model
 
 ## Step 1 — Orient
@@ -33,7 +33,9 @@ Also read any subtask files listed in the TASK:
 find docs/tasks/<NNN-name>/subtasks -name "SUBTASK.md" | sort
 ```
 
-## Step 2 — Decide: execute or orchestrate?
+## Step 2 — Plan, then decide: execute or orchestrate?
+
+Use [`plan-task`](../plan-task/SKILL.md) before choosing a route. Reuse an already agreed plan and commit timing; do not repeat the planning interview unless a new material issue needs a decision. Carry the agreed scope, slices, verification, and commit policy into execution or orchestration.
 
 **Escalate to `orchestrate`** if any of these are true:
 
@@ -56,27 +58,17 @@ Before doing any work, update the task status:
 pnpm task:update -- <NNN> --status=in-progress
 ```
 
-## Step 4 — Plan
+## Step 4 — Implement
 
-Write out your implementation plan as a short ordered list before touching any source files. Include:
-
-- What you will change and why
-- Any decisions that require assumptions — surface these now
-- Which subtask(s) you are starting with
-
-If you are uncertain about scope or approach, ask the user before proceeding.
-
-## Step 5 — Implement
-
-Follow the plan. Adhere to `CONTRIBUTING.md` conventions:
+Research implementation details and adapt within the agreed plan. Propose changes and ask before materially expanding scope, changing approach, or moving slice boundaries. Honor the agreed commit timing; plan approval alone does not authorize commits. Preserve verified slice commits rather than squashing them at handoff. Adhere to `CONTRIBUTING.md` conventions:
 
 - Functional, stateless logic where possible
 - Explicit naming, small single-purpose functions
 - Use existing patterns before introducing new ones
 
-As you work through subtasks, check them off in the SUBTASK.md file.
+Run relevant checks for each slice before moving to the next; resolve or report failures before proceeding. As you work through subtasks, check them off in the SUBTASK.md file.
 
-## Step 6 — Verify
+## Step 5 — Verify
 
 After implementation, run the project's standard checks from the repo root:
 
@@ -93,7 +85,7 @@ pnpm test
 
 Fix any errors before proceeding. Do not skip checks.
 
-## Step 7 — Hand off
+## Step 6 — Hand off
 
 When implementation is complete and checks pass, summarize:
 
@@ -101,7 +93,7 @@ When implementation is complete and checks pass, summarize:
 - Any deviations from the original plan and why
 - Any open items or follow-up work
 
-Then invoke the [`commit-task` skill](../commit-task/SKILL.md) to wrap up, or wait for explicit user instruction if approval is required first.
+When the entire task is ready for closure and the human has approved it, use [`close-task`](../close-task/SKILL.md). It is not for ordinary or intermediate slice commits.
 
 ## Estimate guardrail
 

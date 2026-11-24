@@ -39,6 +39,10 @@ Best practices:
 - Review similar tasks when useful, and ask the user about uncertain scope or requirements.
 - After creating a task, use a commit such as `docs: add task NNN: short description` when asked to commit.
 
+## Planning and execution
+
+Use [`plan-task`](../plan-task/SKILL.md) to agree on direction, reviewable slices, verification, and commit timing before choosing direct execution or orchestration. An existing TASK can record the agreed direction and broad slices; do not require a separate plan document. Planning approval alone does not authorize commits. Use [`close-task`](../close-task/SKILL.md) only for full task closure after human approval, not ordinary or intermediate commits.
+
 ## Updating tasks
 
 - Always run `pnpm task:validate -- <number>` after updating task frontmatter.

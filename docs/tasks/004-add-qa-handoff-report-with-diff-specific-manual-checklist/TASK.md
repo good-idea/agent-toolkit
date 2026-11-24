@@ -50,7 +50,7 @@ Depends on Task 003 (needs the verification record to report from).
       follow? Is it short enough to not become the thing you skip? Compare
       length/specificity against what you'd have written yourself for that
       task.
-- [ ] Update the `task`/`commit-task` skills' documentation to reference this
+- [ ] Update the `task`/`close-task` skills' documentation to reference this
       report where they currently describe summarizing work for approval.
 
 ## Approach

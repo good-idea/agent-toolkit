@@ -7,9 +7,10 @@ Agent skills live in `.agents/skills/`. Each skill is a `SKILL.md` file that age
 | Skill          | File                                                 | Description                                                                                                                                          |
 | -------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `task`         | `.agents/skills/task/SKILL.md`                       | Task lifecycle: create, update, validate, list. The starting point for any task work.                                                                |
-| `execute-task` | `.agents/skills/execute-task/SKILL.md`               | Implements a task directly. Orients, plans, implements, verifies, and hands off to `commit-task`.                                                    |
+| `plan-task`    | `.agents/skills/plan-task/SKILL.md`                  | Agrees on scope, direction, slices, verification, and commit timing before choosing execution or orchestration.                                      |
+| `execute-task` | `.agents/skills/execute-task/SKILL.md`               | Plans and implements directly, or routes large work to `orchestrate`.                                                                                |
 | `orchestrate`  | `.agents/skills/orchestrate/SKILL.md`                | For large or parallel work, including tasks with a human-set estimate ≥ 8 or 3+ independent subtasks. Dispatches sub-agents and synthesizes results. |
-| `commit-task`  | `.agents/skills/commit-task/SKILL.md`                | Wraps up a completed task: preflight checks, human approval, conventional commit, marks completed.                                                   |
+| `close-task`   | `.agents/skills/close-task/SKILL.md`                 | Closes the entire task after human approval; not for ordinary or intermediate commits.                                                               |
 | `select-model` | `packages/select-model/skills/select-model/SKILL.md` | Chooses an approved scoped model at the fast, balanced, flagship, or mega tier.                                                                      |
 | `interview-me` | `.agents/skills/interview-me/SKILL.md`               | Facilitates a reflective one-question-at-a-time interview.                                                                                           |
 
@@ -17,11 +18,12 @@ Agent skills live in `.agents/skills/`. Each skill is a `SKILL.md` file that age
 
 ```
 task skill          → create task, understand lifecycle
-execute-task skill  → implement (or escalate to orchestrate for large work)
-commit-task skill   → run checks, get approval, commit, mark completed
+plan-task skill     → agree on scope and commit timing
+execute-task skill  → implement (or route to orchestrate for large work)
+close-task skill    → with human approval, verify and mark the full task completed
 ```
 
-Invoke `execute-task` explicitly when starting implementation, including in a manually created Git worktree.
+Invoke `execute-task` explicitly when starting implementation, including in a manually created Git worktree. Planning precedes the execution route; plan approval does not authorize commits.
 
 ## Adding a skill
 

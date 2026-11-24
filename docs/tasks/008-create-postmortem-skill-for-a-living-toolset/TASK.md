@@ -35,7 +35,7 @@ drifting.
 
 ## Requirements
 
-- [ ] Create a `postmortem` skill, invoked after `commit-task` (or
+- [ ] Create a `postmortem` skill, invoked after `close-task` (or
       explicitly) that:
   - reviews the just-completed task's `## Postmortem` notes, the actual
     diff, and (loosely) the session's own friction — places the agent
@@ -57,7 +57,7 @@ drifting.
       output — are the proposed diffs specific and actionable, or generic?
       Do they duplicate work already tracked elsewhere?
 - [ ] Update the `task` skill's "Completing a task" section to reference
-      when `postmortem` should run relative to `commit-task`.
+      when `postmortem` should run relative to `close-task`.
 
 ## Approach
 

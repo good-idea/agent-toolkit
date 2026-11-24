@@ -88,7 +88,7 @@ run = "./scripts/commit-task-document"
 - `scripts/tasks/create-task.ts`: displayed creation path also hardcodes `docs/tasks`.
 - `scripts/tasks/app.ts`: useful existing operation/adapter split, but template rendering has placeholder-specific cleanup; duplicate detection only covers loaded documents.
 - `scripts/tasks/fix-order.ts`: mutating repair behavior needs special treatment rather than a simple CLI alias.
-- Existing scripts contain no Git commit implementation. Task-document commit coupling lives in `.agents/skills/task/SKILL.md` and `.agents/skills/commit-task/SKILL.md`; related execution instructions hardcode storage paths too.
+- Existing scripts contain no Git commit implementation. Task-document commit coupling lives in `.agents/skills/task/SKILL.md` and `.agents/skills/close-task/SKILL.md`; related execution instructions hardcode storage paths too.
 
 ## Approach
 
