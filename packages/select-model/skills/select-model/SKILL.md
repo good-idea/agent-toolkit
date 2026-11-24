@@ -1,11 +1,15 @@
 ---
 name: select-model
-description: Required before every sub-agent launch or model switch, including explicit delegation requests; choose an appropriate model and obtain required approval.
+description: Choose a scoped model and obtain any required approval for sub-agent work. Load when first needed or if these instructions are no longer in context, not before every dispatch.
 ---
 
 # Select model
 
-Choose the lowest capability tier comfortably fitting the work. Use `list_available_models` for live scoped, authenticated exact IDs and configured tiers; never infer tiers from names. If a tier is unknown, ask the user and offer to save it using `set_model_tier`. If the list is empty or unavailable, ask the user; never substitute a broader list. Recheck before dispatch, retries, and resumes, and explicitly pass an exact returned ID.
+Choose the lowest capability tier comfortably fitting the work. Reuse these instructions while they remain in context; don't reread the skill for subsequent dispatches.
+
+Call `list_available_models` when you first need model selection and don't already have its result from this session. Reuse that result for dispatches, retries, and resumes. Refresh it only if dispatch rejects a previously listed ID as invalid or unavailable. Always pass an exact returned ID. If the list is empty or unavailable, ask the user; never substitute a broader list.
+
+Never infer tiers from names. If a tier is unknown, ask the user and offer to save it using `set_model_tier`. Use the confirmed tier without relisting.
 
 - **Fast:** bounded lookups, mechanical work, and implementation with reliable deterministic checks.
 - **Balanced:** most implementation and investigation; the default.

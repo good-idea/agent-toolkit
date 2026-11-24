@@ -27,7 +27,7 @@ export default function listAvailableModels(pi: ExtensionAPI) {
     description:
       'List live scoped authenticated models as exact provider/model-id IDs and configured tiers. A null tier is unknown; ask the user and offer set_model_tier. Never infer a tier from a name.',
     promptGuidelines: [
-      'Call list_available_models before selecting a sub-agent model. Use an exact returned ID, not a fuzzy name.',
+      'Call list_available_models before selecting a sub-agent model if you do not already have its result from this session. Reuse that result and pass an exact returned ID. Refresh only if dispatch rejects a previously listed ID as invalid or unavailable.',
     ],
     parameters: Type.Object({}),
     outputSchema: Type.Object({

@@ -4,6 +4,8 @@ This Pi package supplies the `select-model` skill, `list_available_models` and `
 
 Only live models in both the session scope and authenticated registry are listed, sorted and deduplicated. Each result has an exact `id` and a `tier` or `null`; tiers do not grant scope, credentials, or permission to use a model. The guard checks the exact requested ID for subagent calls (including resumes), not internal overrides or tier-use approval.
 
+Reuse the model list from the current session for dispatches, retries, and resumes. Refresh it only if dispatch rejects a previously listed ID as invalid or unavailable. The dispatch guard still checks live eligibility on every call.
+
 Tiers are read fresh from the global `settings.json` under Pi's `getAgentDir()` (including `PI_CODING_AGENT_DIR`). Project settings are ignored. Example:
 
 ```json
