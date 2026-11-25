@@ -47,6 +47,9 @@
       "./.agents/skills",
       "./packages/select-model/skills"
     ],
+    "prompts": [
+      "./prompts"
+    ],
     "extensions": [
       "./extensions",
       "./packages/select-model/extensions/index.ts"
