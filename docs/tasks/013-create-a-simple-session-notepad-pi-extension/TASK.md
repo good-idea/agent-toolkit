@@ -3,11 +3,11 @@ id: "013"
 title: "Create a simple session-notepad Pi extension"
 slug: "create-a-simple-session-notepad-pi-extension"
 type: "feature"
-status: "open"
+status: "in-progress"
 estimate: null
 milestone: null
 created: "2026-11-25"
-updated: "2026-11-25"
+updated: "2026-11-26"
 ---
 
 # Create a simple session-notepad Pi extension
