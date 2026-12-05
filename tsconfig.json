@@ -8,6 +8,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["scripts/**/*.ts"],
+  "include": ["scripts/**/*.ts", "extensions/goal.ts", "extensions/tests/goal.test.ts"],
   "exclude": ["node_modules"]
 }

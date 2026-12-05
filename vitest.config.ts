@@ -5,6 +5,12 @@ export default defineConfig({
     projects: [
       {
         test: {
+          name: 'goal',
+          include: ['extensions/tests/goal.test.ts'],
+        },
+      },
+      {
+        test: {
           name: 'scoped-models',
           include: ['packages/select-model/tests/**/*.test.ts'],
         },
