@@ -139,7 +139,7 @@ it('binds real SDK children before turns, preserves SDK allowlists, and returns 
   ).toEqual([{ version: 1, tags: ['sdk', 'parent-added'] }])
   expect(child.session.getActiveToolNames()).not.toContain('session_tags')
   expect(child.session.getCallableToolNames()).not.toContain('session_tags')
-  expect(stderr.mock.calls.flat().join(' ')).toContain('tool is unavailable')
+  expect(stderr).not.toHaveBeenCalled()
   const permitted = await create(['session_tags'])
   parent.api.events.emit('subagents:child:session-created', {
     sessionId: permitted.manager.getSessionId(),

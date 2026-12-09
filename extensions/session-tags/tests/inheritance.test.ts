@@ -84,9 +84,7 @@ describe('session tag inheritance across independent extension buses', () => {
     expect(child.inheritedTags('child')).toEqual(['cross-module'])
     child.publish('child', ['cross-module', 'child'])
     bound(parent.bus, 'child', 'parent')
-    expect(parent.diagnostics).toMatchObject([
-      { code: 'session-tags-tool-unavailable', sessionId: 'child' },
-    ])
+    expect(parent.diagnostics).toEqual([])
     child.dispose()
     created(parent.bus, 'probe', 'child')
     expect(parent.diagnostics.at(-1)).toMatchObject({
@@ -195,7 +193,7 @@ describe('session tag inheritance across independent extension buses', () => {
     ])
   })
 
-  it('refreshes tool availability after later startup handlers filter tools, without enabling them', () => {
+  it('does not warn when a tagged child lacks the session_tags tool', () => {
     const parent = runtime()
     const child = runtime()
     parent.adapter.publish('parent', ['project'])
@@ -204,12 +202,9 @@ describe('session tag inheritance across independent extension buses', () => {
     // A later session_start handler changes the final allowlist.
     child.setTools(['read'])
     bound(parent.bus, 'child', 'parent')
-    expect(parent.diagnostics).toMatchObject([
-      { code: 'session-tags-tool-unavailable', sessionId: 'child' },
-    ])
-    // Refresh did not set active tools: a second boundary still reports unavailable.
+    expect(parent.diagnostics).toEqual([])
     bound(parent.bus, 'child', 'parent')
-    expect(parent.diagnostics).toHaveLength(2)
+    expect(parent.diagnostics).toEqual([])
   })
 
   it('does not falsely diagnose tools activated after the tagging startup handler', () => {
@@ -296,9 +291,7 @@ describe('session tag inheritance across independent extension buses', () => {
     oldChild.adapter.dispose()
     replacement.setTools([])
     bound(parent.bus, 'child', 'parent')
-    expect(parent.diagnostics).toMatchObject([
-      { code: 'session-tags-tool-unavailable' },
-    ])
+    expect(parent.diagnostics).toEqual([])
     created(replacement.bus, 'descendant', 'child')
     expect(replacement.adapter.inheritedTags('descendant')).toEqual(['new'])
     replacement.adapter.releaseSession('child')

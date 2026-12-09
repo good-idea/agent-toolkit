@@ -128,8 +128,8 @@ the installed launcher denies its own dispatch tools in children, so ordinary
 recursive dispatch through those tools is not enabled by this integration.
 
 Children inherit loaded extensions by default, subject to resource/trust and
-package-exclusion settings. Missing parent state, missing child initialization,
-and filtered tagging tools produce warnings via UI notifications or headless
+package-exclusion settings. Missing parent state and missing child initialization
+produce warnings via UI notifications or headless
 stderr (never JSON stdout). If the tagging extension is absent in the parent too,
 there is no observer to diagnose anything. Do not assume an excluded child was
 successfully tagged. Child shutdown releases runtime state/listeners; the launcher's

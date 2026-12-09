@@ -233,13 +233,6 @@ export function createInheritanceAdapter(
           message:
             'Child session tags were not initialized; the tagging extension may be excluded or initialization failed.',
         })
-      } else if (!child.toolAvailable) {
-        options.diagnose({
-          code: 'session-tags-tool-unavailable',
-          ...event,
-          message:
-            'Child session_tags tool is unavailable; check the child agent tool allowlist. Tags were initialized, but the child cannot add tags.',
-        })
       }
     }),
     options.events.on('subagents:child:disposed', (data) => {

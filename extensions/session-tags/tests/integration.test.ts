@@ -972,7 +972,7 @@ describe('installed lifecycle contract with separate buses and worktree cwd', ()
     // Teardown uses stored plain identity, not accessors on the invalidated context.
     await expect(parent.emit('session_shutdown')).resolves.toBeUndefined()
   })
-  it('surfaces absent child initialization in TUI and filtered tool warnings safely in headless mode', async () => {
+  it('warns about missing initialization but not a filtered tool', async () => {
     const cwd = await workspace('diagnostics')
     const manager = SessionManager.inMemory(cwd)
     const parent = runtime(manager, cwd, 'tui')
@@ -1001,6 +1001,6 @@ describe('installed lifecycle contract with separate buses and worktree cwd', ()
     headless.bus.emit('subagents:child:bound', {
       sessionId: childManager.getSessionId(),
     })
-    expect(stderr.mock.calls[0][0]).toContain('tool is unavailable')
+    expect(stderr).not.toHaveBeenCalled()
   })
 })
