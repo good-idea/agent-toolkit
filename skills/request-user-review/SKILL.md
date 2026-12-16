@@ -1,45 +1,50 @@
 ---
 name: request-user-review
-description: Prepare a slice commit for human review in Tuicr or retrieve feedback from a completed Tuicr review. For an agent to review a branch or PR, use request-agent-review.
+description: Open or refresh a slice's local Tuicr review for the user, or retrieve saved feedback when they finish. For an agent review of a branch or PR, use request-agent-review.
 ---
 
 # Request a user review
 
-This is a handoff for human review, not approval to merge. It requires Git, tmux, `sesh`, and `tuicr`.
+This is a local handoff for human review, not approval to merge. It requires Git, tmux, `sesh`, and `tuicr`.
 
-## Request a review
+## Prepare the handoff
 
-1. Identify the slice name, absolute worktree path, slice branch, target feature branch, and intended changes. Verify the slice branch is checked out in that worktree. Leave the feature branch untouched. If the worktree, scope, or permission to commit is unclear, ask before staging.
-2. Run the repository’s required pre-commit checks in the slice worktree. Stage only the intended changes and inspect the staged diff. If unrelated changes are already staged, stop and ask rather than unstaging or committing them. Create one review commit following repository conventions. Use the commit body to reorient a reviewer returning to the work: in two or three sentences, explain the problem this worktree solves and how this slice moves it forward. Leave implementation details to the diff and follow-up questions. Verify its contents against the intended slice and record the full SHA. If a required check, commit, or verification fails, stop and report it.
-3. Load the `sesh` skill if it is not already in context. Identify the tmux session where the conversation is running. If `TMUX_PANE` names the chat pane, get its session with `tmux display-message -p -t "$TMUX_PANE" '#S'`. If the target cannot be determined reliably, ask rather than choosing or creating another session. Open a fresh background window in that session, starting in the slice worktree and showing only the review commit:
+1. Identify the slice, absolute worktree path, checked-out slice branch, target feature branch, and intended changes. Leave the feature branch untouched. If the worktree, scope, or permission to commit is unclear, ask before staging.
+2. Load the `sesh` skill. Before staging, confirm that `sesh` and `tuicr` are available and identify the tmux session where the conversation is running. If `TMUX_PANE` names the chat pane, use `tmux display-message -p -t "$TMUX_PANE" '#S'`. If you can't establish the destination, ask rather than picking or creating a session. For each slice, reuse its established `review-<slice-name>` window name; for a new slice include its number when known (e.g. `review-03-decoder`). Keep the name across rounds even if the window was closed. If one fix covers multiple slices and the destination is unclear, ask which existing review should receive it rather than inventing a follow-up window.
+3. If there isn't already a commit for this handoff, run required pre-commit checks in the slice worktree. Stage only the intended changes and inspect the staged diff. If unrelated changes are staged, stop and ask. Make one review commit under repository conventions; use its body to explain the slice's purpose and how this change moves it forward. Verify the intended changes and record the full SHA. Stop on a failed required check, commit, or verification.
+4. Pin the review to the **new** commit for this round (`<sha>^..<sha>`), not the commit that received the feedback. When the user wants the full updated slice instead of just the fix, use an explicit base through the new tip and verify which commits that includes. Reopening a prior review for reference is a different request: use its recorded range without creating another commit.
 
-   ```bash
-   sesh window connect "review-<slice-name>" --new -b \
-     -t "<current-tmux-session>" \
-     -p "/absolute/path/to/slice-worktree" \
-     -c 'tuicr -r "<sha>^..<sha>"; exec "$SHELL" -il'
-   ```
+## Open or refresh the review window
 
-   Substitute the actual values. `--new` ensures a fresh window, `-b` keeps focus on the chat, and the range excludes earlier commits. Keep the semicolon and `exec "$SHELL" -il`: after Tuicr exits (even on error), leave an interactive login shell in the worktree for the reviewer. Capture the returned `session:index` and verify that index and window name with `sesh window list -t "<current-tmux-session>"`. Verify by index, not name alone: `--new` can create duplicate names. If launching or verification fails, report the failure rather than claiming the review is open.
-4. While the window is open, run `tuicr review list --repo "<absolute-slice-worktree>"`. Look for an active local session matching the review commit (see below). If uniquely identified, record its JSON `path` alongside the SHA in the handoff context so you can retrieve feedback later. If no matching session appears after a brief retry, report the window as open but the review as unconfirmed. A persistent shell alone does not prove Tuicr started.
-5. Tell the user the window name and index, commit SHA, and any checks that have not passed, including checks not run. If this commit depends on another review commit, give the review order. Stop here. Merge into the feature branch only with explicit user approval.
+Look up the exact name with `sesh window list -t "<chat-session>" -j`. For an existing window, verify the recorded tmux window/pane IDs when available, the worktree, and the foreground process. For a running Tuicr, check its target in that pane or its process arguments; the process name alone doesn't identify the range. If ownership is unclear or there are duplicate names, stop and ask; don't launch by name into an ambiguous target.
+
+- **Window missing:** Create it with the same name. Leave an interactive shell after Tuicr exits, including on error:
+
+  ```bash
+  sesh window connect "<review-name>" --new -b -t "<chat-session>" \
+    -p "/absolute/path/to/slice-worktree" \
+    -c 'tuicr -r "<range>"; exec "$SHELL" -il'
+  ```
+
+- **Same review already running:** Verify the intended range in that pane and keep it. Don't start a second instance.
+- **Old review still running:** Save and quit Tuicr in the verified review pane (`:w`, then `:q`); confirm it returned to the shell before relaunching. Only send these TUI commands if you can verify Tuicr is idle in its normal review screen. If the reviewer is editing, the TUI doesn't exit cleanly, or you can't verify the state, ask them to save and quit. Don't force-quit, kill the window, or type a shell command into Tuicr.
+- **Verified idle shell:** Reuse the existing window without `--new`. Quote the actual worktree path for the target shell and explicitly change directories; `-p` only sets the start directory when creating a window. On reuse `sesh -c` types the command into the foreground process, so don't run it until you've checked the prompt.
+
+  ```bash
+  sesh window connect "<review-name>" -b -t "<chat-session>" \
+    -c 'cd -- "/absolute/path/to/slice-worktree" && tuicr -r "<range>"'
+  ```
+
+Keep `-b` so focus stays on the chat. Capture the returned `session:index` and verify the exact name, index, and pane running Tuicr. Confirm a unique active local session in `tuicr review list --repo "<absolute-slice-worktree>"`: check its JSON for the worktree and exact set of full SHAs in `commit_range`. If present, `revision_spec` should match the launched range; it can't override conflicting commits. If the pane or saved session can't be confirmed after a brief retry, report what failed, not that the review is ready.
+
+Record the slice, worktree, name, window/pane IDs, index, range, and review JSON path in the handoff. For a follow-up, [carry forward the feedback and responses](references/follow-up-comments.md) before notifying the reviewer. Tell them the window name and index, which commit(s) they're seeing, review order for any dependencies, and any checks not passed or not run. Merge only with explicit user approval.
 
 ## When the user says the review is done
 
-Retrieve the saved feedback without asking the reviewer to paste it. Reuse the recorded JSON path if it still matches the handoff. Otherwise, find it from any directory:
-
-```bash
-tuicr review list --repo "<absolute-slice-worktree>"
-```
-
-- Use entries with `kind: local`. If the worktree is gone, use `tuicr review list --all` and narrow to the original checkout. Skip missing files.
-- Check the JSON at the listed `path`: match `repo_path` and the single reviewed SHA in `commit_range`. Tuicr 0.31 can also store the exact `-r` expression as `revision_spec` (`<sha>^..<sha>`). Use it to distinguish candidates, not to override a conflicting commit range. Neither recency nor `active` alone identifies a review.
-- If the match is missing or ambiguous, report that and ask which slice or session to use. Tuicr can remove empty sessions on exit; `:clipq` copies without saving.
-
-Read the matching session by path, even if its slug is ambiguous:
+Use the recorded path from the handoff for that round. Use a window number only if you can map it to the intended handoff; numbers can change, and a single worktree can host multiple slices. Otherwise find the local session with `tuicr review list --repo "<absolute-slice-worktree>"` (or `--all` if the checkout is gone). Skip missing files. Match `repo_path` and the recorded `commit_range` in the JSON, not recency, a familiar slug, or `active` alone. If missing or ambiguous, report it and ask which slice or round to use.
 
 ```bash
 tuicr review comments --session "<absolute-session-json-path>"
 ```
 
-Report an empty comment list separately from a failed lookup. A completed review, even one with no comments, is not permission to merge.
+Distinguish new reviewer feedback from earlier agent annotations, and distinguish an empty comment list from a failed lookup. Tuicr can remove empty sessions on exit. If expected feedback is missing, check whether the reviewer saved it (`:w` or `:wq`; `:clipq` copies without saving). Retrieve and summarize feedback without asking the reviewer to paste it. Review completion or silence does not approve a merge.
