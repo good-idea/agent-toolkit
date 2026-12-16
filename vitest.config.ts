@@ -29,6 +29,12 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'session-tracker',
+          include: ['packages/session-tracker/tests/**/*.test.ts'],
+        },
+      },
+      {
+        test: {
           name: 'tasks',
           include: ['scripts/tasks/**/*.test.ts', 'scripts/tooling/**/*.test.ts'],
         },
