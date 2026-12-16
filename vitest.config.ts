@@ -23,6 +23,12 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'pi-wakatime',
+          include: ['packages/pi-wakatime/tests/**/*.test.ts'],
+        },
+      },
+      {
+        test: {
           name: 'tasks',
           include: ['scripts/tasks/**/*.test.ts', 'scripts/tooling/**/*.test.ts'],
         },

@@ -46,7 +46,13 @@ importers:
         specifier: ^4.3.6
         version: 4.4.3
 
-  packages/select-model: {}
+  packages/pi-wakatime: {}
+
+  packages/select-model:
+    dependencies:
+      proper-lockfile:
+        specifier: 4.1.2
+        version: 4.1.2
 
 packages:
 

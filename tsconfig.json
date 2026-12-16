@@ -8,6 +8,11 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["scripts/**/*.ts", "extensions/goal.ts", "extensions/tests/goal.test.ts"],
+  "include": [
+    "scripts/**/*.ts",
+    "extensions/goal.ts",
+    "extensions/tests/goal.test.ts",
+    "packages/pi-wakatime/**/*.ts"
+  ],
   "exclude": ["node_modules"]
 }
