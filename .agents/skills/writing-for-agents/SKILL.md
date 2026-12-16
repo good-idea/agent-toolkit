@@ -30,6 +30,8 @@ State the action and what proves it is complete. Name the set to cover when omis
 
 For each proposed deletion, ask which behavior could change. Prefer a cheap lookup over copying configuration; retain the reason, exception, or non-obvious consequence. Treat “the model already does this” as a hypothesis.
 
+**Trace the complete workflow before finishing.** Account for prerequisites, required skill dependencies, state-changing actions, verification, failure paths, and authorization boundaries. For each consequential action, identify what must be true before it runs and what evidence establishes success afterward.
+
 Trace a matching request and a nearby non-match from the entry point. Include a blocked path when approval or failure changes the outcome. Check that references resolve and that each path reaches the intended action or stop. Report what you checked and distinguish a walkthrough from an observed run.
 
 Adapted from [Matt Pocock’s writing-for-agents](https://github.com/mattpocock/skills/tree/4cf254eb8ad1036500595515332f8b3030c25cce/skills/productivity/writing-for-agents) ([MIT](LICENSE)).
