@@ -27,6 +27,8 @@ Invoke `execute-task` explicitly when starting implementation, including in a ma
 
 ## Adding a skill
 
+For authoring guidance and read-only audits, see [writing-for-agents](WRITING-FOR-AGENTS.md).
+
 Create `.agents/skills/<name>/SKILL.md` with a YAML front matter block:
 
 ```yaml
