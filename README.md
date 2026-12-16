@@ -29,6 +29,10 @@ versions, not tasks. Existing `pnpm task:*`, `pnpm type-check`, `pnpm lint`,
 See [CONTRIBUTING.md](CONTRIBUTING.md) for formatting ownership, hooks and CI,
 and [docs/TASKS.md](docs/TASKS.md) for task authoring.
 
+## Pi extensions
+
+- [WakaTime activity](packages/pi-wakatime/README.md): track Pi session activity with human, agent, and unknown heartbeat labels.
+
 ## Project layout and Rust readiness
 
 All **new projects**, regardless of language, belong under `packages/<name>/`.

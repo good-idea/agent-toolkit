@@ -52,7 +52,8 @@
     ],
     "extensions": [
       "./extensions",
-      "./packages/select-model/extensions/index.ts"
+      "./packages/select-model/extensions/index.ts",
+      "./packages/pi-wakatime/extensions/index.ts"
     ]
   }
 }
