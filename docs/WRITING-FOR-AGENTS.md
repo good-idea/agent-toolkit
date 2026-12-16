@@ -1,13 +1,13 @@
 # Writing for agents
 
-Use [writing-for-agents](../.agents/skills/writing-for-agents/SKILL.md) to design instructions or to review them without making changes. It applies to the instructions themselves, not every task that happens to use a skill.
+Use [writing-for-agents](../skills/writing-for-agents/SKILL.md) to design instructions or to review them without making changes. It applies to the instructions themselves, not every task that happens to use a skill.
 
 ## Try a read-only review
 
 In a fresh Pi session, use:
 
 ```text
-/skill:writing-for-agents Dry run: audit the existing skills under .agents/skills/ and packages/*/skills/. Exclude writing-for-agents itself. Report findings and coverage only. Do not edit files or execute the workflows.
+/skill:writing-for-agents Dry run: audit the existing skills under skills/ and packages/*/skills/. Exclude writing-for-agents itself. Report findings and coverage only. Do not edit files or execute the workflows.
 ```
 
 This tests the review procedure, not automatic discovery: the command explicitly loads the skill.
@@ -32,4 +32,4 @@ Note regressions as well as improvements. Compare how much material each path re
 
 ## Credit
 
-Adapted from Matt Pocock’s [writing-for-agents](https://github.com/mattpocock/skills/tree/4cf254eb8ad1036500595515332f8b3030c25cce/skills/productivity/writing-for-agents) and [companion notes](https://github.com/mattpocock/skills/blob/4cf254eb8ad1036500595515332f8b3030c25cce/docs/productivity/writing-for-agents.md), used under the [MIT license](../.agents/skills/writing-for-agents/LICENSE). The guidance on discovery, conditional references, completion criteria, and pruning comes from that work. This adaptation adds a read-only review procedure and a comparison method for the toolkit.
+Adapted from Matt Pocock’s [writing-for-agents](https://github.com/mattpocock/skills/tree/4cf254eb8ad1036500595515332f8b3030c25cce/skills/productivity/writing-for-agents) and [companion notes](https://github.com/mattpocock/skills/blob/4cf254eb8ad1036500595515332f8b3030c25cce/docs/productivity/writing-for-agents.md), used under the [MIT license](../skills/writing-for-agents/LICENSE). The guidance on discovery, conditional references, completion criteria, and pruning comes from that work. This adaptation adds a read-only review procedure and a comparison method for the toolkit.

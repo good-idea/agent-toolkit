@@ -15,7 +15,7 @@ Use this skill when asked to implement, run, start, or execute a task. It covers
 - [`orchestrate` skill](../orchestrate/SKILL.md) — use instead when the task is large or has multiple independent subtasks
 - [`plan-task` skill](../plan-task/SKILL.md) — agree on scope and commit timing before routing
 - [`close-task` skill](../close-task/SKILL.md) — close the entire task after human approval
-- [`select-model` skill](../../../packages/select-model/skills/select-model/SKILL.md) — use when spawning sub-agents to pick the right model
+- [`select-model` skill](../../packages/select-model/skills/select-model/SKILL.md) — use when spawning sub-agents to pick the right model
 
 ## Step 1 — Orient
 

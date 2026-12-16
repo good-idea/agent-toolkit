@@ -29,6 +29,12 @@ versions, not tasks. Existing `pnpm task:*`, `pnpm type-check`, `pnpm lint`,
 See [CONTRIBUTING.md](CONTRIBUTING.md) for formatting ownership, hooks and CI,
 and [docs/TASKS.md](docs/TASKS.md) for task authoring.
 
+## Pi toolkit
+
+After setup, run `pi install .` from the stable toolkit checkout once to load its
+skills, prompts, and extensions across projects. See [Skills](docs/SKILLS.md)
+for discovery, review workflows, and adding skills.
+
 ## Pi extensions
 
 - [WakaTime activity](packages/pi-wakatime/README.md): track Pi session activity with human, agent, and unknown heartbeat labels.

@@ -48,7 +48,7 @@ independently measurable.
   - not create automated tests merely to demonstrate work was done —
     "verification is required; new automated tests are not"
 - [ ] Decide where this lives: new skill vs. extending
-      `.agents/skills/writing-good-tests/SKILL.md`. Default to extending the
+      `skills/writing-good-tests/SKILL.md`. Default to extending the
       existing skill unless there's a good reason to split it — check for
       overlap/contradiction with its current guidance first.
 - [ ] Run against 2 of the (task removed) benchmark tasks (in `meljac`) with the
@@ -61,7 +61,7 @@ independently measurable.
 
 ## Approach
 
-- Read `.agents/skills/writing-good-tests/SKILL.md` first; this task should
+- Read `skills/writing-good-tests/SKILL.md` first; this task should
   not duplicate or contradict it.
 - Keep the instruction closer to a short policy than a rubric — the rubric
   (measurable dimensions, deterministic accept/reject) is explicitly Task

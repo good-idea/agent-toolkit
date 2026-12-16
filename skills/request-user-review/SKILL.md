@@ -1,9 +1,9 @@
 ---
-name: request-local-review
-description: Open a slice commit for local human review in tuicr, or retrieve saved feedback when the user says the review is done.
+name: request-user-review
+description: Prepare a slice commit for human review in Tuicr or retrieve feedback from a completed Tuicr review. For an agent to review a branch or PR, use request-agent-review.
 ---
 
-# Request a local review
+# Request a user review
 
 This is a handoff for human review, not approval to merge. It requires Git, tmux, `sesh`, and `tuicr`.
 
@@ -17,11 +17,11 @@ This is a handoff for human review, not approval to merge. It requires Git, tmux
    sesh window connect "review-<slice-name>" --new -b \
      -t "<current-tmux-session>" \
      -p "/absolute/path/to/slice-worktree" \
-     -c "tuicr -r '<sha>^..<sha>'"
+     -c 'tuicr -r "<sha>^..<sha>"; exec "$SHELL" -il'
    ```
 
-   Substitute the actual values. `--new` ensures a fresh window, `-b` keeps focus on the chat, and the range excludes earlier commits. Capture the returned `session:index` and verify that index and window name with `sesh window list -t "<current-tmux-session>"`. Verify by index, not name alone: `--new` can create duplicate names. If launching or verification fails, report the failure rather than claiming the review is open.
-4. While the window is open, run `tuicr review list --repo "<absolute-slice-worktree>"`. Look for an active local session matching the review commit (see below). If uniquely identified, record its JSON `path` alongside the SHA in the handoff context so you can retrieve feedback later. If it has not appeared yet, retry at retrieval.
+   Substitute the actual values. `--new` ensures a fresh window, `-b` keeps focus on the chat, and the range excludes earlier commits. Keep the semicolon and `exec "$SHELL" -il`: after Tuicr exits (even on error), leave an interactive login shell in the worktree for the reviewer. Capture the returned `session:index` and verify that index and window name with `sesh window list -t "<current-tmux-session>"`. Verify by index, not name alone: `--new` can create duplicate names. If launching or verification fails, report the failure rather than claiming the review is open.
+4. While the window is open, run `tuicr review list --repo "<absolute-slice-worktree>"`. Look for an active local session matching the review commit (see below). If uniquely identified, record its JSON `path` alongside the SHA in the handoff context so you can retrieve feedback later. If no matching session appears after a brief retry, report the window as open but the review as unconfirmed. A persistent shell alone does not prove Tuicr started.
 5. Tell the user the window name and index, commit SHA, and any checks that have not passed, including checks not run. If this commit depends on another review commit, give the review order. Stop here. Merge into the feature branch only with explicit user approval.
 
 ## When the user says the review is done

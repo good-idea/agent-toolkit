@@ -10,7 +10,7 @@ description: >
 
 ## Creating tasks
 
-Before drafting or changing a task body, read the [task authoring guide](../../../docs/TASKS.md). It is the canonical guidance for task sections, subtasks, and postmortems.
+Before drafting or changing a task body, read the [task authoring guide](../../docs/TASKS.md). It is the canonical guidance for task sections, subtasks, and postmortems.
 
 Use the task creation script to generate new tasks:
 

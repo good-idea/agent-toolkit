@@ -4,17 +4,17 @@ Before starting work, orient yourself:
 
 1. Read the relevant `TASK.md` in `docs/tasks/<NNN-name>/`
 2. Read `CONTRIBUTING.md` for code style and commit conventions
-3. Use the skills in `.agents/skills/` for task execution, orchestration, and model selection
+3. Use `skills/` for task execution and orchestration, and `packages/select-model/skills/` for model selection
 
 ## Skills
 
 See `docs/SKILLS.md` for an overview. The key starting points:
 
-- **Planning task scope** → `.agents/skills/plan-task/SKILL.md`
-- **Starting a task** → `.agents/skills/execute-task/SKILL.md`
-- **Large / parallel task** → `.agents/skills/orchestrate/SKILL.md`
-- **Closing an approved task** → `.agents/skills/close-task/SKILL.md`
-- **Full task lifecycle** → `.agents/skills/task/SKILL.md`
+- **Planning task scope** → `skills/plan-task/SKILL.md`
+- **Starting a task** → `skills/execute-task/SKILL.md`
+- **Large / parallel task** → `skills/orchestrate/SKILL.md`
+- **Closing an approved task** → `skills/close-task/SKILL.md`
+- **Full task lifecycle** → `skills/task/SKILL.md`
 
 ## CodeMode and classifiers
 

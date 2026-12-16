@@ -28,7 +28,7 @@ Otherwise, do the work directly. A one-off research, review, or verification age
 - [`execute-task` skill](../execute-task/SKILL.md) — direct execution for simpler work
 - [`plan-task` skill](../plan-task/SKILL.md) — agree on scope and commit timing before routing
 - [`close-task` skill](../close-task/SKILL.md) — full task closure after human approval
-- [`select-model` skill](../../../packages/select-model/skills/select-model/SKILL.md) — reuse its instructions if already in context
+- [`select-model` skill](../../packages/select-model/skills/select-model/SKILL.md) — reuse its instructions if already in context
 
 ## Step 1 — Orient
 
@@ -50,7 +50,7 @@ Break the work into units that are:
 
 Use the agreed reviewable slices and boundaries; agents are not commits. If the breakdown materially changes those boundaries, propose it for **human approval** before dispatching.
 
-Build a dispatch plan. Apply the [`select-model` skill](../../../packages/select-model/skills/select-model/SKILL.md) to each assignment without rereading it while its instructions are in context:
+Build a dispatch plan. Apply the [`select-model` skill](../../packages/select-model/skills/select-model/SKILL.md) to each assignment without rereading it while its instructions are in context:
 
 ```
 Unit 001: [description]  → agent A (parallel: yes)

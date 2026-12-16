@@ -44,7 +44,7 @@
   "packageManager": "pnpm@10.29.3",
   "pi": {
     "skills": [
-      "./.agents/skills",
+      "./skills",
       "./packages/select-model/skills"
     ],
     "prompts": [
