@@ -1,0 +1,228 @@
+import { randomUUID } from 'node:crypto'
+import {
+  appendFile,
+  lstat,
+  mkdir,
+  readFile,
+  rename,
+  rmdir,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { z } from 'zod'
+import { parseSnapshot, type Snapshot } from './model.js'
+
+const text = z.string().trim().min(1)
+const eventInputSchema = z.strictObject({
+  type: text,
+  affectedId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/).optional(),
+  transition: z.strictObject({ from: text, to: text }).optional(),
+  reason: text.optional(),
+  reference: text.optional(),
+})
+const eventSchema = eventInputSchema.extend({
+  revision: z.number().int().positive().safe(),
+  timestamp: z.iso.datetime(),
+})
+const envelopeSchema = z.strictObject({
+  revision: z.number().int().positive().safe(),
+  snapshot: z.unknown(),
+})
+
+export type EventInput = z.input<typeof eventInputSchema>
+export type StoreEvent = z.output<typeof eventSchema>
+export type StoreState = { revision: number; snapshot: Snapshot; events: StoreEvent[] }
+
+/**
+ * root must be a private, local directory outside the repository, on a single
+ * machine with atomic mkdir. Locks never expire or get stolen. After a crash,
+ * manually remove session.lock only after confirming no owner can resume;
+ * then read and validate snapshot/history before making further changes.
+ */
+export function createSessionStore(
+  root: string,
+  sessionId: string,
+  options: { lockTimeoutMs?: number } = {},
+) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(sessionId)) {
+    throw new Error('Invalid session ID')
+  }
+  const dir = join(root, sessionId)
+  const snapshotPath = join(dir, 'snapshot.json')
+  const eventsPath = join(dir, 'events.jsonl')
+  const lockPath = join(dir, 'session.lock')
+  const lockTimeoutMs = options.lockTimeoutMs ?? 10_000
+  if (!Number.isFinite(lockTimeoutMs) || lockTimeoutMs < 0) {
+    throw new Error('Invalid lock timeout')
+  }
+
+  async function sessionIsAbsent(): Promise<boolean> {
+    let path = resolve(dir)
+    let missing = false
+    while (true) {
+      const entry = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') throw error
+        missing = true
+        return undefined
+      })
+      if (entry) {
+        // A dangling symlink or non-directory ancestor is malformed, not absent.
+        const target = entry.isSymbolicLink() ? await stat(path) : entry
+        if (!target.isDirectory()) throw new Error(`Not a directory: ${path}`)
+      }
+      const parent = dirname(path)
+      if (parent === path) return missing
+      path = parent
+    }
+  }
+
+  async function locked<T>(action: (markReplaced: () => void) => Promise<T>): Promise<T> {
+    const deadline = performance.now() + lockTimeoutMs
+    while (true) {
+      try {
+        await mkdir(lockPath, { mode: 0o700 })
+        break
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          if (await sessionIsAbsent()) {
+            throw new Error('Session directory does not exist', { cause: error })
+          }
+          throw error
+        }
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        const remaining = deadline - performance.now()
+        if (remaining <= 0) {
+          throw new Error(`Timed out waiting for session lock ${lockPath}; no lock was stolen`)
+        }
+        await delay(Math.min(50, remaining))
+      }
+    }
+    let replaced = false
+    try {
+      try {
+        return await action(() => {
+          replaced = true
+        })
+      } finally {
+        await rmdir(lockPath)
+      }
+    } catch (error) {
+      if (replaced) {
+        throw new Error('Snapshot likely committed; re-read the session before retrying', {
+          cause: error,
+        })
+      }
+      throw error
+    }
+  }
+
+  async function readState(): Promise<StoreState> {
+    const [snapshotResult, eventsResult] = await Promise.allSettled([
+      readFile(snapshotPath, 'utf8'),
+      readFile(eventsPath, 'utf8'),
+    ])
+    const failures = [snapshotResult, eventsResult].filter(result => result.status === 'rejected')
+    const otherFailure = failures.find(result =>
+      (result.reason as NodeJS.ErrnoException).code !== 'ENOENT'
+    )
+    if (otherFailure) throw otherFailure.reason
+    if (snapshotResult.status === 'rejected' || eventsResult.status === 'rejected') {
+      throw new Error('Session snapshot or event history is missing; session is incomplete')
+    }
+    const rawSnapshot = snapshotResult.value
+    const rawEvents = eventsResult.value
+    try {
+      const envelope = envelopeSchema.parse(JSON.parse(rawSnapshot))
+      const snapshot = parseSnapshot(envelope.snapshot)
+      if (!rawEvents.endsWith('\n')) throw new Error('Incomplete JSONL')
+      const events = rawEvents.slice(0, -1).split('\n').map(line =>
+        eventSchema.parse(JSON.parse(line))
+      )
+      if (
+        events.length !== envelope.revision
+        || events.some((event, index) => event.revision !== index + 1)
+      ) {
+        throw new Error('Snapshot/history revision gap')
+      }
+      return { revision: envelope.revision, snapshot, events }
+    } catch (error) {
+      throw new Error(
+        'Invalid snapshot or event history (possible revision gap); no changes made',
+        { cause: error },
+      )
+    }
+  }
+
+  async function persist(
+    snapshot: Snapshot,
+    revision: number,
+    input: EventInput,
+    markReplaced: () => void,
+  ): Promise<void> {
+    const validatedSnapshot = parseSnapshot(snapshot)
+    const event = eventSchema.parse({
+      ...eventInputSchema.parse(input),
+      revision,
+      timestamp: new Date().toISOString(),
+    })
+    const temp = join(dir, `.snapshot-${randomUUID()}.tmp`)
+    let replaced = false
+    try {
+      await writeFile(
+        temp,
+        `${JSON.stringify({ revision, snapshot: validatedSnapshot }, null, 2)}\n`,
+        {
+          mode: 0o600,
+          flag: 'wx',
+        },
+      )
+      await rename(temp, snapshotPath)
+      replaced = true
+      markReplaced()
+      await appendFile(eventsPath, `${JSON.stringify(event)}\n`, { mode: 0o600 })
+    } catch (error) {
+      if (replaced) {
+        throw new Error(
+          'Snapshot likely committed but event append failed; re-read the session before retrying',
+          { cause: error },
+        )
+      }
+      throw error
+    } finally {
+      await unlink(temp).catch(() => {})
+    }
+  }
+
+  return {
+    async init(snapshot: Snapshot, event: EventInput): Promise<StoreState> {
+      await mkdir(dir, { recursive: true, mode: 0o700 })
+      return locked(async markReplaced => {
+        // Exclusive creation reserves both names; never overwrite a partial initialization.
+        const initialSnapshot = parseSnapshot(snapshot)
+        eventInputSchema.parse(event)
+        await writeFile(snapshotPath, '', { flag: 'wx', mode: 0o600 })
+        await writeFile(eventsPath, '', { flag: 'wx', mode: 0o600 })
+        await persist(initialSnapshot, 1, event, markReplaced)
+        return readState()
+      })
+    },
+    async read(): Promise<StoreState> {
+      return locked(readState)
+    },
+    async update(
+      change: (snapshot: Snapshot) =>
+        | { snapshot: Snapshot; event: EventInput }
+        | Promise<{ snapshot: Snapshot; event: EventInput }>,
+    ): Promise<StoreState> {
+      return locked(async markReplaced => {
+        const current = await readState()
+        const next = await change(current.snapshot)
+        await persist(next.snapshot, current.revision + 1, next.event, markReplaced)
+        return readState()
+      })
+    },
+  }
+}
