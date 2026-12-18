@@ -1,0 +1,245 @@
+import { isAbsolute } from 'node:path'
+import { z } from 'zod'
+
+const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)
+const text = z.string().trim().min(1)
+const briefNote = text.max(240).refine(note => !/[\r\n]/.test(note), 'Use one line')
+const fields = {
+  id,
+  title: text,
+  parent: id.optional(),
+  dependsOn: z.array(id).optional(),
+  source: text.optional(),
+  statusNote: briefNote.optional(),
+  next: text.optional(),
+  references: z.array(text).optional(),
+}
+
+const threadSchema = z.strictObject({
+  ...fields,
+  raisedDuring: id.optional(),
+  status: z.enum(['planning', 'active', 'parked', 'blocked', 'done']),
+})
+
+const absolutePath = text.refine(isAbsolute, 'Must be an absolute path')
+const revision = text.regex(
+  /^(?:[0-9a-f]{40}|[0-9a-f]{64})(?:\.\.(?:[0-9a-f]{40}|[0-9a-f]{64}))?$/,
+  'Use a full lowercase SHA or full base..tip',
+)
+const reviewDetails = {
+  handoffId: z.uuid(),
+  worktree: absolutePath,
+  branch: text,
+  revision,
+  window: text,
+  tuicrPath: absolutePath,
+  checks: text,
+  next: text,
+}
+const openReview = z.strictObject({ state: z.literal('open'), ...reviewDetails })
+const completedReview = z.strictObject({
+  state: z.literal('completed'),
+  ...reviewDetails,
+  outcome: z.enum(['approved', 'changes-requested', 'commented']),
+})
+const reviewSchema = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('blocked'),
+    worktree: absolutePath,
+    branch: text,
+    revision: revision.optional(),
+    window: text.optional(),
+    checks: text,
+    next: text,
+    reason: text,
+    humanAction: text.optional(),
+  }),
+  openReview,
+  completedReview,
+  z.strictObject({
+    state: z.literal('superseded'),
+    previous: z.discriminatedUnion('state', [openReview, completedReview]),
+    next: text,
+  }),
+])
+
+const patchSchema = z.strictObject({
+  ...fields,
+  thread: id,
+  reviewMode: z.enum(['agent', 'human']).optional(),
+  review: reviewSchema.optional(),
+  standalone: z.boolean().optional(),
+  companions: z.array(id).optional(),
+  status: z.enum([
+    'planned',
+    'ready',
+    'implementing',
+    'needs-review',
+    'reviewing',
+    'human-review',
+    'agent-reviewed',
+    'approved',
+    'parked',
+    'blocked',
+    'needs-feedback',
+  ]),
+})
+
+const snapshotSchema = z.strictObject({
+  version: z.literal(1),
+  focus: id.nullable(),
+  returnTo: z.array(id),
+  threads: z.array(threadSchema),
+  patches: z.array(patchSchema),
+  batch: z.strictObject({ approved: z.array(id) }).optional(),
+})
+
+export type Snapshot = z.infer<typeof snapshotSchema>
+
+/*
+ * Reject loops in parent and dependency relationships.
+ * For example, A waits on B and B waits on A is a cycle, but two patches
+ * waiting on C share a dependency and are valid.
+ */
+function checkCycles(
+  graph: ReadonlyMap<string, readonly string[]>,
+  relationship: string,
+): void {
+  const fullyChecked = new Set<string>()
+  const currentPath = new Set<string>()
+
+  /*
+   * Explore one node's outgoing links, distinguishing an active loop from
+   * a node already proved safe through an earlier path.
+   */
+  function visit(node: string): void {
+    if (currentPath.has(node)) throw new Error(`${relationship} cycle at ${node}`)
+    if (fullyChecked.has(node)) return
+
+    currentPath.add(node)
+    for (const target of graph.get(node) ?? []) visit(target)
+    currentPath.delete(node)
+    fullyChecked.add(node)
+  }
+
+  for (const node of graph.keys()) visit(node)
+}
+
+/*
+ * Check that each thread's parent and originating-thread references exist,
+ * and that its originating thread is not itself.
+ */
+function validateThreads(
+  snapshot: Snapshot,
+  threads: Map<string, Snapshot['threads'][number]>,
+): void {
+  for (const { id, parent, raisedDuring } of snapshot.threads) {
+    if (parent && !threads.has(parent)) throw new Error(`${id}: unknown parent thread ${parent}`)
+    if (raisedDuring && (!threads.has(raisedDuring) || raisedDuring === id)) {
+      throw new Error(`${id}: invalid raisedDuring thread ${raisedDuring}`)
+    }
+  }
+}
+
+/*
+ * Check patch-specific references and constraints, including thread ownership
+ * and companion uniqueness; if a review is present, it must support approval.
+ */
+function validatePatches(
+  snapshot: Snapshot,
+  threads: Map<string, Snapshot['threads'][number]>,
+  patches: Map<string, Snapshot['patches'][number]>,
+): void {
+  for (const { id, thread, parent, companions, standalone, status, review } of snapshot.patches) {
+    if (
+      status === 'approved' && review
+      && (review.state !== 'completed' || review.outcome !== 'approved')
+    ) {
+      throw new Error(`${id}: approved status requires an approved completed review`)
+    }
+    if (!threads.has(thread)) throw new Error(`${id}: unknown thread ${thread}`)
+    if (parent && patches.get(parent)?.thread !== thread) {
+      throw new Error(`${id}: parent patch ${parent} must belong to ${thread}`)
+    }
+    if (standalone && companions?.length) {
+      throw new Error(`${id}: standalone patches cannot have companions`)
+    }
+    const seenCompanions = new Set<string>()
+    for (const companion of companions ?? []) {
+      if (companion === id || seenCompanions.has(companion) || !patches.has(companion)) {
+        throw new Error(`${id}: invalid companion patch ${companion}`)
+      }
+      seenCompanions.add(companion)
+    }
+  }
+}
+
+/*
+ * Validate IDs and cross-record relationships before checking navigation
+ * state and batch authorization references.
+ */
+function validateRelationships(snapshot: Snapshot): void {
+  const threads = new Map(snapshot.threads.map(thread => [thread.id, thread]))
+  const patches = new Map(snapshot.patches.map(patch => [patch.id, patch]))
+  const records = [...snapshot.threads, ...snapshot.patches]
+  const ids = new Set<string>()
+
+  for (const record of records) {
+    if (ids.has(record.id)) throw new Error(`Duplicate ID: ${record.id}`)
+    ids.add(record.id)
+  }
+
+  validateThreads(snapshot, threads)
+  validatePatches(snapshot, threads, patches)
+
+  for (const { id, dependsOn } of records) {
+    for (const dependency of dependsOn ?? []) {
+      if (!ids.has(dependency)) throw new Error(`${id}: unknown dependency ${dependency}`)
+    }
+  }
+  checkCycles(new Map(records.map(({ id, parent }) => [id, parent ? [parent] : []])), 'Parent')
+  checkCycles(new Map(records.map(({ id, dependsOn }) => [id, dependsOn ?? []])), 'Dependency')
+
+  validateNavigationAndBatch(snapshot, threads, patches)
+}
+
+/*
+ * Ensure focus and its return trail are valid threads, and batch approvals
+ * refer to distinct patches present in this snapshot.
+ */
+function validateNavigationAndBatch(
+  snapshot: Snapshot,
+  threads: Map<string, Snapshot['threads'][number]>,
+  patches: Map<string, Snapshot['patches'][number]>,
+): void {
+  const { focus, returnTo, batch } = snapshot
+  if (focus && !threads.has(focus)) throw new Error(`Unknown focus thread: ${focus}`)
+  const trail = new Set(focus ? [focus] : [])
+  for (const target of returnTo) {
+    if (!threads.has(target) || trail.has(target)) {
+      throw new Error(`Invalid returnTo thread: ${target}`)
+    }
+    trail.add(target)
+  }
+
+  const approved = new Set<string>()
+  for (const patch of batch?.approved ?? []) {
+    if (!patches.has(patch) || approved.has(patch)) throw new Error(`Invalid batch patch: ${patch}`)
+    approved.add(patch)
+  }
+}
+
+/*
+ * Parse unknown input into the versioned snapshot shape—the tracker's current
+ * state, not its event history—then enforce cross-record relationships.
+ */
+export function parseSnapshot(input: unknown): Snapshot {
+  const result = snapshotSchema.safeParse(input)
+  if (!result.success) {
+    const issues = result.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`)
+    throw new Error(`Invalid snapshot: ${issues.join('; ')}`)
+  }
+
+  validateRelationships(result.data)
+  return result.data
+}

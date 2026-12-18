@@ -40,23 +40,6 @@ describe('parseSnapshot', () => {
     expect(parsed.batch?.approved).toEqual(['03'])
   })
 
-  it.each(
-    [
-      ['numeric ID', { id: 4 }, /patches\.1\.id/],
-      ['duplicate ID', { id: 'A' }, /duplicate ID/i],
-      ['missing owner', { thread: 'C' }, /unknown thread/i],
-      ['merge state', { status: 'merged' }, /patches\.1\.status/],
-      ['missing prerequisite', { dependsOn: ['02'] }, /unknown dependency/i],
-      ['self dependency', { dependsOn: ['04'] }, /dependency cycle/i],
-      ['self parent', { parent: '04' }, /parent cycle/i],
-      ['multiline status note', { statusNote: 'First line\nSecond line' }, /statusNote/],
-    ] as const,
-  )('rejects a patch with %s', (_, overrides, error) => {
-    const base = snapshot()
-    const patches = [base.patches[0], { ...base.patches[1], ...overrides }]
-    expect(() => parseSnapshot({ ...base, patches })).toThrow(error)
-  })
-
   it('accepts optional review choice and grouping without changing authorization', () => {
     const base = snapshot()
     const patches = [
@@ -67,19 +50,6 @@ describe('parseSnapshot', () => {
     expect(parsed.patches[0]).toMatchObject({ reviewMode: 'agent', companions: ['04'] })
     expect(parsed.patches[1]).toMatchObject({ reviewMode: 'human', standalone: true })
     expect(parsed.patches[0]?.status).toBe('approved')
-  })
-
-  it.each(
-    [
-      ['unknown companion', ['99'], false, /invalid companion/i],
-      ['self companion', ['04'], false, /invalid companion/i],
-      ['duplicate companion', ['03', '03'], false, /invalid companion/i],
-      ['companions on a standalone patch', ['03'], true, /standalone/i],
-    ] as const,
-  )('rejects %s', (_, companions, standalone, error) => {
-    const base = snapshot()
-    const patches = [base.patches[0], { ...base.patches[1], companions, standalone }]
-    expect(() => parseSnapshot({ ...base, patches })).toThrow(error)
   })
 
   it('keeps companion grouping separate from dependency cycle detection', () => {
@@ -101,55 +71,167 @@ describe('parseSnapshot', () => {
     expect(parseSnapshot(snapshot()).patches[0]?.status).toBe('approved')
   })
 
-  it('rejects an invalid review mode', () => {
+  it('accepts a shared dependency without mistaking it for a cycle', () => {
     const base = snapshot()
-    const patches = [base.patches[0], { ...base.patches[1], reviewMode: 'automatic' }]
-    expect(() => parseSnapshot({ ...base, patches })).toThrow(/reviewMode/)
+    const patches = [
+      base.patches[0],
+      base.patches[1],
+      { id: '05', thread: 'A', title: 'CLI', status: 'planned', dependsOn: ['03', '04'] },
+    ]
+    expect(parseSnapshot({ ...base, patches }).patches).toHaveLength(3)
   })
 
-  it('rejects an unknown version rather than interpreting it as v1', () => {
-    expect(() => parseSnapshot({ ...snapshot(), version: 2 })).toThrow(/version/)
-  })
-
-  it('rejects a focus pointing to a patch instead of a thread', () => {
-    expect(() => parseSnapshot({ ...snapshot(), focus: '03' })).toThrow(/focus/)
-  })
-
-  it('rejects a return trail that loops back to the current focus', () => {
-    expect(() => parseSnapshot({ ...snapshot(), returnTo: ['A', 'B'] })).toThrow(/returnTo/)
-  })
-
-  it('rejects a batch that purports to authorize a missing patch', () => {
-    expect(() => parseSnapshot({ ...snapshot(), batch: { approved: ['05'] } })).toThrow(/batch/)
-  })
-})
-
-it('approved status cannot coexist with an unapproved current review', () => {
-  const base = {
-    version: 1,
-    focus: null,
-    returnTo: [],
-    threads: [{ id: 't', title: 'Thread', status: 'active' }],
-    patches: [{ id: 'p', title: 'Patch', thread: 't', status: 'approved' }],
-  }
-  expect(() => parseSnapshot(base)).not.toThrow() // legacy status without a handoff
-  const review = {
-    state: 'completed',
-    handoffId: '1b4e28ba-2fa1-4b7a-b38b-82c1f1493321',
-    worktree: '/tmp/worktree',
-    branch: 'feature',
-    revision: 'a'.repeat(40),
-    window: 's:1',
-    tuicrPath: '/tmp/review.json',
-    checks: 'passed',
-    next: 'Act',
-    outcome: 'changes-requested',
-  }
-  expect(() => parseSnapshot({ ...base, patches: [{ ...base.patches[0], review }] })).toThrow()
-  expect(() =>
-    parseSnapshot({
-      ...base,
-      patches: [{ ...base.patches[0], review: { ...review, outcome: 'approved' } }],
+  describe('error handling', () => {
+    it('rejects a patch with a numeric ID', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], { ...base.patches[1], id: 4 }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/patches\.1\.id/)
     })
-  ).not.toThrow()
+
+    it('rejects a patch with a duplicate ID', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], { ...base.patches[1], id: 'A' }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/duplicate ID/i)
+    })
+
+    it('rejects a patch with a missing owner', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], { ...base.patches[1], thread: 'C' }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/unknown thread/i)
+    })
+
+    it('rejects a patch with a merge state', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], { ...base.patches[1], status: 'merged' }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/patches\.1\.status/)
+    })
+
+    it('rejects a patch with a missing prerequisite', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], { ...base.patches[1], dependsOn: ['02'] }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/unknown dependency/i)
+    })
+
+    it('rejects a patch with a self dependency', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], { ...base.patches[1], dependsOn: ['04'] }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/dependency cycle/i)
+    })
+
+    it('rejects a patch with a self parent', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], { ...base.patches[1], parent: '04' }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/parent cycle/i)
+    })
+
+    it('rejects a patch with a multiline status note', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], {
+        ...base.patches[1],
+        statusNote: 'First line\nSecond line',
+      }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/statusNote/)
+    })
+
+    it('rejects an unknown companion', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], {
+        ...base.patches[1],
+        companions: ['99'],
+        standalone: false,
+      }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/invalid companion/i)
+    })
+
+    it('rejects a self companion', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], {
+        ...base.patches[1],
+        companions: ['04'],
+        standalone: false,
+      }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/invalid companion/i)
+    })
+
+    it('rejects a duplicate companion', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], {
+        ...base.patches[1],
+        companions: ['03', '03'],
+        standalone: false,
+      }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/invalid companion/i)
+    })
+
+    it('rejects companions on a standalone patch', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], {
+        ...base.patches[1],
+        companions: ['03'],
+        standalone: true,
+      }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/standalone/i)
+    })
+
+    it('rejects a multi-node dependency cycle', () => {
+      const base = snapshot()
+      const patches = [
+        { ...base.patches[0], dependsOn: ['04'] },
+        base.patches[1],
+      ]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/dependency cycle/i)
+    })
+
+    it('rejects an invalid review mode', () => {
+      const base = snapshot()
+      const patches = [base.patches[0], { ...base.patches[1], reviewMode: 'automatic' }]
+      expect(() => parseSnapshot({ ...base, patches })).toThrow(/reviewMode/)
+    })
+
+    it('rejects an unknown version rather than interpreting it as v1', () => {
+      expect(() => parseSnapshot({ ...snapshot(), version: 2 })).toThrow(/version/)
+    })
+
+    it('rejects a focus pointing to a patch instead of a thread', () => {
+      expect(() => parseSnapshot({ ...snapshot(), focus: '03' })).toThrow(/focus/)
+    })
+
+    it('rejects a return trail that loops back to the current focus', () => {
+      expect(() => parseSnapshot({ ...snapshot(), returnTo: ['A', 'B'] })).toThrow(/returnTo/)
+    })
+
+    it('rejects a batch that purports to authorize a missing patch', () => {
+      expect(() => parseSnapshot({ ...snapshot(), batch: { approved: ['05'] } })).toThrow(/batch/)
+    })
+
+    it('approved status cannot coexist with an unapproved current review', () => {
+      const base = {
+        version: 1,
+        focus: null,
+        returnTo: [],
+        threads: [{ id: 't', title: 'Thread', status: 'active' }],
+        patches: [{ id: 'p', title: 'Patch', thread: 't', status: 'approved' }],
+      }
+      expect(() => parseSnapshot(base)).not.toThrow() // legacy status without a handoff
+      const review = {
+        state: 'completed',
+        handoffId: '1b4e28ba-2fa1-4b7a-b38b-82c1f1493321',
+        worktree: '/tmp/worktree',
+        branch: 'feature',
+        revision: 'a'.repeat(40),
+        window: 's:1',
+        tuicrPath: '/tmp/review.json',
+        checks: 'passed',
+        next: 'Act',
+        outcome: 'changes-requested',
+      }
+      expect(() => parseSnapshot({ ...base, patches: [{ ...base.patches[0], review }] })).toThrow()
+      expect(() =>
+        parseSnapshot({
+          ...base,
+          patches: [{ ...base.patches[0], review: { ...review, outcome: 'approved' } }],
+        })
+      ).not.toThrow()
+    })
+  })
 })
