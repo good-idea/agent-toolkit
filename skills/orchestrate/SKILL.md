@@ -5,6 +5,7 @@ description: >
   subsystems or splitting into 3+ independent pieces. Use when choosing the
   workflow for the task, not when launching a one-off helper or reviewer.
   Don't reload for subsequent dispatches while these instructions are in context.
+  Load skills from Pi-advertised absolute paths, not cwd copies.
 ---
 
 # Orchestrate
@@ -40,7 +41,20 @@ Read everything needed to plan before dispatching anything:
 
 Use [`plan-task`](../plan-task/SKILL.md) to agree on direction before deciding to orchestrate. Reuse an already agreed plan and commit timing; do not repeat the planning interview unless a new material issue needs a decision. If context is thin, dispatch a read-only research agent such as `Explore` first and wait for its findings.
 
+If you are the primary orchestrator coordinating individually tracked patches,
+load the [session-tracker skill](../../packages/session-tracker/skills/session-tracker/SKILL.md) before
+batch planning. Reuse an existing local tracker for this session after context
+loss. Do not activate tracking for one-off delegation or assign children a
+global tracker role.
+
 ## Step 2 — Decompose
+
+At batch entry, explicitly capture the agreed end condition, the work permitted
+(including independent review, fixes, re-review and verification where authorized),
+and write boundaries, including index, commit and review-preparation limits.
+Readiness is not authorization: do not dispatch beyond the agreed scope or infer
+permission from a limitation such as “leave the index alone.” Ask when a required
+permission or material scope decision is missing.
 
 Break the work into units that are:
 
@@ -92,7 +106,15 @@ Use `isolation: "worktree"` when multiple sub-agents will modify source files co
 
 ## Step 5 — Collect and synthesize
 
-When all sub-agents complete:
+An authorized batch proceeds through implementation, independent review, fixes
+and verification, repeating review and remediation as needed within the agreed
+scope. Intermediate agent results are checkpoints, not human approval gates.
+Record scoped blockers and review state as they arise; continue other permitted,
+runnable work rather than stopping the batch for a blocked item. Do not turn a
+planned review into a claim that a person acted: record actual human review,
+approval or other action separately, with its evidence.
+
+When the batch reaches its end condition or cannot continue:
 
 1. Read each sub-agent's result summary
 2. Verify key claims by inspecting the actual changes; do not trust summaries blindly
@@ -106,7 +128,18 @@ When all sub-agents complete:
 
 ## Step 6 — Hand off
 
-Present the synthesis report to the user. Follow the agreed commit timing for verified slices; plan approval alone is not commit authorization. Preserve existing slice commits rather than squashing them into a final commit.
+Present the synthesis report to the user. Identify the reason for stopping:
+
+- **Bounded scope completed:** say what is complete and any remaining out-of-scope work; do not invent a human action.
+- **Human decision or confirmed review needed:** identify the actual decision or review, and distinguish review preparation blocked from a review that is open.
+- **Run, budget or external constraint:** name the constraint, remaining permitted work and exact resume action. Do not say “waiting on you” unless a human action is actually required.
+
+For every actionable human handoff item, request one concrete action, specifying
+the exact path and range or review window, or explicit choices with consequences,
+and what the action unlocks. If preparation is blocked, state what must change
+before a review can be opened; do not imply the review is already open.
+
+Follow the agreed commit timing for verified slices; plan approval alone is not commit authorization. Preserve existing slice commits rather than squashing them into a final commit.
 
 ## If working on a TASK
 

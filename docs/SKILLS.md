@@ -8,6 +8,7 @@ Shared skills live in `skills/` or alongside the package that owns them. Reserve
 - [plan-task](../skills/plan-task/SKILL.md): agree on scope, verification, and commit timing.
 - [execute-task](../skills/execute-task/SKILL.md): implement a task or route larger work to orchestration.
 - [orchestrate](../skills/orchestrate/SKILL.md): coordinate multiple agents and synthesize their work.
+- [session-tracker](../packages/session-tracker/skills/session-tracker/SKILL.md): recover tracked patches as primary orchestrator or handle explicit tracker status and commands.
 - [close-task](../skills/close-task/SKILL.md): verify and close a full task after human approval.
 - [select-model](../packages/select-model/skills/select-model/SKILL.md): choose an approved model for delegated work.
 - [request-agent-review](../skills/request-agent-review/SKILL.md): have the agent inspect code and PR claims without changing the branch.

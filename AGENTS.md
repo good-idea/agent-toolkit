@@ -8,7 +8,13 @@ Before starting work, orient yourself:
 
 ## Skills
 
-See `docs/SKILLS.md` for an overview. The key starting points:
+See `docs/SKILLS.md` for an overview. When Pi advertises a skill's absolute
+location, load that `SKILL.md` rather than a same-named copy in the current
+working directory. Resolve bundled paths relative to the loaded skill directory.
+Outside Pi, use the repository paths below as a fallback. These loading rules do
+not change the current repository or worktree boundaries for project work.
+
+The key starting points:
 
 - **Planning task scope** → `skills/plan-task/SKILL.md`
 - **Starting a task** → `skills/execute-task/SKILL.md`
