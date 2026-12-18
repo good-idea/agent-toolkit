@@ -1,0 +1,117 @@
+import type { z } from 'zod'
+import { blockedReview, completedReview, openReview, patchSchema, threadSchema } from './schema.js'
+
+type Shape = Record<string, z.ZodType>
+
+/*
+ * Select the fields permitted by the command and classify their saved schema.
+ */
+function fields(shape: Shape, excluded: string[] = []): { required: string; optional: string } {
+  const entries = Object.entries(shape).filter(([key]) => !excluded.includes(key))
+  return {
+    required: entries.filter(([, schema]) => !schema.isOptional()).map(([key]) => key).join(', '),
+    optional: entries.filter(([, schema]) => schema.isOptional()).map(([key]) => key).join(', '),
+  }
+}
+
+/*
+ * Describe create and update payloads using the corresponding record schema.
+ */
+function recordHelp(kind: 'thread' | 'patch', create: boolean): string {
+  const shape = kind === 'thread' ? threadSchema.shape : patchSchema.shape
+  const excluded = [...(create ? [] : ['id']), ...(kind === 'patch' ? ['review'] : [])]
+  const selected = fields(shape, excluded)
+  const statuses = (kind === 'thread' ? threadSchema.shape.status : patchSchema.shape.status)
+    .options.join(', ')
+  const example = kind === 'thread'
+    ? create
+      ? `thread-create '{"id":"01","title":"Work","status":"active"}'`
+      : `thread-update 01 '{"status":"parked","next":"Resume later"}'`
+    : create
+    ? `patch-create '{"id":"02","title":"Patch","thread":"01","status":"ready"}'`
+    : `patch-update 02 '{"status":"implementing"}'`
+  return `
+${create ? 'JSON required' : 'Fields that cannot be unset'}: ${selected.required || 'none'}
+${create ? 'JSON optional' : 'Fields that can be unset with null'}: ${selected.optional || 'none'}
+${
+    create
+      ? 'Optional fields may be omitted, not set to null.'
+      : 'Supply one or more fields. ID cannot be updated.'
+  }
+Status: ${statuses}
+${
+    kind === 'patch'
+      ? `reviewMode: ${patchSchema.shape.reviewMode.unwrap().options.join(', ')}
+standalone: boolean; companions: array of patch IDs.
+Review handoffs must be changed with review-set or review-complete.
+Approval may require a matched review-complete.\n`
+      : ''
+  }Fields: title, source and next are nonempty strings; statusNote is one line,
+at most 240 characters. ${
+    kind === 'thread'
+      ? 'parent and raisedDuring are thread IDs'
+      : 'thread is a thread ID; parent is a patch ID'
+  }.
+dependsOn is an array of IDs; references is an array of nonempty strings.
+IDs are strings of letters, digits, underscores or hyphens, starting with a letter or digit.
+Relationships must refer to existing records and satisfy snapshot constraints.
+Example: session-tracker ${example}
+`
+}
+
+/*
+ * Describe review payloads, excluding generated and retained fields that
+ * callers do not provide when opening or completing a review.
+ */
+function reviewHelp(complete: boolean): string {
+  const blocked = fields(blockedReview.shape)
+  const open = fields(openReview.shape, ['handoffId'])
+  const completion = fields(completedReview.shape, [
+    'state',
+    'worktree',
+    'branch',
+    'window',
+    'checks',
+  ])
+  const revision = 'revision is a full lowercase 40- or 64-character SHA, or full base..tip.'
+  if (complete) {
+    return `
+JSON required: ${completion.required}. No optional fields.
+handoffId is a UUID; tuicrPath is absolute; next is nonempty.
+outcome: ${completedReview.shape.outcome.options.join(', ')}
+The handoffId, revision and tuicrPath must match the open review.
+${revision}
+Example: session-tracker review-complete 02 '{"handoffId":"123e4567-e89b-42d3-a456-426614174000","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tuicrPath":"/tmp/review.json","outcome":"approved","next":"Follow up"}'
+`
+  }
+  return `
+JSON for blocked: required ${blocked.required}; optional ${blocked.optional}.
+JSON for open: required ${open.required}; no optional fields.
+worktree and tuicrPath are absolute paths; other text fields are nonempty.
+${revision}
+The tracker generates handoffId for an open review; retrieve it with show.
+Example: session-tracker review-set 02 '{"state":"blocked","worktree":"/tmp/worktree","branch":"feature","checks":"pending","next":"Ask","reason":"Permission needed"}'
+`
+}
+
+/*
+ * Select the JSON payload help for the requested command.
+ */
+export function jsonHelp(type: string): string {
+  switch (type) {
+    case 'thread-create':
+      return recordHelp('thread', true)
+    case 'thread-update':
+      return recordHelp('thread', false)
+    case 'patch-create':
+      return recordHelp('patch', true)
+    case 'patch-update':
+      return recordHelp('patch', false)
+    case 'review-set':
+      return reviewHelp(false)
+    case 'review-complete':
+      return reviewHelp(true)
+    default:
+      return ''
+  }
+}

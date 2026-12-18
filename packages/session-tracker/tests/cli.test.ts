@@ -1,0 +1,623 @@
+import { spawnSync } from 'node:child_process'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { expect, test } from 'vitest'
+import { runProgram } from '../program.js'
+import { createTestTracker } from './cli-harness.js'
+
+test('the CLI starts without a session for help but requires environment identity for commands', () => {
+  const { root, env } = createTestTracker()
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, [
+      '--import',
+      import.meta.resolve('tsx'),
+      fileURLToPath(new URL('../cli.ts', import.meta.url)),
+      ...args,
+    ], { encoding: 'utf8', env: { ...env, PI_SESSION_ID: '' } })
+  expect(run('--help').status).toBe(0)
+  const missing = run('init')
+  expect(missing.status).not.toBe(0)
+  expect(missing.stderr).toContain('PI_SESSION_ID')
+  expect(existsSync(join(root, 'session-tracker'))).toBe(false)
+})
+
+test('a new CLI process resumes the session and cannot read another session', async () => {
+  const { root, env, json } = createTestTracker('session-1')
+  await json('init')
+  await json('thread-create', { id: '01', title: 'Main', status: 'active' })
+  await json('focus', '01')
+  const run = (session: string, ...args: string[]) =>
+    spawnSync(process.execPath, [
+      '--import',
+      import.meta.resolve('tsx'),
+      fileURLToPath(new URL('../cli.ts', import.meta.url)),
+      ...args,
+    ], { encoding: 'utf8', cwd: root, env: { ...env, PI_SESSION_ID: session, PATH: '' } })
+  const resumed = run('session-1', 'show')
+  expect(resumed.status).toBe(0)
+  expect(JSON.parse(resumed.stdout).focus).toBe('01')
+  expect(run('session-2', 'show').status).not.toBe(0)
+  expect(run('session-2', 'init').status).toBe(0)
+  expect(JSON.parse(run('session-2', 'show').stdout).threads).toEqual([])
+})
+
+test('focus returns to the previous thread and records the transition', async () => {
+  const { root, json } = createTestTracker()
+  await json('init')
+  await json('thread-create', { id: '01', title: 'Main', status: 'active' })
+  await json('thread-create', { id: '02', title: 'Detour', status: 'parked', raisedDuring: '01' })
+  await json('focus', '01')
+  expect((await json('focus', '02')).returnTo).toEqual(['01'])
+  expect((await json('return')).focus).toBe('01')
+  const history = readFileSync(join(root, 'session-tracker/s/events.jsonl'), 'utf8').trim().split(
+    '\n',
+  ).map(line => JSON.parse(line))
+  expect(history.find(event => event.type === 'return')).toMatchObject({
+    affectedId: '01',
+    transition: { from: '02', to: '01' },
+  })
+})
+
+test('review choice and batch permission are recorded without changing readiness', async () => {
+  const { root, json } = createTestTracker()
+  await json('init')
+  await json('thread-create', { id: '01', title: 'Main', status: 'active' })
+  await json('patch-create', { id: '001', title: 'Patch', thread: '01', status: 'ready' })
+  await json(
+    'patch-update',
+    '001',
+    { reviewMode: 'human', standalone: true },
+    '--reason',
+    'Needs review',
+    '--reference',
+    'notes.md#review',
+  )
+  const authorized = await json('batch-authorize', '001')
+  expect(authorized.patches[0].status).toBe('ready')
+  expect(authorized.batch.approved).toEqual(['001'])
+  expect((await json('batch-clear', '001')).batch.approved).toEqual([])
+  expect((await json('show')).patches[0]).toMatchObject({
+    id: '001',
+    status: 'ready',
+    reviewMode: 'human',
+    standalone: true,
+  })
+  const history = readFileSync(join(root, 'session-tracker/s/events.jsonl'), 'utf8').trim().split(
+    '\n',
+  ).map(line => JSON.parse(line))
+  const event = history.find(event => event.type === 'patch-update')
+  expect(event).toMatchObject({
+    affectedId: '001',
+    reason: 'Needs review',
+    reference: 'notes.md#review',
+  })
+  expect(JSON.parse(event.transition.from)).toEqual({ reviewMode: null, standalone: null })
+  expect(JSON.parse(event.transition.to)).toEqual({ reviewMode: 'human', standalone: true })
+})
+
+test('bad requests and missing identity cannot mutate an existing session', async () => {
+  const { root, env, run } = createTestTracker()
+  expect((await run('init')).exitCode).toBe(0)
+  const path = join(root, 'session-tracker/s')
+  const before = [
+    readFileSync(join(path, 'snapshot.json'), 'utf8'),
+    readFileSync(join(path, 'events.jsonl'), 'utf8'),
+  ]
+  for (
+    const args of [
+      ['thread-create', '{"id":"bad/id","title":"X","status":"active"}'],
+      ['patch-create', '{"id":"01","title":"X","thread":"missing","status":"ready"}'],
+      ['focus', 'missing'],
+      ['return'],
+      ['batch-authorize', 'missing'],
+      ['thread-create', '{}'],
+      ['thread-create', 'not-json'],
+      ['init'],
+      ['show', 'extra'],
+      ['thread-create', '{"id":"x","title":"X","status":"active"}', '--reason', '--unknown'],
+      [
+        'thread-create',
+        '{"id":"x","title":"X","status":"active"}',
+        '--reason',
+        '--reference',
+        'ref',
+      ],
+      [
+        'thread-create',
+        '{"id":"x","title":"X","status":"active"}',
+        '--reference',
+        '--reason',
+        'why',
+      ],
+    ]
+  ) expect((await run(...args)).exitCode, args.join(' ')).not.toBe(0)
+  expect((await runProgram(['show'], { ...env, PI_SESSION_ID: '' })).exitCode).not.toBe(0)
+  expect((await runProgram(['show'], { ...env, PI_CODING_AGENT_DIR: 'relative' })).exitCode).not
+    .toBe(0)
+  expect([
+    readFileSync(join(path, 'snapshot.json'), 'utf8'),
+    readFileSync(join(path, 'events.jsonl'), 'utf8'),
+  ]).toEqual(before)
+})
+
+test('history captures normalized saved fields and explicit removals', async () => {
+  const { root, json } = createTestTracker()
+  await json('init')
+  await json('thread-create', {
+    id: '01',
+    title: '  Initial  ',
+    status: 'active',
+    next: '  next  ',
+    references: [' ref '],
+  })
+  await json('thread-update', '01', { title: ' Changed ', next: null, references: [' new '] })
+  const events = readFileSync(join(root, 'session-tracker/s/events.jsonl'), 'utf8').trim().split(
+    '\n',
+  ).map(line => JSON.parse(line))
+  expect(JSON.parse(events[1].transition.to)).toEqual({
+    id: '01',
+    title: 'Initial',
+    status: 'active',
+    next: 'next',
+    references: ['ref'],
+  })
+  expect(JSON.parse(events[2].transition.from)).toEqual({
+    title: 'Initial',
+    next: 'next',
+    references: ['ref'],
+  })
+  expect(JSON.parse(events[2].transition.to)).toEqual({
+    title: 'Changed',
+    next: null,
+    references: ['new'],
+  })
+})
+
+test('rejects checkout ancestry, symlink escapes and shared tracker data before mutation', async () => {
+  const { root, env } = createTestTracker()
+  const run = (override: NodeJS.ProcessEnv, command = 'init') =>
+    runProgram([command], { ...env, ...override })
+  const repo = join(root, 'repo')
+  mkdirSync(join(repo, '.git'), { recursive: true })
+  expect((await run({ PI_CODING_AGENT_DIR: join(repo, 'missing', 'agent') })).exitCode).not.toBe(0)
+  expect(existsSync(join(repo, 'missing'))).toBe(false)
+  symlinkSync(repo, join(root, 'link'))
+  expect((await run({ PI_CODING_AGENT_DIR: join(root, 'link', 'missing') })).exitCode).not.toBe(0)
+  expect((await run({ PI_CODING_AGENT_DIR: undefined, HOME: repo })).exitCode).not.toBe(0)
+  expect(existsSync(join(repo, '.pi'))).toBe(false)
+  mkdirSync(join(root, 'session-tracker'), { mode: 0o755 })
+  chmodSync(join(root, 'session-tracker'), 0o755)
+  expect((await run({})).exitCode).not.toBe(0)
+  expect(existsSync(join(root, 'session-tracker/s'))).toBe(false)
+  chmodSync(join(root, 'session-tracker'), 0o700)
+  expect((await run({})).exitCode).toBe(0)
+  const session = join(root, 'session-tracker/s')
+  chmodSync(session, 0o755)
+  expect((await run({}, 'show')).exitCode).not.toBe(0)
+  chmodSync(session, 0o700)
+  const snapshot = join(session, 'snapshot.json')
+  chmodSync(snapshot, 0o644)
+  expect((await run({}, 'show')).exitCode).not.toBe(0)
+  chmodSync(snapshot, 0o600)
+  renameSync(snapshot, join(root, 'saved'))
+  symlinkSync(join(root, 'saved'), snapshot)
+  expect((await run({}, 'show')).exitCode).not.toBe(0)
+  expect(readFileSync(join(root, 'saved'), 'utf8')).toContain('"revision": 1')
+  rmSync(snapshot)
+  renameSync(join(root, 'saved'), snapshot)
+  renameSync(session, join(root, 'saved-session'))
+  symlinkSync(join(root, 'saved-session'), session)
+  expect((await run({}, 'show')).exitCode).not.toBe(0)
+  rmSync(session)
+  renameSync(join(root, 'saved-session'), session)
+  renameSync(join(root, 'session-tracker'), join(root, 'saved-tracker'))
+  symlinkSync(join(root, 'saved-tracker'), join(root, 'session-tracker'))
+  expect((await run({}, 'show')).exitCode).not.toBe(0)
+})
+
+test('rejects a writable nonsticky ancestor even when the tracker directory is private', async () => {
+  const { root, env } = createTestTracker()
+  const parent = join(root, 'shared')
+  const agent = join(parent, 'agent')
+  mkdirSync(agent, { recursive: true, mode: 0o700 })
+  const run = (dir: string) => runProgram(['init'], { ...env, PI_CODING_AGENT_DIR: dir })
+  chmodSync(parent, 0o777)
+  expect((await run(agent)).exitCode).not.toBe(0)
+  expect(existsSync(join(agent, 'session-tracker'))).toBe(false)
+  symlinkSync(agent, join(root, 'alias'))
+  expect((await run(join(root, 'alias'))).exitCode).not.toBe(0)
+  const privateAgent = join(root, 'private-agent')
+  mkdirSync(privateAgent, { mode: 0o700 })
+  symlinkSync(privateAgent, join(parent, 'alias'))
+  expect((await run(join(parent, 'alias'))).exitCode).not.toBe(0)
+  expect(existsSync(join(privateAgent, 'session-tracker'))).toBe(false)
+  chmodSync(parent, 0o1777)
+  expect((await run(agent)).exitCode).toBe(0)
+})
+
+test('status reads the stored snapshot without changing it or history and show remains unchanged', async () => {
+  const { root, env, run, json } = createTestTracker()
+  await json('init')
+  await json('thread-create', {
+    id: 't',
+    title: 'Main',
+    status: 'active',
+    references: ['/missing/notes.md'],
+  })
+  await json('focus', 't')
+  await json('patch-create', {
+    id: '01',
+    thread: 't',
+    title: 'First',
+    status: 'ready',
+    reviewMode: 'human',
+  })
+  await json('batch-authorize', '01')
+  const dir = join(root, 'session-tracker/s')
+  const before = ['snapshot.json', 'events.jsonl'].map(file =>
+    readFileSync(join(dir, file), 'utf8')
+  )
+  const standalone = spawnSync(process.execPath, [
+    '--import',
+    import.meta.resolve('tsx'),
+    fileURLToPath(new URL('../cli.ts', import.meta.url)),
+    'status',
+  ], {
+    encoding: 'utf8',
+    cwd: root,
+    env: { ...env, PATH: '' },
+  })
+  expect(standalone.status).toBe(0)
+  expect(standalone.stdout).toContain('Focus: t')
+  const show = await json('show')
+  const status = await run('status')
+  expect(status.exitCode).toBe(0)
+  expect(status.stdout).toContain('Focus: t')
+  expect(status.stdout).toContain('| Batch authorization | Planned review | Waiting for human |')
+  expect(status.stdout).toContain('| 01 | First | t | ready | authorized | human | no |')
+  const actionable = await json('status', '--view', 'actionable', '--json')
+  expect(actionable.patches).toMatchObject([{ id: '01', batchAuthorized: true }])
+  expect((await json('status', '--view', 'attention', '--json')).patches).toEqual(
+    [],
+  )
+  expect(show.patches[0]).toEqual({
+    id: '01',
+    title: 'First',
+    thread: 't',
+    status: 'ready',
+    reviewMode: 'human',
+  })
+  expect((await run('status', '--view', 'bad')).exitCode).not.toBe(0)
+  expect((await run('show', '--json')).exitCode).not.toBe(0)
+  expect((await run('status', '--reason', 'x')).exitCode).not.toBe(0)
+  expect(['snapshot.json', 'events.jsonl'].map(file => readFileSync(join(dir, file), 'utf8')))
+    .toEqual(before)
+})
+
+test('uninitialized reads and updates fail without creating tracker directories', async () => {
+  const { root, run } = createTestTracker('missing')
+  for (const args of [['status'], ['show'], ['focus', 't']]) {
+    const result = await run(...args)
+    expect(result.exitCode).not.toBe(0)
+    expect(result.stderr).toContain('Session directory does not exist')
+    expect(existsSync(join(root, 'session-tracker'))).toBe(false)
+  }
+  expect((await run('init')).exitCode).toBe(0)
+  expect((await run('status')).exitCode).toBe(0)
+})
+
+test('an empty session directory is incomplete, not absent, and is not mutated', async () => {
+  const { root, run } = createTestTracker('incomplete')
+  const dir = join(root, 'session-tracker/incomplete')
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  for (const args of [['show'], ['focus', 't']]) {
+    const result = await run(...args)
+    expect(result.exitCode).not.toBe(0)
+    expect(result.stderr).toContain('session is incomplete')
+    expect(readdirSync(dir)).toEqual([])
+  }
+})
+
+async function reviewSession() {
+  const { root, run, json: ok } = createTestTracker('review')
+  await ok('init')
+  await ok('thread-create', { id: 't', title: 'Work', status: 'active' })
+  for (const id of ['01', '02']) {
+    await ok('patch-create', { id, title: id, thread: 't', status: 'needs-review' })
+    await ok('batch-authorize', id)
+  }
+  return { root, run, ok }
+}
+
+const revision = 'a'.repeat(40)
+const reviewPath = '/tmp/one.json'
+const openReview = (sha = revision, path = reviewPath) => ({
+  state: 'open',
+  worktree: '/tmp/worktree',
+  branch: 'feature',
+  checks: 'tests passed',
+  next: 'Await reviewer',
+  revision: sha,
+  tuicrPath: path,
+  window: 's:1 review',
+})
+const outcome = (handoffId: string, result = 'approved') => ({
+  handoffId,
+  revision,
+  tuicrPath: reviewPath,
+  outcome: result,
+  next: 'Follow up',
+})
+
+test('a permission blocker calls for attention while independent authorized work remains actionable', async () => {
+  const { ok } = await reviewSession()
+  await ok(
+    'review-set',
+    '01',
+    {
+      state: 'blocked',
+      worktree: '/tmp/worktree',
+      branch: 'feature',
+      checks: 'pending',
+      next: 'Ask user',
+      reason: 'Need permission to stage',
+      humanAction: 'Allow staging',
+    },
+  )
+  expect(
+    (await ok('status', '--view', 'attention', '--json')).patches.map((p: { id: string }) => p.id),
+  ).toEqual(['01'])
+  expect(
+    (await ok('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) => p.id),
+  ).toEqual(['02'])
+  await ok('review-set', '01', openReview())
+  await ok('review-set', '02', openReview('b'.repeat(40), '/tmp/two.json'))
+  expect((await ok('status', '--view', 'actionable', '--json')).patches).toEqual([])
+  expect(
+    (await ok('status', '--view', 'attention', '--json')).patches.map((p: { id: string }) => p.id),
+  ).toEqual(['01', '02'])
+})
+
+test('reopening a review rejects stale feedback and direct approval, preserving the new handoff', async () => {
+  const { run, ok } = await reviewSession()
+  const first = (await ok('review-set', '01', openReview())).patches[0].review.handoffId
+  await ok('review-complete', '01', outcome(first))
+  expect((await ok('show')).patches[0].status).toBe('approved')
+  expect(
+    (await ok(
+      'review-set',
+      '01',
+      {
+        state: 'blocked',
+        worktree: '/tmp/worktree',
+        branch: 'feature',
+        checks: 'pending',
+        next: 'Ask',
+        reason: 'Permission needed',
+        revision,
+      },
+    )).patches[0].status,
+  ).toBe('needs-review')
+  const reopened = (await ok('review-set', '01', openReview())).patches[0]
+  expect(reopened.review.handoffId).not.toBe(first)
+  expect((await run('patch-update', '01', { status: 'approved' })).exitCode).not
+    .toBe(0)
+  expect((await run('review-complete', '01', outcome(first))).exitCode).not.toBe(0)
+  expect((await ok('show')).patches[0].review.handoffId).toBe(reopened.review.handoffId)
+  const result = await ok(
+    'review-complete',
+    '01',
+    outcome(reopened.review.handoffId, 'changes-requested'),
+  )
+  expect(result.patches[0]).toMatchObject({
+    status: 'needs-review',
+    review: { outcome: 'changes-requested' },
+  })
+  expect((await run('patch-update', '01', { status: 'approved' })).exitCode).not
+    .toBe(0)
+  await ok('patch-update', '01', { status: 'needs-feedback' })
+  expect(
+    (await ok('status', '--view', 'attention', '--json')).patches.map((p: { id: string }) => p.id),
+  ).toEqual(['01'])
+  expect((await run('status', '--view', 'attention')).stdout).toContain(
+    'completed&#58; changes-requested',
+  )
+})
+
+test('a revised diff requires a fresh review and records replacement in history', async () => {
+  const { root, run, ok } = await reviewSession()
+  const first = (await ok('review-set', '01', openReview())).patches[0].review.handoffId
+  await ok('review-complete', '01', outcome(first))
+  const revised = `${revision}..${'c'.repeat(40)}`
+  expect(
+    (await ok('review-set', '01', openReview(revised, '/tmp/new.json'))).patches[0]
+      .status,
+  ).toBe('needs-review')
+  expect((await run('review-complete', '01', outcome(first))).exitCode).not.toBe(0)
+  expect(
+    (await run('review-set', '01', openReview('main', '/tmp/new.json'))).exitCode,
+  ).not.toBe(0)
+  expect((await ok('status', '--view', 'attention', '--json')).patches[0].review.revision).toBe(
+    revised,
+  )
+  const events = readFileSync(join(root, 'session-tracker/review/events.jsonl'), 'utf8').trim()
+    .split('\n').map(line => JSON.parse(line))
+  const replacement = events.filter(event =>
+    event.type === 'review-set' && event.affectedId === '01'
+  ).at(-1)
+  expect(JSON.parse(replacement.transition.from)).toMatchObject({ revision, outcome: 'approved' })
+  expect(JSON.parse(replacement.transition.to)).toMatchObject({ revision: revised, state: 'open' })
+})
+
+test('two reviews on the same branch reject swapped handoffs and retain independent outcomes and revisions', async () => {
+  const { run, ok } = await reviewSession()
+  const secondRevision = 'b'.repeat(40)
+  const secondPath = '/tmp/two.json'
+  const first = (await ok('review-set', '01', openReview())).patches[0].review.handoffId
+  const second =
+    (await ok('review-set', '02', openReview(secondRevision, secondPath))).patches[1].review
+      .handoffId
+  expect(first).not.toBe(second)
+
+  // Keep each patch's revision and path correct so only the handoff is swapped.
+  expect((await run('review-complete', '01', outcome(second))).exitCode).not.toBe(0)
+  expect(
+    (await run('review-complete', '02', {
+      handoffId: first,
+      revision: secondRevision,
+      tuicrPath: secondPath,
+      outcome: 'approved',
+      next: 'Follow up',
+    })).exitCode,
+  ).not.toBe(0)
+  expect((await ok('show')).patches).toMatchObject([
+    { id: '01', review: { state: 'open', handoffId: first, revision } },
+    { id: '02', review: { state: 'open', handoffId: second, revision: secondRevision } },
+  ])
+
+  await ok('review-complete', '01', outcome(first))
+  await ok('review-complete', '02', {
+    handoffId: second,
+    revision: secondRevision,
+    tuicrPath: secondPath,
+    outcome: 'changes-requested',
+    next: 'Fix findings',
+  })
+  expect((await ok('show')).patches).toMatchObject([
+    {
+      id: '01',
+      status: 'approved',
+      review: {
+        state: 'completed',
+        outcome: 'approved',
+        handoffId: first,
+        revision,
+        worktree: '/tmp/worktree',
+        branch: 'feature',
+      },
+    },
+    {
+      id: '02',
+      status: 'needs-review',
+      review: {
+        state: 'completed',
+        outcome: 'changes-requested',
+        handoffId: second,
+        revision: secondRevision,
+        worktree: '/tmp/worktree',
+        branch: 'feature',
+      },
+    },
+  ])
+})
+
+/* Execute the JSON example printed by the command, rather than a separate fixture. */
+async function runHelpExample(
+  command: string,
+  run: (...args: string[]) => ReturnType<typeof runProgram>,
+) {
+  const help = await runProgram([command, '--help'], { PI_SESSION_ID: '' })
+  expect(help.exitCode).toBe(0)
+  const example = help.stdout.match(/Example: session-tracker (\S+)(?: (\S+))? '([^']+)'/)
+  expect(example).not.toBeNull()
+  const args = [example![1]!, ...(example![2] ? [example![2]] : []), example![3]!]
+  return { help: help.stdout, result: await run(...args) }
+}
+
+test('thread-create help distinguishes required fields and its example creates a thread', async () => {
+  const { run } = createTestTracker()
+  await run('init')
+  const { help, result } = await runHelpExample('thread-create', run)
+  expect(help).toContain('JSON required: id, title, status')
+  expect(help).toContain('raisedDuring')
+  expect(result.exitCode).toBe(0)
+})
+
+test('thread-update help excludes id and its example updates a thread', async () => {
+  const { run, json } = createTestTracker()
+  await json('init')
+  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  const { help, result } = await runHelpExample('thread-update', run)
+  expect(help).toContain('ID cannot be updated')
+  expect(help).toContain('Fields that cannot be unset: title, status')
+  expect(help).toContain(
+    'Fields that can be unset with null: parent, dependsOn, source, statusNote, next, references, raisedDuring',
+  )
+  expect(JSON.parse(result.stdout).threads[0].status).toBe('parked')
+  expect((await run('thread-update', '01', { next: null })).exitCode).toBe(0)
+  expect((await run('thread-update', '01', { status: null })).exitCode).not.toBe(0)
+})
+
+test('patch-create help requires a thread and its example creates a patch', async () => {
+  const { run, json } = createTestTracker()
+  await json('init')
+  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  const { help, result } = await runHelpExample('patch-create', run)
+  expect(help).toContain('JSON required: id, title, thread, status')
+  expect(help).toContain('Review handoffs must be changed with review-set or review-complete')
+  expect(JSON.parse(result.stdout).patches[0].status).toBe('ready')
+})
+
+test('patch-update help names implementing rather than in-progress and its example works', async () => {
+  const { run, json } = createTestTracker()
+  await json('init')
+  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  await json('patch-create', { id: '02', title: 'Patch', thread: '01', status: 'ready' })
+  const { help, result } = await runHelpExample('patch-update', run)
+  expect(help).toContain(
+    'planned, ready, implementing, needs-review, reviewing, human-review, agent-reviewed, approved, parked, blocked, needs-feedback',
+  )
+  expect(help).toContain('reviewMode: agent, human')
+  expect(help).toContain('Fields that cannot be unset: title, thread, status')
+  expect(help).toContain('reviewMode, standalone, companions')
+  expect(help).not.toContain('in-progress')
+  expect(help).toContain('ID cannot be updated')
+  expect(JSON.parse(result.stdout).patches[0].status).toBe('implementing')
+})
+
+test('review-set help distinguishes blocked and open payloads and its example records a blocker', async () => {
+  const { run, json } = createTestTracker()
+  await json('init')
+  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  await json('patch-create', { id: '02', title: 'Patch', thread: '01', status: 'ready' })
+  const { help, result } = await runHelpExample('review-set', run)
+  expect(help).toContain('optional revision, window, humanAction')
+  expect(help).toContain('tuicrPath, checks, next; no optional fields')
+  expect(JSON.parse(result.stdout).patches[0].review.state).toBe('blocked')
+})
+
+test('review-complete help describes matching identity and its example records an outcome', async () => {
+  const { run, json } = createTestTracker()
+  await json('init')
+  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  await json('patch-create', { id: '02', title: 'Patch', thread: '01', status: 'ready' })
+  const opened = await json('review-set', '02', {
+    state: 'open',
+    worktree: '/tmp/worktree',
+    branch: 'feature',
+    revision: 'a'.repeat(40),
+    window: 'review',
+    tuicrPath: '/tmp/review.json',
+    checks: 'passed',
+    next: 'Wait',
+  })
+  const handoffId = opened.patches[0].review.handoffId
+  const { help, result } = await runHelpExample(
+    'review-complete',
+    (...args) =>
+      run(...args.map(arg => arg.replace('123e4567-e89b-42d3-a456-426614174000', handoffId))),
+  )
+  expect(help).toContain('must match the open review')
+  expect(help).toContain('outcome: approved, changes-requested, commented')
+  expect(JSON.parse(result.stdout).patches[0].review.outcome).toBe('approved')
+})

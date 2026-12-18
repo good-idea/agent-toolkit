@@ -15,7 +15,7 @@ const fields = {
   references: z.array(text).optional(),
 }
 
-const threadSchema = z.strictObject({
+export const threadSchema = z.strictObject({
   ...fields,
   raisedDuring: id.optional(),
   status: z.enum(['planning', 'active', 'parked', 'blocked', 'done']),
@@ -36,24 +36,25 @@ const reviewDetails = {
   checks: text,
   next: text,
 }
-const openReview = z.strictObject({ state: z.literal('open'), ...reviewDetails })
-const completedReview = z.strictObject({
+export const openReview = z.strictObject({ state: z.literal('open'), ...reviewDetails })
+export const completedReview = z.strictObject({
   state: z.literal('completed'),
   ...reviewDetails,
   outcome: z.enum(['approved', 'changes-requested', 'commented']),
 })
+export const blockedReview = z.strictObject({
+  state: z.literal('blocked'),
+  worktree: absolutePath,
+  branch: text,
+  revision: revision.optional(),
+  window: text.optional(),
+  checks: text,
+  next: text,
+  reason: text,
+  humanAction: text.optional(),
+})
 const reviewSchema = z.discriminatedUnion('state', [
-  z.strictObject({
-    state: z.literal('blocked'),
-    worktree: absolutePath,
-    branch: text,
-    revision: revision.optional(),
-    window: text.optional(),
-    checks: text,
-    next: text,
-    reason: text,
-    humanAction: text.optional(),
-  }),
+  blockedReview,
   openReview,
   completedReview,
   z.strictObject({
@@ -63,7 +64,7 @@ const reviewSchema = z.discriminatedUnion('state', [
   }),
 ])
 
-const patchSchema = z.strictObject({
+export const patchSchema = z.strictObject({
   ...fields,
   thread: id,
   reviewMode: z.enum(['agent', 'human']).optional(),

@@ -1,0 +1,18 @@
+{
+  "name": "@good-idea/session-tracker",
+  "private": true,
+  "keywords": [
+    "pi-package"
+  ],
+  "type": "module",
+  "dependencies": {
+    "commander": "15.1.0",
+    "tsx": "^4.22.3",
+    "zod": "^4.3.6"
+  },
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}
