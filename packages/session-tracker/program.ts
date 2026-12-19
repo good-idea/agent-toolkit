@@ -1,23 +1,22 @@
 import { Command, CommanderError, Option } from 'commander'
 import { join } from 'node:path'
-import { applyCommand, type MutationCommand } from './commands.js'
+import { executeTracker, type SessionIdentity } from './app.js'
+import type { MutationCommand } from './commands.js'
 import { jsonHelp } from './help.js'
-import type { Snapshot } from './model.js'
-import { statusMarkdown, statusReport, type StatusView } from './report.js'
+import { statusMarkdown, type StatusView } from './report.js'
 import { resolveSession } from './session.js'
-import { createSessionStore } from './store.js'
 
 export type TrackerCommand =
   | MutationCommand
   | { type: 'init'; reason?: string; reference?: string }
   | { type: 'show' }
-  | { type: 'clear'; confirmation?: string }
+  | { type: 'clear' }
   | {
     type: 'status'
     view: StatusView
     json: boolean
   }
-export type SessionIdentity = { root: string; sessionId: string }
+export type { SessionIdentity } from './app.js'
 export type CommandHandler = (
   command: TrackerCommand,
   session: SessionIdentity,
@@ -33,40 +32,23 @@ function jsonObject(value: string): Record<string, unknown> {
   return parsed as Record<string, unknown>
 }
 
-/* Connect the adapter to storage and apply each mutation under the store lock. */
+/* Format the shared operation result for the CLI, keeping clear preview-only. */
 export async function realHandler(
   command: TrackerCommand,
   session: SessionIdentity,
 ): Promise<string> {
   if (command.type === 'clear') {
     const path = join(session.root, session.sessionId)
-    if (command.confirmation === undefined) {
-      return `Session ID: ${session.sessionId}\nPath: ${path}\nClear irreversibly deletes this session's tracker, including its snapshot, history and notes. External references and other sessions are not deleted.\nTo delete, run clear --confirm ${session.sessionId}\n`
-    }
-    if (command.confirmation !== session.sessionId) {
-      throw new Error('Confirmation must match the current session ID exactly')
-    }
-    await createSessionStore(session.root, session.sessionId).clear(command.confirmation)
-    return `Cleared tracker for session ${session.sessionId}\n`
+    return `Session ID: ${session.sessionId}\nPath: ${path}\nClearing irreversibly deletes this session's tracker, including its snapshot, history and notes. External references and other sessions are not deleted.\nPreview only; no data was deleted.\n`
   }
-  const store = createSessionStore(session.root, session.sessionId)
-  if (command.type === 'show') return `${JSON.stringify((await store.read()).snapshot, null, 2)}\n`
   if (command.type === 'status') {
-    const report = statusReport((await store.read()).snapshot, command.view)
-    return command.json ? `${JSON.stringify(report, null, 2)}\n` : statusMarkdown(report)
+    const report = await executeTracker({ type: 'status', view: command.view }, session)
+    return command.json
+      ? `${JSON.stringify(report, null, 2)}\n`
+      : statusMarkdown(report)
   }
-  if (command.type === 'init') {
-    const empty: Snapshot = { version: 1, focus: null, returnTo: [], threads: [], patches: [] }
-    const { reason, reference } = command
-    const state = await store.init(empty, {
-      type: 'init',
-      ...(reason !== undefined ? { reason } : {}),
-      ...(reference !== undefined ? { reference } : {}),
-    })
-    return `${JSON.stringify(state.snapshot, null, 2)}\n`
-  }
-  const state = await store.update(snapshot => applyCommand(snapshot, command))
-  return `${JSON.stringify(state.snapshot, null, 2)}\n`
+  const result = await executeTracker(command, session)
+  return `${JSON.stringify(result, null, 2)}\n`
 }
 
 /* Build an isolated Commander instance, including its routing and output sinks. */
@@ -129,7 +111,6 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
   async function dispatch(
     type: TrackerCommand['type'],
     params: string[],
-    confirmation?: string,
   ): Promise<void> {
     const options = program.opts<
       { reason?: string; reference?: string; view?: string; json?: boolean }
@@ -143,9 +124,8 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
     }
     let command: TrackerCommand
     if (type === 'show') command = { type }
-    else if (type === 'clear') {
-      command = { type, ...(confirmation !== undefined ? { confirmation } : {}) }
-    } else if (type === 'status') {
+    else if (type === 'clear') command = { type }
+    else if (type === 'status') {
       const view = options.view ?? 'full'
       if (!['full', 'batch', 'actionable', 'attention'].includes(view)) {
         throw new Error('Invalid --view')
@@ -177,7 +157,7 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
   const definitions: [TrackerCommand['type'], string, string][] = [
     ['init', '', 'Initialize an empty session'],
     ['show', '', 'Print the snapshot as JSON'],
-    ['clear', '', 'Preview or irreversibly delete the current session tracker'],
+    ['clear', '', 'Preview the current session tracker clearing scope (no deletion)'],
     ['status', '', 'Report recorded state'],
     ['thread-create', '<json>', 'Create a thread'],
     ['thread-update', '<id> <json>', 'Update thread fields'],
@@ -193,29 +173,10 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
   for (const [type, args, description] of definitions) {
     const subcommand = program.command(`${type} ${args}`.trim()).description(description)
       .allowExcessArguments(false).addHelpText('after', jsonHelp(type))
-    if (type === 'clear') {
-      let confirmed = false
-      subcommand.addOption(
-        valueOption(
-          'confirm',
-          'Delete only when this exactly matches the current session ID',
-          'session-id',
-        ),
-      )
-      subcommand.on('option:confirm', () => {
-        if (confirmed) throw new Error('Invalid duplicate --confirm')
-        confirmed = true
-      })
-      subcommand.addHelpText(
-        'after',
-        '\nWithout --confirm, preview the session ID, path and irreversible deletion scope.\nClear requires valid flat private storage; inspect unexpected subdirectories or symlinks manually.\n',
-      )
-    }
     subcommand.action(async (...values: unknown[]) => {
       await dispatch(
         type,
         values.slice(0, args ? args.split(' ').length : 0) as string[],
-        subcommand.opts<{ confirm?: string }>().confirm,
       )
     })
   }
