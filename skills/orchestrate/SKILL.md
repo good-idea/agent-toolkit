@@ -42,7 +42,7 @@ Use [`plan-task`](../plan-task/SKILL.md) to agree on direction before deciding t
 
 If you are the primary orchestrator coordinating individually tracked patches,
 load the [session-tracker skill](../../packages/session-tracker/skills/session-tracker/SKILL.md) before
-batch planning, including for independently tracked research or discovery
+planning, including for independently tracked research or discovery
 patches. A read-only checkout does not by itself prohibit session-local tracker
 writes; respect any prohibition on those writes. Reuse an existing local tracker
 for this session after context loss. Do not activate tracking just because a
@@ -52,7 +52,7 @@ tracker for the session.
 
 ## Step 2 — Decompose
 
-At batch entry, explicitly capture the agreed end condition, the work permitted
+At the start, explicitly capture the agreed end condition, the work permitted
 (including independent review, fixes, re-review and verification where authorized),
 and write boundaries, including index, commit and review-preparation limits.
 Readiness is not authorization: do not dispatch beyond the agreed scope or infer
@@ -92,7 +92,7 @@ Each sub-agent prompt must be **self-contained**: the sub-agent has no memory of
 
 ## Step 4 — Dispatch
 
-For an active tracker, before dispatch mark each affected authorized patch
+For an active tracker, before dispatch mark each affected patch
 `active` for investigation, implementation, or review. Reconcile patch and thread
 next actions; record agreed boundaries and links to existing context. Tracking does not grant
 permission.
@@ -114,18 +114,18 @@ Use `isolation: "worktree"` when multiple sub-agents will modify source files co
 
 ## Step 5 — Collect and synthesize
 
-An authorized batch proceeds through implementation, independent review, fixes
+Permitted work proceeds through implementation, independent review, fixes
 and verification, repeating review and remediation as needed within the agreed
 scope. Intermediate agent results are checkpoints, not human approval gates.
 Record scoped blockers and review state as they arise; continue other permitted,
-runnable work rather than stopping the batch for a blocked item. Do not turn a
+runnable work rather than stopping all work for a blocked item. Do not turn a
 planned review into a claim that a person acted: record actual human review,
 approval or other action separately, with its evidence. When tracking is active,
 at each result or review checkpoint record the outcome, update the affected patch
 and reconcile its thread's next action; link worthwhile findings and decisions from existing
 documents when possible.
 
-When the batch reaches its end condition or cannot continue:
+When the work reaches its end condition or cannot continue:
 
 1. Read each sub-agent's result summary
 2. Verify key claims by inspecting the actual changes; do not trust summaries blindly

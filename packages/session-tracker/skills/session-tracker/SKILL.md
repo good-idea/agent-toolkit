@@ -11,26 +11,26 @@ Children report their scoped results; the primary maintains the tracker. Use one
 tracker per session, independent of the conversation branch. Skill advertisement
 or loading alone does not activate tracking. Do not initialize for ordinary chat,
 one-off delegation, children, or a status-only request. An explicit tracker
-command or status request can use this skill without starting a tracked batch.
+command or status request can use this skill without starting tracked work.
 
-For an eligible batch of individually tracked patches, including research or
-discovery patches, check for an existing tracker. Initialize an absent one only
-when explicitly requested. A read-only checkout does not itself prohibit
-session-local tracker writes; respect any prohibition on those writes. Tracking
-does not authorize implementation or patches not explicitly authorized.
+For eligible individually tracked patches, including research or
+discovery patches, check for an existing tracker and initialize an absent one.
+A read-only checkout does not itself prohibit session-local tracker writes;
+respect any prohibition on those writes. Tracking does not expand the user’s
+scope or grant permission for restricted actions.
 
 ## Native tools and CLI fallback
 
-Prefer the Pi tools in the `tracker` namespace when the extension is available.
+Prefer the six Pi tools in the `tracker` namespace when the extension is available.
 Discover their current schemas before calling them; do not guess payloads:
 
 - `tracker_status` reads status views or the full snapshot (`show`).
 - `tracker_init` initializes; `tracker_thread` and `tracker_patch` create or update records.
-- `tracker_focus` sets focus or returns; `tracker_batch` authorizes or removes a patch.
+- `tracker_focus` sets focus or returns.
 - `tracker_review` records a review handoff or completes a matching open handoff.
 
-In CodeMode, discover with `await api("tracker")`; read the batch with
-`(await tools.tracker_status({view:"batch"})).result`.
+In CodeMode, discover with `await api("tracker")`; read actionable patches with
+`(await tools.tracker_status({view:"actionable"})).result`.
 
 Use the CLI below if native tools are inaccessible, not as a retry for a failed
 mutation; report and resolve the failure first. Both interfaces operate on the
@@ -52,7 +52,7 @@ The package's dependencies must be installed.
 ```bash
 pnpm --dir "<absolute-package-dir>" exec tsx cli.ts --help
 pnpm --dir "<absolute-package-dir>" exec tsx cli.ts status
-pnpm --dir "<absolute-package-dir>" exec tsx cli.ts status --view batch
+pnpm --dir "<absolute-package-dir>" exec tsx cli.ts status --view actionable
 pnpm --dir "<absolute-package-dir>" exec tsx cli.ts show
 ```
 
@@ -66,14 +66,14 @@ never overwrite incomplete state. Initialization is a separate write:
 pnpm --dir "<absolute-package-dir>" exec tsx cli.ts init
 ```
 
-## Batch entry and recovery
+## Entry and recovery
 
-At batch entry, check for an existing tracker for the **same** `PI_SESSION_ID`
-and agent directory before initializing. Use `status` and `status --view batch`
-to recover focus, return trail, patch state and recorded authorization; use
+At entry, check for an existing tracker for the **same** `PI_SESSION_ID`
+and agent directory before initializing. Use `status` and `status --view actionable`
+to recover focus, return trail, patch state and actionable work; use
 `show` for the full snapshot. Only the diagnostic `Session directory does not
-exist` identifies an absent session: use `init` only if the user explicitly
-requested initialization. A missing snapshot or history in an existing
+exist` identifies an absent session: initialize it for eligible tracked work
+or an explicit `init` request, unless tracker writes are prohibited. A missing snapshot or history in an existing
 session directory (even an empty one) is incomplete, not absent; stop and
 investigate or recover it without initializing or overwriting. For any other
 read error, including invalid storage, permissions or lock failure, stop and
@@ -87,14 +87,12 @@ After compaction or resume, reread these views from that same session and
 reconcile them with the user's current instructions and relevant evidence.
 Recorded state may be stale: `status` is not a live verification. Recover the
 agreed end condition, permitted work and index, commit and review boundaries
-from the conversation or linked context; ask if uncertain. Batch membership
-records patch authorization, not permission for every action. Readiness is not
-authorization. Use the next action and parked threads to resume, not to expand
+from the conversation or linked context; ask if uncertain. Readiness is not permission to work outside the user’s scope. Use the next action and parked threads to resume, not to expand
 the scope. The tracker is read on demand, not injected each turn.
 
 Maintain the tracker at these checkpoints, not on every conversational turn:
 
-- **Before dispatch:** mark each affected authorized patch `active` for investigation,
+- **Before dispatch:** mark each affected patch `active` for investigation,
   implementation or review. Put useful work details in `next`; reconcile it with
   the thread's next action and record boundaries and dependencies.
 - **For a direct question:** set the patch to `waiting` with `needsHuman: true` and
@@ -110,11 +108,11 @@ Maintain the tracker at these checkpoints, not on every conversational turn:
 Put worthwhile findings and decisions in existing documents when possible and
 link them from the patch; use linked Markdown for longer context, not a second
 status table. No summary is mandatory. Threads and patches use `ready`, `active`,
-`waiting`, `blocked`, `parked`, or `done`; status is not approval. Only authorized `ready` patches with completed
-prerequisites and no open or blocked handoff are actionable. Confirm actual review
+`waiting`, `blocked`, `parked`, or `done`; status is not approval. A `ready` patch is actionable when its owning thread is not parked, its prerequisites
+are complete, and no handoff is open or blocked. Actionability does not grant permission. Confirm actual review
 and approval separately from plans; a blocked review preparation is not an open
 review.
-Continue other independent, authorized runnable work within the agreed
+Continue other independent, permitted runnable work within the agreed
 boundaries. A changed diff needs fresh review; an agent review does not
 constitute human approval.
 
