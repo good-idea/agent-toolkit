@@ -95,12 +95,30 @@ test('section headers have exactly one preceding blank line in compact and full 
     }
   }
 })
-test('wide compact tables keep ownership with ID while full tables show Thread', () => {
-  const rendered = output(110)
-  expectFits(rendered, 110)
-  expect(stripTerminalSequences(rendered)).toContain('01 / t')
-  expect(stripTerminalSequences(rendered)).not.toMatch(/│ Thread\s+│/)
-  expect(stripTerminalSequences(output(110, true))).toMatch(/│ Thread\s+│ Status/)
+test('patch IDs show authorization and ownership in compact and full tables', () => {
+  for (const full of [false, true]) {
+    const rendered = output(110, full)
+    const plain = stripTerminalSequences(rendered)
+    expectFits(rendered, 110)
+    expect(plain).toContain('● 01-t')
+    expect(plain.split('Patches')[1]).not.toMatch(/│ (?:Thread|go)\s+│/)
+    if (full) expect(plain).toContain('Thread: t')
+  }
+})
+test('long patch and thread IDs remain together when the display has room', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 'thread-long', title: 'Thread', status: 'active' }],
+    patches: [{ id: 'patch-long', thread: 'thread-long', title: 'Patch', status: 'ready' }],
+    batch: { approved: ['patch-long'] },
+  })
+  for (const width of [44, 76]) {
+    const rendered = renderStatusTable(statusReport(input, 'full'), width, theme, false)
+    expectFits(rendered, width)
+    expect(stripTerminalSequences(rendered)).toContain('● patch-long-thread-long')
+  }
 })
 test('full narrow display includes review, authorization and prerequisite details', () => {
   const rendered = output(35, true)
@@ -229,7 +247,7 @@ test('compact views identify only authorized visible patches and surface relevan
     const rendered = renderStatusTable(report, width, theme, false)
     const plain = stripTerminalSequences(rendered)
     expectFits(rendered, width)
-    expect(plain).toContain('001 / t')
+    expect(plain).toContain('● 001-t')
     expect(plain).not.toContain('Authorized in view:')
     expect(plain).toContain('t note: Awaiting access')
     expect(plain).toContain('001 note: Permission required')
@@ -240,7 +258,7 @@ test('compact views identify only authorized visible patches and surface relevan
     renderStatusTable(statusReport(input, 'attention'), 76, theme, false),
   )
   expect(attention).toContain('Session status · Human attention')
-  expect(attention).toContain('002 / t')
+  expect(attention).toContain('○ 002-t')
   expect(attention).not.toContain('001 note')
   const full = stripTerminalSequences(renderStatusTable(report, 76, theme, true))
   expect(full).not.toContain('Authorized in view:')
@@ -297,26 +315,58 @@ test('go colors reflect readiness and human attention independently of authoriza
     ],
     batch: { approved: ['001', '003', '005', '006', '007'] },
   })
-  for (const width of [35, 76, 110]) {
+  for (const width of [35, 43, 44, 76, 110]) {
     const { report, colors } = statusDisplay(input, 'full')
     const rendered = renderStatusTable(report, width, theme, false, colors)
     const plain = stripTerminalSequences(rendered)
     expectFits(rendered, width)
-    expect(plain).toContain('001 / 018')
+    expect(plain).toContain('● 001-018')
     expect(plain.split('Patches')[1]).not.toMatch(/│ Thread\s+│/)
-    expect(rendered).toContain(`\x1b[32m${width < 53 ? 'go: ' : ''}●`)
-    expect(rendered).toContain(`\x1b[32m${width < 53 ? 'go: ' : ''}○`)
-    expect(rendered).toContain(`\x1b[31m${width < 53 ? 'go: ' : ''}●`)
-    expect(rendered).toContain(`\x1b[33m${width < 53 ? 'go: ' : ''}●`)
-    expect(rendered).toContain(`\x1b[37m${width < 53 ? 'go: ' : ''}●`)
+    expect(rendered).toContain('\x1b[32m●\x1b[39m')
+    expect(rendered).toContain('\x1b[32m○\x1b[39m')
+    expect(rendered).toContain('\x1b[31m●\x1b[39m')
+    expect(rendered).toContain('\x1b[33m●\x1b[39m')
+    expect(rendered).toContain('\x1b[37m●\x1b[39m')
   }
   const { report, colors } = statusDisplay(input, 'batch')
   const rendered = renderStatusTable(report, 76, theme, false, colors)
-  const dependencyLine = rendered.split('\n').find(line => line.includes('003 / 018'))!
+  const dependencyLine = rendered.split('\n').find(line => line.includes('003-018'))!
   expect(dependencyLine).toContain('\x1b[31m●')
-  expect(stripTerminalSequences(rendered)).not.toContain('004 / 018')
+  expect(stripTerminalSequences(rendered)).not.toContain('004-018')
   expect(stripTerminalSequences(renderStatusTable(report, 76, theme, true, colors)))
     .not.toContain('authorized in the batch')
+})
+
+test('filtered compact and full rows color only the authorization dot', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: '018', title: 'Thread', status: 'active' }],
+    patches: [
+      { id: '001', thread: '018', title: 'Authorized', status: 'ready' },
+      { id: '002', thread: '018', title: 'Other', status: 'ready' },
+    ],
+    batch: { approved: ['001'] },
+  })
+  for (const view of ['full', 'batch'] as const) {
+    const { report, colors } = statusDisplay(input, view)
+    for (const full of [false, true]) {
+      for (const width of [35, 44, 110]) {
+        const rendered = renderStatusTable(report, width, theme, full, colors)
+        const plain = stripTerminalSequences(rendered)
+        expectFits(rendered, width)
+        expect(rendered).toContain('\x1b[32m●\x1b[39m\x1b[37m 001-018')
+        expect(plain).toContain('● 001-018')
+        expect(plain.split('Patches')[1]).not.toMatch(/(?:│ go\s+│|\ngo:)/)
+        if (view === 'full') {
+          expect(rendered).toContain('\x1b[32m○\x1b[39m\x1b[37m 002-018')
+        } else {
+          expect(plain).not.toContain('002-018')
+        }
+      }
+    }
+  }
 })
 
 test('go color shows blocked reviews even when human action is needed', () => {
@@ -360,8 +410,8 @@ test('go color shows blocked reviews even when human action is needed', () => {
   const { report, colors } = statusDisplay(input, 'full')
   const rendered = renderStatusTable(report, 76, theme, false, colors)
   const lines = rendered.split('\n')
-  expect(lines.find(line => line.includes('001 / 018'))).toContain('\x1b[31m○')
-  expect(lines.find(line => line.includes('002 / 018'))).toContain('\x1b[31m○')
+  expect(lines.find(line => line.includes('001-018'))).toContain('\x1b[31m○')
+  expect(lines.find(line => line.includes('002-018'))).toContain('\x1b[31m○')
 })
 
 test('field guide shows themed authorization pairs and remains bounded at narrow widths', () => {
@@ -376,8 +426,11 @@ test('field guide shows themed authorization pairs and remains bounded at narrow
   )
   expect(rendered).toContain("\x1b[1mIf you're switching")
   expect(rendered).toContain("\x1b[1mIf you're breaking down")
-  expect(plain).toContain('go column: authorization and action')
-  expect(plain).toContain('001 / 018')
+  expect(plain).toContain('Patch marker: authorization and action')
+  expect(plain).toContain(
+    '● - authorized in the batch; ○ not authorized. Authorization is independent of color.',
+  )
+  expect(plain).toContain('● 001-018')
   expect(plain).toContain('parked: deliberately set aside')
   expect(plain).toContain('waiting: waiting for input, a decision, or an external event')
   for (const code of [32, 33, 31, 37]) {
@@ -391,7 +444,7 @@ test('plain field guide identifies action colors without a theme and fits narrow
     expectFits(renderTrackerGuide(width), width)
   }
   const plain = renderTrackerGuide(76)
-  expect(plain).toContain('go column: authorization and action')
+  expect(plain).toContain('Patch marker: authorization and action')
   expect(plain).toContain('● ○ green: ready')
   expect(plain).toContain('● ○ yellow: waiting')
   expect(plain).toContain('● ○ red: blocked')

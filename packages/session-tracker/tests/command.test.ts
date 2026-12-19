@@ -99,11 +99,13 @@ it('renders filtered TUI status and keeps full detail independent of the view', 
   await runProgram(['batch-authorize', 'p1'], f.env)
 
   await f.run('status --view batch')
+  expect(f.output[0]?.text).toContain('● p1-t')
   expect(f.output[0]?.text).toContain('Authorized patch')
   expect(f.output[0]?.text).not.toContain('Other patch')
   expect(f.output[0]?.text).not.toContain('distinct-source')
 
   await f.run('status --view batch --full')
+  expect(f.output[0]?.text).toContain('● p1-t')
   expect(f.output[0]?.text).toContain('Authorized patch')
   expect(f.output[0]?.text).not.toContain('Other patch')
   expect(f.output[0]?.text).toContain('distinct-source')
@@ -140,11 +142,11 @@ it('shows the field guide without reading or initializing an idle tracker, inclu
   await f.run('?')
   expect(f.output[0]?.level).toBe('info')
   expect(f.output[0]?.text).toContain('Threads and patches')
-  expect(f.output[0]?.text).toContain('001 / 018')
+  expect(f.output[0]?.text).toContain('● 001-018')
   expect(await readdir(f.dir)).toEqual([])
   f.ctx.mode = 'rpc'
   await f.run('?')
-  expect(f.output[0]?.text).toContain('● authorized')
+  expect(f.output[0]?.text).toContain('● - authorized in the batch; ○ not authorized.')
   expect(f.output[0]?.text).not.toContain('\x1b[')
   expect(await readdir(f.dir)).toEqual([])
 })

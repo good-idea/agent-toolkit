@@ -62,7 +62,7 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
   add('Patches: a focused, independently reviewable unit within a thread.')
   add("If you're switching what you're working toward, it's probably a thread.", 'accent', true)
   add("If you're breaking down how to accomplish it, it's probably a patch.", 'accent', true)
-  add('In a compact patch row, 001 / 018 means patch 001 belongs to thread 018.')
+  add('In a patch row, ● 001-018 means patch 001 belongs to thread 018.')
   heading('Status (threads and patches)')
   add('ready: ready to work', 'success')
   add('active: work in progress', 'accent')
@@ -71,8 +71,8 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
   add('parked: deliberately set aside', 'muted')
   add('done: work completed', 'success')
   add('Status is not approval. A human review mode alone is not a handoff or approval.')
-  heading('go column: authorization and action')
-  add('● authorized in the batch; ○ not authorized. Authorization is independent of color.')
+  heading('Patch marker: authorization and action')
+  add('● - authorized in the batch; ○ not authorized. Authorization is independent of color.')
   for (
     const [color, name, description] of [
       ['success', 'green', 'ready'],
@@ -95,7 +95,7 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
 }
 
 type Column = { header: string; width: number; key: string }
-type Row = { values: Record<string, string>; status: string; goColor?: Color }
+type Row = { values: Record<string, string>; status: string; patch: boolean }
 
 function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): void {
   const border = theme.fg('muted', '│')
@@ -107,14 +107,21 @@ function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): v
       ),
     )
   }
-  function draw(cells: string[], colors: (Color | undefined)[], header = false): void {
+  function draw(
+    cells: string[],
+    colors: (Color | undefined)[],
+    header = false,
+    patch = false,
+  ): void {
     const parts = columns.map((column, index) => wrapped(cells[index] ?? '', column.width))
     const height = Math.max(...parts.map(part => part.length))
     for (let i = 0; i < height; i++) {
       const rendered = columns.map((column, index) => {
         const text = parts[index][i] ?? ''
         const padded = text + ' '.repeat(Math.max(0, column.width - visibleWidth(text)))
-        const styled = theme.fg(colors[index] ?? 'text', header ? theme.bold(padded) : padded)
+        const styled = !header && patch && column.key === 'id'
+          ? padded
+          : theme.fg(colors[index] ?? 'text', header ? theme.bold(padded) : padded)
         return ` ${styled} `
       })
       lines.push(`${border}${rendered.join(border)}${border}`)
@@ -126,13 +133,9 @@ function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): v
     rule('├', '┼', '┤')
     draw(
       columns.map(column => row.values[column.key] ?? ''),
-      columns.map(column =>
-        column.key === 'status'
-          ? statusColor(row.status)
-          : column.key === 'go'
-          ? row.goColor
-          : undefined
-      ),
+      columns.map(column => column.key === 'status' ? statusColor(row.status) : undefined),
+      false,
+      row.patch,
     )
   }
   rule('└', '┴', '┘')
@@ -199,37 +202,34 @@ function section(
     )
     return
   }
-  if (width >= (title === 'Patches' && !full ? 53 : title === 'Patches' ? 46 : 44)) {
-    const patches = title === 'Patches'
-    const extra = patches && full && width >= 100
-    const idWidth = patches && !full ? 11 : 4
-    const fixed = idWidth + 14 + (patches ? 2 : 0) + (extra ? 12 : 0)
-    const count = 4 + (patches ? 1 : 0) + (extra ? 1 : 0)
+  const patches = title === 'Patches'
+  const idWidth = patches ? Math.max(9, ...rows.map(row => visibleWidth(row.values.id))) : 4
+  if (width >= Math.max(44, idWidth + 35)) {
+    const fixed = idWidth + 14
+    const count = 4
     const remaining = width - (count * 3 + 1) - fixed
     const titleWidth = Math.floor(remaining / 2)
     const columns: Column[] = [
       { header: 'ID', key: 'id', width: idWidth },
-      ...(patches ? [{ header: 'go', key: 'go', width: 2 }] : []),
       { header: 'Title', key: 'title', width: titleWidth },
-      ...(extra ? [{ header: 'Thread', key: 'thread', width: 12 }] : []),
       { header: 'Status', key: 'status', width: 14 },
       { header: 'Next', key: 'next', width: remaining - titleWidth },
     ]
     table(lines, columns, rows, theme)
   } else {
     for (const row of rows) {
-      for (
-        const key of title === 'Patches'
-          ? ['id', 'go', 'title', 'status', 'next']
-          : ['id', 'title', 'status', 'next']
-      ) {
-        line(
-          lines,
-          `${key}: ${row.values[key] || 'none'}`,
-          width,
-          theme,
-          key === 'status' ? statusColor(row.status) : key === 'go' ? row.goColor : undefined,
-        )
+      for (const key of ['id', 'title', 'status', 'next']) {
+        if (key === 'id' && title === 'Patches') {
+          lines.push(...wrapped(`${theme.fg('text', 'id: ')}${row.values.id}`, width))
+        } else {
+          line(
+            lines,
+            `${key}: ${row.values[key] || 'none'}`,
+            width,
+            theme,
+            key === 'status' ? statusColor(row.status) : undefined,
+          )
+        }
       }
     }
   }
@@ -320,14 +320,15 @@ export function renderStatusTable(
   function toRows(records: (Report['threads'][number] | Patch)[]): Row[] {
     return records.map(record => ({
       status: record.status,
-      goColor: colors.get(record.id),
+      patch: 'thread' in record,
       values: {
-        id: safe('thread' in record && !full ? `${record.id} / ${record.thread}` : record.id),
-        go: 'batchAuthorized' in record ? (record.batchAuthorized ? '●' : '○') : '',
+        id: 'thread' in record
+          ? theme.fg(colors.get(record.id) ?? 'text', record.batchAuthorized ? '●' : '○')
+            + theme.fg('text', ` ${safe(record.id)}-${safe(record.thread)}`)
+          : safe(record.id),
         title: safe(record.title),
         status: safe(record.status),
         next: safe(record.next ?? ''),
-        thread: 'thread' in record ? safe(record.thread) : '',
       },
     }))
   }
