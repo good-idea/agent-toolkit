@@ -1,0 +1,217 @@
+import type {
+  ExtensionAPI,
+  ExtensionContext,
+  ToolDefinition,
+} from '@earendil-works/pi-coding-agent'
+import { Value } from 'typebox/value'
+import { afterEach, expect, test, vi } from 'vitest'
+import registerTrackerTools from '../extensions/tools.js'
+import { runProgram } from '../program.js'
+import { createTestTracker } from './cli-harness.js'
+
+afterEach(() => vi.unstubAllEnvs())
+
+/* Keep Pi's registration boundary, schema validation and real tracker storage. */
+function setup(session = 's') {
+  const tracker = createTestTracker(session)
+  vi.stubEnv('PI_CODING_AGENT_DIR', tracker.root)
+  vi.stubEnv('PI_SESSION_ID', 'ambient-must-not-win')
+  const tools = new Map<string, ToolDefinition>()
+  registerTrackerTools(
+    {
+      registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
+    } as unknown as ExtensionAPI,
+  )
+  let currentSession = session
+  const ctx = {
+    hasUI: true,
+    sessionManager: { getSessionId: () => currentSession },
+    ui: { setStatus: vi.fn() },
+  } as unknown as ExtensionContext
+  async function call(name: string, args: unknown) {
+    const tool = tools.get(name)!
+    if (!Value.Check(tool.parameters, args)) throw new Error('Invalid tool arguments')
+    const result = await tool.execute('test', args, undefined, undefined, ctx as never)
+    expect(Value.Check(tool.outputSchema!, result.structuredContent)).toBe(true)
+    return result
+  }
+  return {
+    ...tracker,
+    tools,
+    ctx,
+    call,
+    switchSession: (id: string) => {
+      currentSession = id
+    },
+  }
+}
+
+test('tool mutations are visible to CLI and status uses current Pi identity', async () => {
+  const tracker = setup('session-one')
+  await expect(tracker.call('tracker_status', {})).rejects.toThrow()
+  await tracker.call('tracker_init', { reason: 'begin' })
+  await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { id: '01', title: 'Work', status: 'active' },
+  })
+  await tracker.call('tracker_patch', {
+    action: 'create',
+    data: { id: '01a', title: 'Patch', thread: '01', status: 'ready' },
+  })
+  await tracker.call('tracker_focus', { action: 'set', id: '01' })
+  await tracker.call('tracker_batch', { action: 'authorize', id: '01a' })
+  const status = await tracker.call('tracker_status', { view: 'actionable' })
+  expect(status.structuredContent).toMatchObject({
+    result: { focus: '01', patches: [{ id: '01a', batchAuthorized: true }] },
+  })
+  const cli = await runProgram(['show'], tracker.env)
+  expect(JSON.parse(cli.stdout)).toMatchObject({ focus: '01', batch: { approved: ['01a'] } })
+  tracker.switchSession('session-two')
+  await expect(tracker.call('tracker_status', { view: 'show' })).rejects.toThrow()
+  await tracker.call('tracker_init', {})
+  const other = await tracker.call('tracker_status', { view: 'show' })
+  expect(other.structuredContent).toMatchObject({ result: { threads: [], patches: [] } })
+})
+
+test('invalid fields, unknown references and stale reviews do not change state', async () => {
+  const tracker = setup()
+  await tracker.call('tracker_init', {})
+  await expect(
+    tracker.call('tracker_thread', {
+      action: 'create',
+      data: { id: '01', title: 'x', status: 'bad' },
+    }),
+  ).rejects.toThrow()
+  await expect(tracker.call('tracker_init', { sessionId: 'other' })).rejects.toThrow()
+  await expect(
+    tracker.call('tracker_patch', {
+      action: 'create',
+      data: { id: 'p', title: 'x', thread: 'missing', status: 'ready' },
+    }),
+  ).rejects.toThrow()
+  await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { id: 't', title: 'Thread', status: 'active' },
+  })
+  await tracker.call('tracker_patch', {
+    action: 'create',
+    data: { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
+  })
+  await expect(
+    tracker.call('tracker_review', {
+      action: 'complete',
+      id: 'p',
+      data: {
+        handoffId: 'wrong',
+        revision: 'a'.repeat(40),
+        tuicrPath: '/tmp/review',
+        outcome: 'approved',
+        next: 'Done',
+      },
+    }),
+  ).rejects.toThrow('Stale')
+  const snapshot = await tracker.json('show')
+  expect(snapshot.patches[0]).toMatchObject({ id: 'p', status: 'ready' })
+  expect(snapshot.patches[0].review).toBeUndefined()
+})
+
+test('review handoff and completion return the generated identity and persist approval', async () => {
+  const tracker = setup()
+  await tracker.call('tracker_init', {})
+  await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { id: 't', title: 'Thread', status: 'active' },
+  })
+  await tracker.call('tracker_patch', {
+    action: 'create',
+    data: { id: 'p', title: 'Patch', thread: 't', status: 'human-review' },
+  })
+  const revision = 'a'.repeat(40)
+  const opened = await tracker.call('tracker_review', {
+    action: 'set',
+    id: 'p',
+    data: {
+      state: 'open',
+      worktree: '/tmp/work',
+      branch: 'feature',
+      revision,
+      window: 'review',
+      tuicrPath: '/tmp/review',
+      checks: 'passed',
+      next: 'wait',
+    },
+  })
+  const output = opened.structuredContent as {
+    result: { record: { review: { handoffId: string } } }
+  }
+  expect(output.result.record.review.handoffId).toMatch(/^[0-9a-f-]{36}$/)
+  const schema = tracker.tools.get('tracker_review')!.outputSchema!
+  const invalidReview = structuredClone(opened.structuredContent) as typeof output
+  invalidReview.result.record.review.handoffId = 123 as unknown as string
+  expect(Value.Check(schema, invalidReview)).toBe(false)
+  const shown = await tracker.call('tracker_status', { view: 'show' })
+  const invalidStatus = structuredClone(shown.structuredContent) as {
+    result: { patches: { status: string }[] }
+  }
+  invalidStatus.result.patches[0]!.status = 'not-a-status'
+  expect(Value.Check(tracker.tools.get('tracker_status')!.outputSchema!, invalidStatus)).toBe(false)
+  await tracker.call('tracker_review', {
+    action: 'complete',
+    id: 'p',
+    data: {
+      handoffId: output.result.record.review.handoffId,
+      revision,
+      tuicrPath: '/tmp/review',
+      outcome: 'approved',
+      next: 'done',
+    },
+  })
+  const snapshot = await tracker.json('show')
+  expect(snapshot.patches[0]).toMatchObject({
+    status: 'approved',
+    review: { state: 'completed', outcome: 'approved' },
+  })
+})
+
+test('updates, return focus and batch removal change the shared snapshot and footer', async () => {
+  const tracker = setup()
+  await tracker.call('tracker_init', {})
+  await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { id: 'a', title: 'A', status: 'active' },
+  })
+  await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { id: 'b', title: 'B', status: 'planning' },
+  })
+  await tracker.call('tracker_thread', {
+    action: 'update',
+    id: 'b',
+    data: { status: 'active', next: 'Continue' },
+  })
+  await tracker.call('tracker_focus', { action: 'set', id: 'a' })
+  await tracker.call('tracker_focus', { action: 'set', id: 'b' })
+  await tracker.call('tracker_focus', { action: 'return' })
+  await tracker.call('tracker_patch', {
+    action: 'create',
+    data: { id: 'p', title: 'Patch', thread: 'b', status: 'ready' },
+  })
+  await tracker.call('tracker_patch', {
+    action: 'update',
+    id: 'p',
+    data: { status: 'implementing' },
+  })
+  await tracker.call('tracker_batch', { action: 'authorize', id: 'p' })
+  await tracker.call('tracker_batch', { action: 'remove', id: 'p' })
+  const snapshot = await tracker.json('show')
+  expect(snapshot).toMatchObject({
+    focus: 'a',
+    threads: [{ id: 'a' }, { id: 'b', status: 'active', next: 'Continue' }],
+    patches: [{ id: 'p', status: 'implementing' }],
+    batch: { approved: [] },
+  })
+  expect(tracker.ctx.ui.setStatus).toHaveBeenLastCalledWith(
+    'session-tracker',
+    'tracker: a | batch 0 | human 0',
+  )
+})

@@ -10,7 +10,14 @@
     "tsx": "^4.22.3",
     "zod": "^4.3.6"
   },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
   "pi": {
+    "extensions": [
+      "./extensions/index.ts"
+    ],
     "skills": [
       "./skills"
     ]
