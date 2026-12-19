@@ -1,6 +1,6 @@
 ---
 name: session-tracker
-description: Track and recover individually managed patches as primary orchestrator, or handle explicit session tracker commands and status requests.
+description: Track focused patches, including research or discovery, as primary orchestrator. Load this Pi-advertised skill before planning or dispatching tracked patches; also use for explicit tracker commands or status.
 ---
 
 # Session tracking and recovery
@@ -8,10 +8,16 @@ description: Track and recover individually managed patches as primary orchestra
 This reference is for the primary orchestrator coordinating individually tracked
 patches. The tracker is a local aid, not a dispatcher or a source of permission.
 Children report their scoped results; the primary maintains the tracker. Use one
-tracker per session, independent of the conversation branch. Do not initialize
-it from discovery, ordinary chat, one-off delegation, or for children. An
-explicit tracker status or command request can use this skill without starting a
-tracked batch.
+tracker per session, independent of the conversation branch. Skill advertisement
+or loading alone does not activate tracking. Do not initialize for ordinary chat,
+one-off delegation, children, or a status-only request. An explicit tracker
+command or status request can use this skill without starting a tracked batch.
+
+For an eligible batch of individually tracked patches, including research or
+discovery patches, check for an existing tracker and initialize an absent one as
+below. A read-only checkout does not itself prohibit session-local tracker writes;
+respect any prohibition on those writes. Tracking does not authorize implementation
+or patches not explicitly authorized.
 
 ## Native tools and CLI fallback
 

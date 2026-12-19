@@ -1,11 +1,10 @@
 ---
 name: orchestrate
 description: >
-  Coordinate a large task that needs multiple agents, such as work spanning
-  subsystems or splitting into 3+ independent pieces. Use when choosing the
-  workflow for the task, not when launching a one-off helper or reviewer.
-  Don't reload for subsequent dispatches while these instructions are in context.
-  Load skills from Pi-advertised absolute paths, not cwd copies.
+  Orchestrate focused patches, including research or discovery patches; load the
+  Pi-advertised session-tracker skill before planning or dispatching tracked
+  patches, not a cwd copy. Use for large or parallel work, not a one-off helper
+  or reviewer. Don't reload while these instructions remain in context.
 ---
 
 # Orchestrate
@@ -43,10 +42,13 @@ Use [`plan-task`](../plan-task/SKILL.md) to agree on direction before deciding t
 
 If you are the primary orchestrator coordinating individually tracked patches,
 load the [session-tracker skill](../../packages/session-tracker/skills/session-tracker/SKILL.md) before
-batch planning. Reuse an existing local tracker for this session after context
-loss. Do not activate tracking for one-off delegation or assign children a
-global tracker role. The tracker is session-local, independent of the conversation
-branch; use one tracker for the session.
+batch planning, including for independently tracked research or discovery
+patches. A read-only checkout does not by itself prohibit session-local tracker
+writes; respect any prohibition on those writes. Reuse an existing local tracker
+for this session after context loss. Do not activate tracking just because a
+skill was advertised or loaded, for one-off delegation, or for children. The
+tracker is session-local, independent of the conversation branch; use one
+tracker for the session.
 
 ## Step 2 — Decompose
 
