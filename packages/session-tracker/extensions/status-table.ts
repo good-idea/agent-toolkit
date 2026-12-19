@@ -1,6 +1,6 @@
 import type { Theme } from '@earendil-works/pi-coding-agent'
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui'
-import { type statusReport, waitingForHuman } from '../report.js'
+import { statusColors, type statusReport, waitingForHuman } from '../report.js'
 
 type Report = ReturnType<typeof statusReport>
 type Patch = Report['patches'][number]
@@ -17,12 +17,7 @@ function safe(value: string): string {
 }
 
 function statusColor(status: string): Color | undefined {
-  if (status === 'active') return 'accent'
-  if (status === 'waiting') return 'warning'
-  if (status === 'done') return 'success'
-  if (status === 'blocked') return 'error'
-  if (status === 'parked') return 'muted'
-  return undefined
+  return statusColors[status as keyof typeof statusColors]
 }
 
 function wrapped(text: string, width: number): string[] {
@@ -64,31 +59,34 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
   add("If you're breaking down how to accomplish it, it's probably a patch.", 'accent', true)
   add('In a patch row, ● 001-018 means patch 001 belongs to thread 018.')
   heading('Status (threads and patches)')
-  add('ready: ready to work', 'success')
-  add('active: work in progress', 'accent')
-  add('waiting: waiting for input, a decision, or an external event', 'warning')
-  add('blocked: unable to proceed', 'error')
-  add('parked: deliberately set aside', 'muted')
-  add('done: work completed', 'success')
+  const statuses = [
+    ['ready', 'ready to work'],
+    ['active', 'work in progress'],
+    ['waiting', 'waiting for input, a decision, or an external event'],
+    ['blocked', 'unable to proceed'],
+    ['parked', 'deliberately set aside'],
+    ['done', 'work completed'],
+  ] as const
+  for (const [status, description] of statuses) {
+    add(`${status}: ${description}`, statusColors[status])
+  }
   add('Status is not approval. A human review mode alone is not a handoff or approval.')
   heading('Patch marker: authorization and action')
   add('● - authorized in the batch; ○ not authorized. Authorization is independent of color.')
-  for (
-    const [color, name, description] of [
-      ['success', 'green', 'ready'],
-      ['warning', 'yellow', 'waiting'],
-      ['error', 'red', 'blocked'],
-      ['text', 'neutral', 'no immediate action'],
-    ] as const
-  ) {
+  for (const [status] of statuses) {
+    const color = statusColors[status]
     const pair = theme ? theme.fg(color, '● ○') : '● ○'
-    lines.push(...wrapped(`${pair} ${theme ? '' : `${name}: `}${description}`, width))
+    lines.push(...wrapped(`${pair} ${theme ? '' : `${color}: `}${status}`, width))
   }
+  add(
+    'Ready patches: incomplete prerequisites or a blocked handoff are error; an open review is warning.',
+  )
   add(
     'Only authorized ready patches with completed prerequisites and no open or blocked handoff are actionable.',
   )
   heading('Commands')
   add('/tracker — compact status')
+  add('/tracker guide (alias: /tracker ?) — field guide')
   add('/tracker status --full — full display details')
   add('/tracker --help — command help')
   return lines.join('\n')
@@ -323,7 +321,10 @@ export function renderStatusTable(
       patch: 'thread' in record,
       values: {
         id: 'thread' in record
-          ? theme.fg(colors.get(record.id) ?? 'text', record.batchAuthorized ? '●' : '○')
+          ? theme.fg(
+            colors.get(record.id) ?? statusColors[record.status],
+            record.batchAuthorized ? '●' : '○',
+          )
             + theme.fg('text', ` ${safe(record.id)}-${safe(record.thread)}`)
           : safe(record.id),
         title: safe(record.title),

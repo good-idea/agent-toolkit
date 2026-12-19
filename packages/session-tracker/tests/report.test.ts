@@ -375,9 +375,9 @@ test('display colors show readiness without treating authorization or planned re
     human: 'warning',
     blocked: 'error',
     dependent: 'error',
-    parked: 'text',
-    done: 'text',
-    active: 'text',
+    parked: 'muted',
+    done: 'success',
+    active: 'accent',
     technical: 'error',
   })
   expect(statusReport(input, 'attention').patches.map(p => p.id)).toEqual(['human'])
@@ -434,4 +434,56 @@ test('open review and blocked review with human action require attention, techni
     ask: 'error',
     technical: 'error',
   })
+})
+
+test('ready handoff blockers override color while other statuses retain their own color', () => {
+  const blocked = {
+    state: 'blocked',
+    worktree: '/tmp/work',
+    branch: 'work',
+    checks: 'pending',
+    reason: 'Permission',
+    humanAction: 'Ask',
+    next: 'Ask',
+  }
+  const open = {
+    state: 'open',
+    handoffId: '1b4e28ba-2fa1-4b7a-b38b-82c1f1493321',
+    worktree: '/tmp/work',
+    branch: 'work',
+    revision: 'a'.repeat(40),
+    window: 'review',
+    tuicrPath: '/tmp/review',
+    checks: 'passed',
+    next: 'Wait',
+  }
+  /* Exercise stale combinations too: status color must not imply review approval. */
+  const input = {
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 't', title: 'Work', status: 'active' }],
+    patches: [
+      { id: 'blocked', thread: 't', title: 'Blocked', status: 'ready', review: blocked },
+      { id: 'open', thread: 't', title: 'Open', status: 'ready', review: open },
+      { id: 'done', thread: 't', title: 'Done', status: 'done', review: open, dependsOn: ['t'] },
+      { id: 'active', thread: 't', title: 'Active', status: 'active', review: blocked },
+      { id: 'parked', thread: 't', title: 'Parked', status: 'parked', dependsOn: ['t'] },
+    ],
+    batch: { approved: ['blocked', 'open', 'done', 'active', 'parked'] },
+  } as Snapshot
+  expect(Object.fromEntries(statusDisplay(input, 'batch').colors)).toEqual({
+    blocked: 'error',
+    open: 'warning',
+    done: 'success',
+    active: 'accent',
+    parked: 'muted',
+  })
+  expect(statusReport(input, 'actionable').patches).toEqual([])
+  expect(statusReport(input, 'attention').patches.map(patch => patch.id)).toEqual([
+    'blocked',
+    'open',
+    'done',
+    'active',
+  ])
 })

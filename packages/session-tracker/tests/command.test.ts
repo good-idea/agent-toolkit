@@ -139,15 +139,31 @@ it('reports a missing tracker without initializing it', async () => {
 
 it('shows the field guide without reading or initializing an idle tracker, including RPC', async () => {
   const f = await fixture()
-  await f.run('?')
+  await f.run('guide')
   expect(f.output[0]?.level).toBe('info')
   expect(f.output[0]?.text).toContain('Threads and patches')
   expect(f.output[0]?.text).toContain('● 001-018')
+  const guide = f.output[0]?.text
+  await f.run('?')
+  expect(f.output[0]?.text).toBe(guide)
   expect(await readdir(f.dir)).toEqual([])
   f.ctx.mode = 'rpc'
-  await f.run('?')
+  await f.run('guide')
   expect(f.output[0]?.text).toContain('● - authorized in the batch; ○ not authorized.')
   expect(f.output[0]?.text).not.toContain('\x1b[')
+  await f.run('?')
+  expect(f.output[0]?.text).toContain('Threads and patches')
+  expect(await readdir(f.dir)).toEqual([])
+})
+
+it('rejects extra guide arguments without initializing a tracker or changing the CLI', async () => {
+  const f = await fixture()
+  for (const args of ['guide extra', 'guide --help', '? extra', '? --help']) {
+    await f.run(args)
+    expect(f.output[0]?.level).toBe('error')
+  }
+  expect((await runProgram(['guide'], f.env)).exitCode).not.toBe(0)
+  expect((await runProgram(['?'], f.env)).exitCode).not.toBe(0)
   expect(await readdir(f.dir)).toEqual([])
 })
 
@@ -168,6 +184,7 @@ it('documents slash-only full and never consumes it from unrelated commands', as
   await runProgram(['init'], f.env)
   await f.run('status --help')
   expect(f.output[0]?.text).toContain('/tracker status --full')
+  expect(f.output[0]?.text).toContain('/tracker guide')
   expect(f.output[0]?.text).toContain('/tracker ?')
   await f.run('init --full')
   expect(f.output.some(item => item.level === 'error')).toBe(true)

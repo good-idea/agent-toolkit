@@ -105,11 +105,13 @@ function statusArguments(argv: string[]): { argv: string[]; full: boolean } {
 /* Keep CLI output in the UI, outside the model conversation. */
 export default function registerTrackerCommand(pi: ExtensionAPI): void {
   pi.registerCommand('tracker', {
-    description: 'Session tracker: /tracker ? for field guide; /tracker --help for CLI help',
+    description:
+      'Session tracker: /tracker guide for field guide (/tracker ? alias); /tracker --help for CLI help',
     handler: async (input, ctx) => {
       try {
         const argv = parseArguments(input)
-        if (input.trim() === '?') {
+        if (argv[0] === 'guide' || argv[0] === '?') {
+          if (argv.length !== 1) throw new Error('The tracker guide takes no arguments')
           const width = Math.max(1, (process.stdout.columns ?? 80) - 2)
           ctx.ui.notify(
             renderTrackerGuide(width, ctx.mode === 'tui' ? ctx.ui.theme : undefined),
@@ -133,7 +135,7 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
         })
         if (result.stdout) {
           const help = (argv[0] === 'status' || argv[0] === '--help') && argv.includes('--help')
-            ? '\n/tracker status --full shows all display fields; /tracker ? shows the field guide (slash only).'
+            ? '\n/tracker status --full shows all display fields; /tracker guide shows the field guide (slash only; /tracker ? is an alias).'
             : ''
           ctx.ui.notify(result.stdout.trimEnd() + help, 'info')
         }

@@ -2,6 +2,15 @@ import type { Snapshot } from './model.js'
 
 export type StatusView = 'full' | 'batch' | 'actionable' | 'attention'
 
+export const statusColors = {
+  ready: 'success',
+  active: 'accent',
+  waiting: 'warning',
+  blocked: 'error',
+  parked: 'muted',
+  done: 'success',
+} as const
+
 export function waitingForHuman(patch: Snapshot['patches'][number]): boolean {
   if (patch.status === 'waiting' && patch.needsHuman) return true
   if (patch.review?.state === 'open') return true
@@ -52,15 +61,14 @@ export function statusReport(snapshot: Snapshot, view: StatusView) {
 export function statusDisplay(snapshot: Snapshot, view: StatusView) {
   const complete = completedIds(snapshot)
   const colors = new Map(snapshot.patches.map(patch => {
-    const color = patch.status === 'blocked'
-        || (patch.review?.state === 'blocked' && !patch.review.humanAction)
-        || (patch.dependsOn ?? []).some(id => !complete.has(id))
-      ? 'error'
-      : patch.status === 'waiting' || waitingForHuman(patch)
-      ? 'warning'
-      : ready(patch, complete)
-      ? 'success'
-      : 'text'
+    const color = patch.status !== 'ready'
+      ? statusColors[patch.status]
+      : patch.review?.state === 'blocked'
+          || (patch.dependsOn ?? []).some(id => !complete.has(id))
+      ? statusColors.blocked
+      : patch.review?.state === 'open'
+      ? statusColors.waiting
+      : statusColors.ready
     return [patch.id, color] as const
   }))
   return { report: statusReport(snapshot, view), colors }

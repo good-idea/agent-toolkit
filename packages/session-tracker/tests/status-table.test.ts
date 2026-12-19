@@ -326,7 +326,7 @@ test('go colors reflect readiness and human attention independently of authoriza
     expect(rendered).toContain('\x1b[32m○\x1b[39m')
     expect(rendered).toContain('\x1b[31m●\x1b[39m')
     expect(rendered).toContain('\x1b[33m●\x1b[39m')
-    expect(rendered).toContain('\x1b[37m●\x1b[39m')
+    expect(rendered).toContain('\x1b[34m●\x1b[39m')
   }
   const { report, colors } = statusDisplay(input, 'batch')
   const rendered = renderStatusTable(report, 76, theme, false, colors)
@@ -433,7 +433,7 @@ test('field guide shows themed authorization pairs and remains bounded at narrow
   expect(plain).toContain('● 001-018')
   expect(plain).toContain('parked: deliberately set aside')
   expect(plain).toContain('waiting: waiting for input, a decision, or an external event')
-  for (const code of [32, 33, 31, 37]) {
+  for (const code of [32, 34, 33, 31, 90]) {
     expect(rendered).toContain(`\x1b[${code}m● ○\x1b[39m`)
   }
   expect(stripTerminalSequences(output(76, true))).not.toContain('authorized in the batch')
@@ -445,8 +445,74 @@ test('plain field guide identifies action colors without a theme and fits narrow
   }
   const plain = renderTrackerGuide(76)
   expect(plain).toContain('Patch marker: authorization and action')
-  expect(plain).toContain('● ○ green: ready')
-  expect(plain).toContain('● ○ yellow: waiting')
-  expect(plain).toContain('● ○ red: blocked')
-  expect(plain).toContain('● ○ neutral: no immediate action')
+  expect(plain).toContain('● ○ success: ready')
+  expect(plain).toContain('● ○ warning: waiting')
+  expect(plain).toContain('● ○ error: blocked')
+  expect(plain).toContain('● ○ muted: parked')
+})
+
+test('all status markers and status cells share colors for both authorization states', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: '018', title: 'Work', status: 'active' }],
+    patches: [
+      { id: '001', thread: '018', title: 'Done', status: 'done' },
+      { id: '002', thread: '018', title: 'Ready', status: 'ready' },
+      { id: '003', thread: '018', title: 'Active', status: 'active' },
+      { id: '004', thread: '018', title: 'Waiting', status: 'waiting' },
+      { id: '005', thread: '018', title: 'Blocked', status: 'blocked' },
+      { id: '006', thread: '018', title: 'Parked', status: 'parked' },
+      { id: '007', thread: '018', title: 'Done unapproved', status: 'done' },
+      { id: '008', thread: '018', title: 'Ready approved', status: 'ready' },
+      { id: '009', thread: '018', title: 'Active unapproved', status: 'active' },
+      { id: '010', thread: '018', title: 'Waiting approved', status: 'waiting' },
+      { id: '011', thread: '018', title: 'Blocked unapproved', status: 'blocked' },
+      { id: '012', thread: '018', title: 'Parked approved', status: 'parked' },
+    ],
+    batch: { approved: ['001', '003', '005', '008', '010', '012'] },
+  })
+  const rendered = renderStatusTable(statusReport(input, 'full'), 110, theme, false)
+  for (
+    const [code, marker, id, status] of [
+      [32, '●', '001', 'done'],
+      [32, '○', '002', 'ready'],
+      [34, '●', '003', 'active'],
+      [33, '○', '004', 'waiting'],
+      [31, '●', '005', 'blocked'],
+      [90, '○', '006', 'parked'],
+      [32, '○', '007', 'done'],
+      [32, '●', '008', 'ready'],
+      [34, '○', '009', 'active'],
+      [33, '●', '010', 'waiting'],
+      [31, '○', '011', 'blocked'],
+      [90, '●', '012', 'parked'],
+    ] as const
+  ) {
+    const row = rendered.split('\n').find(line => line.includes(`${id}-018`))!
+    expect(row).toContain(`\x1b[${code}m${marker}\x1b[39m\x1b[37m ${id}-018`)
+    expect(row).toContain(`\x1b[${code}m${status}`)
+  }
+})
+
+test('guide status names and marker legend use matching theme colors', () => {
+  const guide = renderTrackerGuide(110, theme)
+  for (
+    const [status, code] of [
+      ['ready', 32],
+      ['active', 34],
+      ['waiting', 33],
+      ['blocked', 31],
+      ['parked', 90],
+      ['done', 32],
+    ] as const
+  ) {
+    expect(guide).toContain(`\x1b[${code}m${status}:`)
+    expect(guide).toContain(`\x1b[${code}m● ○\x1b[39m ${status}`)
+  }
+  expect(guide).toContain('/tracker guide (alias: /tracker ?)')
+  expect(renderTrackerGuide(110)).toContain('● ○ success: done')
+  expect(renderTrackerGuide(110)).toContain('● ○ accent: active')
+  expect(renderTrackerGuide(110)).not.toContain('no immediate action')
 })
