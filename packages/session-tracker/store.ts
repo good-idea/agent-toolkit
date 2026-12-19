@@ -17,6 +17,7 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
+import { decodeStoredSnapshot } from './legacy.js'
 import { parseSnapshot, type Snapshot } from './model.js'
 
 const text = z.string().trim().min(1)
@@ -145,7 +146,7 @@ export function createSessionStore(
     const rawEvents = eventsResult.value
     try {
       const envelope = envelopeSchema.parse(JSON.parse(rawSnapshot))
-      const snapshot = parseSnapshot(envelope.snapshot)
+      const snapshot = decodeStoredSnapshot(envelope.snapshot)
       if (!rawEvents.endsWith('\n')) throw new Error('Incomplete JSONL')
       const events = rawEvents.slice(0, -1).split('\n').map(line =>
         eventSchema.parse(JSON.parse(line))

@@ -241,7 +241,7 @@ describe('session store', () => {
           snapshot => ({
             snapshot: {
               ...snapshot,
-              threads: [...snapshot.threads, { id: `T${i}`, title: 'Work', status: 'planning' }],
+              threads: [...snapshot.threads, { id: `T${i}`, title: 'Work', status: 'parked' }],
             },
             event: { type: 'add', affectedId: `T${i}` },
           }),

@@ -61,6 +61,7 @@ function changeRecord(
   const records = thread ? snapshot.threads : snapshot.patches
   let previous: object | undefined
   let reviewSuperseded = false
+  let needsHumanCleared = false
   let changed: unknown[]
   if (create) {
     changed = [...records, data]
@@ -77,38 +78,39 @@ function changeRecord(
       'next',
       'references',
       'status',
-      ...(thread ? ['raisedDuring'] : ['thread', 'reviewMode', 'standalone', 'companions']),
+      ...(thread
+        ? ['raisedDuring']
+        : ['thread', 'reviewMode', 'standalone', 'companions', 'needsHuman']),
     ])
     for (const key of Object.keys(data)) {
       if (!allowed.has(key)) throw new Error(`Unknown field: ${key}`)
     }
     previous = records.find(record => record.id === id)
     if (!previous) throw new Error(`Unknown ID: ${id}`)
-    if (type === 'patch-update' && data.status === 'approved') {
-      const patch = snapshot.patches.find(item => item.id === id)!
-      if (patch.status !== 'approved' && patch.review) {
-        throw new Error('approved status requires a matched review-complete')
-      }
-    }
     const patch = type === 'patch-update'
       ? snapshot.patches.find(item => item.id === id)
       : undefined
     const review = patch?.review
     const restarting = patch && typeof data.status === 'string' && data.status !== patch.status
-      && (data.status === 'implementing' || patch.status === 'approved'
-        || (data.status === 'ready' && review?.state === 'open'))
+      && (data.status === 'ready' || data.status === 'active' || patch.status === 'done')
     reviewSuperseded = Boolean(
-      restarting && (review?.state === 'open' || review?.state === 'completed'),
+      restarting
+        && (review?.state === 'blocked' || review?.state === 'open'
+          || review?.state === 'completed'),
     )
+    const clearNeedsHuman = patch && data.status !== undefined && data.status !== 'waiting'
+      && patch.needsHuman !== undefined && !('needsHuman' in data)
+    needsHumanCleared = Boolean(clearNeedsHuman)
     const updated = {
       ...previous,
       ...data,
+      ...(clearNeedsHuman ? { needsHuman: undefined } : {}),
       ...(reviewSuperseded
         ? { review: { state: 'superseded', previous: review, next: 'Record a fresh review' } }
         : {}),
     }
     const withoutRemovals = Object.fromEntries(
-      Object.entries(updated).filter(([key]) => data[key] !== null),
+      Object.entries(updated).filter(([key, value]) => data[key] !== null && value !== undefined),
     )
     changed = records.map(record => record.id === id ? withoutRemovals : record)
   }
@@ -116,7 +118,11 @@ function changeRecord(
     thread ? { ...snapshot, threads: changed } : { ...snapshot, patches: changed },
   )
   const saved = (thread ? validated.threads : validated.patches).find(record => record.id === id)!
-  const keys = [...Object.keys(data), ...(reviewSuperseded ? ['review'] : [])]
+  const keys = [
+    ...Object.keys(data),
+    ...(reviewSuperseded ? ['review'] : []),
+    ...(needsHumanCleared ? ['needsHuman'] : []),
+  ]
   return {
     snapshot: validated,
     affectedId: id,
@@ -145,7 +151,8 @@ function reviewChange(
     return {
       ...patch,
       review: data.state === 'open' ? { ...data, handoffId: createId() } : data,
-      status: patch.status === 'approved' ? 'needs-review' : patch.status,
+      status: data.state === 'open' ? 'waiting' : 'blocked',
+      needsHuman: undefined,
     }
   }
   if (
@@ -163,16 +170,14 @@ function reviewChange(
     throw new Error('Stale or mismatched review result')
   }
   const status = data.outcome === 'approved'
-    ? 'approved'
-    : patch.status === 'approved'
-    ? 'needs-review'
+    ? 'done'
     : data.outcome === 'changes-requested'
-        && (patch.status === 'agent-reviewed' || patch.status === 'human-review')
     ? 'ready'
-    : patch.status
+    : 'waiting'
   return {
     ...patch,
     status,
+    needsHuman: undefined,
     review: { ...previous, state: 'completed', outcome: data.outcome, next: data.next },
   }
 }
@@ -195,11 +200,16 @@ function changeReview(
     patches: snapshot.patches.map(item => item.id === id ? updated : item),
   })
   const saved = validated.patches.find(item => item.id === id)!
-  const statusChanged = patch.status !== saved.status
-  const before = statusChanged
-    ? { ...(patch.review ?? { review: null }), status: patch.status }
-    : patch.review ?? null
-  const after = statusChanged ? { ...saved.review, status: saved.status } : saved.review
+  const before = {
+    ...(patch.review ?? { review: null }),
+    status: patch.status,
+    ...(patch.needsHuman !== undefined ? { needsHuman: patch.needsHuman } : {}),
+  }
+  const after = {
+    ...saved.review,
+    status: saved.status,
+    ...(saved.needsHuman !== undefined ? { needsHuman: saved.needsHuman } : {}),
+  }
   return {
     snapshot: validated,
     affectedId: id,

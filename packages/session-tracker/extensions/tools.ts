@@ -107,7 +107,8 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
     ...common,
     name: 'tracker_patch',
     label: 'Tracker patch',
-    description: 'Create or update a patch in the current tracker.',
+    description:
+      'Create or update a patch. Status is not approval; needsHuman marks waiting for a user.',
     parameters: parameters.patch,
     async execute(_id, args, _signal, _update, ctx) {
       const { action, ...rest } = args
@@ -141,7 +142,8 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
     ...common,
     name: 'tracker_review',
     label: 'Tracker review',
-    description: 'Set a blocked or open review, or complete an exact open handoff.',
+    description:
+      'Set a blocked or open review, or complete an exact open handoff. Review outcomes update status independently of approval evidence.',
     parameters: parameters.review,
     async execute(_id, args, _signal, _update, ctx) {
       const { action, ...rest } = args

@@ -7,11 +7,11 @@ function snapshot() {
     focus: 'B',
     returnTo: ['A'],
     threads: [
-      { id: 'A', title: 'Build tracker', status: 'planning', next: 'Review model' },
+      { id: 'A', title: 'Build tracker', status: 'ready', next: 'Review model' },
       { id: 'B', title: 'Review notepad', status: 'active', raisedDuring: 'A' },
     ],
     patches: [
-      { id: '03', thread: 'A', title: 'Model', status: 'approved' },
+      { id: '03', thread: 'A', title: 'Model', status: 'done' },
       {
         id: '04',
         thread: 'A',
@@ -49,7 +49,7 @@ describe('parseSnapshot', () => {
     const parsed = parseSnapshot({ ...base, patches, batch: undefined })
     expect(parsed.patches[0]).toMatchObject({ reviewMode: 'agent', companions: ['04'] })
     expect(parsed.patches[1]).toMatchObject({ reviewMode: 'human', standalone: true })
-    expect(parsed.patches[0]?.status).toBe('approved')
+    expect(parsed.patches[0]?.status).toBe('done')
   })
 
   it('keeps companion grouping separate from dependency cycle detection', () => {
@@ -61,14 +61,45 @@ describe('parseSnapshot', () => {
     expect(() => parseSnapshot({ ...base, patches })).not.toThrow()
   })
 
-  it('distinguishes agent verification from human approval and accepts older snapshots', () => {
+  it('rejects legacy statuses at the strict snapshot boundary', () => {
     const base = snapshot()
-    const patches = [
-      { ...base.patches[0], status: 'agent-reviewed' as const },
-      base.patches[1],
-    ]
-    expect(parseSnapshot({ ...base, patches }).patches[0]?.status).toBe('agent-reviewed')
-    expect(parseSnapshot(snapshot()).patches[0]?.status).toBe('approved')
+    for (const status of ['planned', 'planning', 'implementing', 'approved']) {
+      expect(() =>
+        parseSnapshot({ ...base, patches: [{ ...base.patches[0], status }, base.patches[1]] })
+      ).toThrow()
+      expect(() =>
+        parseSnapshot({ ...base, threads: [{ ...base.threads[0], status }, base.threads[1]] })
+      ).toThrow()
+    }
+  })
+
+  it('accepts the same six statuses for threads and patches', () => {
+    const base = snapshot()
+    for (const status of ['ready', 'active', 'waiting', 'blocked', 'parked', 'done']) {
+      const parsed = parseSnapshot({
+        ...base,
+        threads: [{ ...base.threads[0], status }, base.threads[1]],
+        patches: [{ ...base.patches[0], status }, base.patches[1]],
+      })
+      expect(parsed.threads[0].status).toBe(status)
+      expect(parsed.patches[0].status).toBe(status)
+    }
+  })
+
+  it('requires waiting when a patch needs human attention', () => {
+    const base = snapshot()
+    expect(() =>
+      parseSnapshot({
+        ...base,
+        patches: [{ ...base.patches[0], needsHuman: true }, base.patches[1]],
+      })
+    ).toThrow(/needsHuman/)
+    expect(
+      parseSnapshot({
+        ...base,
+        patches: [{ ...base.patches[0], status: 'waiting', needsHuman: true }, base.patches[1]],
+      }).patches[0].needsHuman,
+    ).toBe(true)
   })
 
   it('accepts a shared dependency without mistaking it for a cycle', () => {
@@ -76,7 +107,7 @@ describe('parseSnapshot', () => {
     const patches = [
       base.patches[0],
       base.patches[1],
-      { id: '05', thread: 'A', title: 'CLI', status: 'planned', dependsOn: ['03', '04'] },
+      { id: '05', thread: 'A', title: 'CLI', status: 'ready', dependsOn: ['03', '04'] },
     ]
     expect(parseSnapshot({ ...base, patches }).patches).toHaveLength(3)
   })
@@ -204,15 +235,15 @@ describe('parseSnapshot', () => {
       expect(() => parseSnapshot({ ...snapshot(), batch: { approved: ['05'] } })).toThrow(/batch/)
     })
 
-    it('approved status cannot coexist with an unapproved current review', () => {
+    it('done cannot coexist with an unapproved current review', () => {
       const base = {
         version: 1,
         focus: null,
         returnTo: [],
         threads: [{ id: 't', title: 'Thread', status: 'active' }],
-        patches: [{ id: 'p', title: 'Patch', thread: 't', status: 'approved' }],
+        patches: [{ id: 'p', title: 'Patch', thread: 't', status: 'done' }],
       }
-      expect(() => parseSnapshot(base)).not.toThrow() // legacy status without a handoff
+      expect(() => parseSnapshot(base)).not.toThrow()
       const review = {
         state: 'completed',
         handoffId: '1b4e28ba-2fa1-4b7a-b38b-82c1f1493321',

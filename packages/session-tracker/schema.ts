@@ -15,10 +15,12 @@ const fields = {
   references: z.array(text).optional(),
 }
 
+export const statusSchema = z.enum(['ready', 'active', 'waiting', 'blocked', 'parked', 'done'])
+
 export const threadSchema = z.strictObject({
   ...fields,
   raisedDuring: id.optional(),
-  status: z.enum(['planning', 'active', 'parked', 'blocked', 'done']),
+  status: statusSchema,
 })
 
 const absolutePath = text.refine(isAbsolute, 'Must be an absolute path')
@@ -59,7 +61,7 @@ const reviewSchema = z.discriminatedUnion('state', [
   completedReview,
   z.strictObject({
     state: z.literal('superseded'),
-    previous: z.discriminatedUnion('state', [openReview, completedReview]),
+    previous: z.discriminatedUnion('state', [blockedReview, openReview, completedReview]),
     next: text,
   }),
 ])
@@ -71,22 +73,11 @@ export const patchSchema = z.strictObject({
   review: reviewSchema.optional(),
   standalone: z.boolean().optional(),
   companions: z.array(id).optional(),
-  status: z.enum([
-    'planned',
-    'ready',
-    'implementing',
-    'needs-review',
-    'reviewing',
-    'human-review',
-    'agent-reviewed',
-    'approved',
-    'parked',
-    'blocked',
-    'needs-feedback',
-  ]),
+  needsHuman: z.boolean().optional(),
+  status: statusSchema,
 })
 
-const snapshotSchema = z.strictObject({
+export const snapshotSchema = z.strictObject({
   version: z.literal(1),
   focus: id.nullable(),
   returnTo: z.array(id),
@@ -151,12 +142,21 @@ function validatePatches(
   threads: Map<string, Snapshot['threads'][number]>,
   patches: Map<string, Snapshot['patches'][number]>,
 ): void {
-  for (const { id, thread, parent, companions, standalone, status, review } of snapshot.patches) {
+  for (
+    const { id, thread, parent, companions, standalone, status, review, reviewMode, needsHuman }
+      of snapshot.patches
+  ) {
+    if (needsHuman && status !== 'waiting') {
+      throw new Error(`${id}: needsHuman requires waiting status`)
+    }
     if (
-      status === 'approved' && review
-      && (review.state !== 'completed' || review.outcome !== 'approved')
+      status === 'done' && review && (
+        review.state === 'open' || review.state === 'blocked'
+        || (review.state === 'completed' && review.outcome === 'changes-requested')
+        || (review.state === 'superseded' && reviewMode !== 'agent')
+      )
     ) {
-      throw new Error(`${id}: approved status requires an approved completed review`)
+      throw new Error(`${id}: done status conflicts with review handoff`)
     }
     if (!threads.has(thread)) throw new Error(`${id}: unknown thread ${thread}`)
     if (parent && patches.get(parent)?.thread !== thread) {

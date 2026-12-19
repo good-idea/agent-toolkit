@@ -3,20 +3,20 @@ import type { Snapshot } from './model.js'
 export type StatusView = 'full' | 'batch' | 'actionable' | 'attention'
 
 export function waitingForHuman(patch: Snapshot['patches'][number]): boolean {
-  if (patch.status === 'needs-feedback') return true
+  if (patch.status === 'waiting' && patch.needsHuman) return true
   if (patch.review?.state === 'open') return true
   if (patch.review?.state === 'blocked') return Boolean(patch.review.humanAction)
-  return patch.status === 'human-review'
+  return false
 }
 
 function completedIds(snapshot: Snapshot): Set<string> {
   return new Set([
     ...snapshot.threads.filter(thread => thread.status === 'done').map(thread => thread.id),
     ...snapshot.patches.filter(patch =>
-      (patch.status === 'approved' || patch.status === 'agent-reviewed')
+      patch.status === 'done'
       && patch.review?.state !== 'blocked' && patch.review?.state !== 'open'
       && (patch.review?.state !== 'superseded'
-        || (patch.reviewMode === 'agent' && patch.status === 'agent-reviewed'))
+        || patch.reviewMode === 'agent')
       && !(patch.review?.state === 'completed' && patch.review.outcome === 'changes-requested')
     )
       .map(patch => patch.id),
@@ -25,9 +25,7 @@ function completedIds(snapshot: Snapshot): Set<string> {
 
 function ready(patch: Snapshot['patches'][number], complete: Set<string>): boolean {
   return patch.review?.state !== 'open' && patch.review?.state !== 'blocked'
-    && (patch.status === 'ready' || patch.status === 'needs-review'
-      || (patch.status === 'agent-reviewed' && patch.review?.state === 'completed'
-        && patch.review.outcome === 'changes-requested'))
+    && patch.status === 'ready'
     && (patch.dependsOn ?? []).every(id => complete.has(id))
 }
 
@@ -54,11 +52,12 @@ export function statusReport(snapshot: Snapshot, view: StatusView) {
 export function statusDisplay(snapshot: Snapshot, view: StatusView) {
   const complete = completedIds(snapshot)
   const colors = new Map(snapshot.patches.map(patch => {
-    const color = waitingForHuman(patch)
-      ? 'warning'
-      : patch.status === 'blocked' || patch.review?.state === 'blocked'
-          || (patch.dependsOn ?? []).some(id => !complete.has(id))
+    const color = patch.status === 'blocked'
+        || (patch.review?.state === 'blocked' && !patch.review.humanAction)
+        || (patch.dependsOn ?? []).some(id => !complete.has(id))
       ? 'error'
+      : patch.status === 'waiting' || waitingForHuman(patch)
+      ? 'warning'
       : ready(patch, complete)
       ? 'success'
       : 'text'

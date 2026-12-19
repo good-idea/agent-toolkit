@@ -8,7 +8,7 @@ import { statusDisplay } from '../report.js'
 import { resolveSession } from '../session.js'
 import { createSessionStore } from '../store.js'
 import { refreshFooter, trackerEnv } from './context.js'
-import { renderStatusTable } from './status-table.js'
+import { renderStatusTable, renderTrackerGuide } from './status-table.js'
 
 /* Split quoted arguments without invoking a shell or expanding substitutions. */
 function parseArguments(input: string): string[] {
@@ -105,11 +105,18 @@ function statusArguments(argv: string[]): { argv: string[]; full: boolean } {
 /* Keep CLI output in the UI, outside the model conversation. */
 export default function registerTrackerCommand(pi: ExtensionAPI): void {
   pi.registerCommand('tracker', {
-    description:
-      'Session tracker: /tracker [status|show|init|command]; /tracker --help for CLI help',
+    description: 'Session tracker: /tracker ? for field guide; /tracker --help for CLI help',
     handler: async (input, ctx) => {
       try {
         const argv = parseArguments(input)
+        if (input.trim() === '?') {
+          const width = Math.max(1, (process.stdout.columns ?? 80) - 2)
+          ctx.ui.notify(
+            renderTrackerGuide(width, ctx.mode === 'tui' ? ctx.ui.theme : undefined),
+            'info',
+          )
+          return
+        }
         if (input.trim() === 'clear') {
           await clearTracker(ctx)
           return
@@ -126,7 +133,7 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
         })
         if (result.stdout) {
           const help = (argv[0] === 'status' || argv[0] === '--help') && argv.includes('--help')
-            ? '\n/tracker status --full shows all display fields (slash command only).'
+            ? '\n/tracker status --full shows all display fields; /tracker ? shows the field guide (slash only).'
             : ''
           ctx.ui.notify(result.stdout.trimEnd() + help, 'info')
         }

@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
-import { mkdtemp, rename, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -94,7 +94,7 @@ it('renders filtered TUI status and keeps full detail independent of the view', 
   ], f.env)
   await runProgram([
     'patch-create',
-    '{"id":"p2","thread":"t","title":"Other patch","status":"planned"}',
+    '{"id":"p2","thread":"t","title":"Other patch","status":"parked"}',
   ], f.env)
   await runProgram(['batch-authorize', 'p1'], f.env)
 
@@ -135,6 +135,20 @@ it('reports a missing tracker without initializing it', async () => {
   expect((await runProgram(['show'], f.env)).exitCode).toBe(1)
 })
 
+it('shows the field guide without reading or initializing an idle tracker, including RPC', async () => {
+  const f = await fixture()
+  await f.run('?')
+  expect(f.output[0]?.level).toBe('info')
+  expect(f.output[0]?.text).toContain('Threads and patches')
+  expect(f.output[0]?.text).toContain('001 / 018')
+  expect(await readdir(f.dir)).toEqual([])
+  f.ctx.mode = 'rpc'
+  await f.run('?')
+  expect(f.output[0]?.text).toContain('● authorized')
+  expect(f.output[0]?.text).not.toContain('\x1b[')
+  expect(await readdir(f.dir)).toEqual([])
+})
+
 it('keeps JSON and RPC status raw while slash full does not alter CLI output', async () => {
   const f = await fixture()
   await runProgram(['init'], f.env)
@@ -152,6 +166,7 @@ it('documents slash-only full and never consumes it from unrelated commands', as
   await runProgram(['init'], f.env)
   await f.run('status --help')
   expect(f.output[0]?.text).toContain('/tracker status --full')
+  expect(f.output[0]?.text).toContain('/tracker ?')
   await f.run('init --full')
   expect(f.output.some(item => item.level === 'error')).toBe(true)
   await f.run('status --view --full')

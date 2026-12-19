@@ -17,11 +17,9 @@ function safe(value: string): string {
 }
 
 function statusColor(status: string): Color | undefined {
-  if (status === 'implementing' || status === 'active') return 'accent'
-  if (['needs-review', 'reviewing', 'human-review', 'needs-feedback'].includes(status)) {
-    return 'warning'
-  }
-  if (['approved', 'agent-reviewed', 'done'].includes(status)) return 'success'
+  if (status === 'active') return 'accent'
+  if (status === 'waiting') return 'warning'
+  if (status === 'done') return 'success'
   if (status === 'blocked') return 'error'
   if (status === 'parked') return 'muted'
   return undefined
@@ -45,15 +43,55 @@ function line(
   }
 }
 
-function goLegend(lines: string[], width: number, theme: Theme): void {
-  line(lines, 'go: * authorized, o not authorized', width, theme)
-  const colors = [
-    theme.fg('success', 'ready'),
-    theme.fg('warning', 'needs human'),
-    theme.fg('error', 'blocked'),
-    theme.fg('text', 'no action'),
-  ]
-  lines.push(...wrapped(`go colors: ${colors.join(', ')}`, width))
+/* The guide is independent of tracker state and also works without a TUI theme. */
+export function renderTrackerGuide(width: number, theme?: Theme): string {
+  width = Number.isFinite(width) ? Math.max(1, Math.floor(width)) : 1
+  const lines: string[] = []
+  function add(text: string, color: Color = 'text', bold = false): void {
+    for (const part of wrapped(text, width)) {
+      lines.push(theme ? theme.fg(color, bold ? theme.bold(part) : part) : part)
+    }
+  }
+  function heading(text: string): void {
+    lines.push('')
+    add(text, 'accent', true)
+  }
+  add('Session tracker field guide', 'accent', true)
+  heading('Threads and patches')
+  add('Threads: an objective or line of work worth returning to.')
+  add('Patches: a focused, independently reviewable unit within a thread.')
+  add("If you're switching what you're working toward, it's probably a thread.", 'accent', true)
+  add("If you're breaking down how to accomplish it, it's probably a patch.", 'accent', true)
+  add('In a compact patch row, 001 / 018 means patch 001 belongs to thread 018.')
+  heading('Status (threads and patches)')
+  add('ready: ready to work', 'success')
+  add('active: work in progress', 'accent')
+  add('waiting: waiting for input, a decision, or an external event', 'warning')
+  add('blocked: unable to proceed', 'error')
+  add('parked: deliberately set aside', 'muted')
+  add('done: work completed', 'success')
+  add('Status is not approval. A human review mode alone is not a handoff or approval.')
+  heading('go column: authorization and action')
+  add('● authorized in the batch; ○ not authorized. Authorization is independent of color.')
+  for (
+    const [color, name, description] of [
+      ['success', 'green', 'ready'],
+      ['warning', 'yellow', 'waiting'],
+      ['error', 'red', 'blocked'],
+      ['text', 'neutral', 'no immediate action'],
+    ] as const
+  ) {
+    const pair = theme ? theme.fg(color, '● ○') : '● ○'
+    lines.push(...wrapped(`${pair} ${theme ? '' : `${name}: `}${description}`, width))
+  }
+  add(
+    'Only authorized ready patches with completed prerequisites and no open or blocked handoff are actionable.',
+  )
+  heading('Commands')
+  add('/tracker — compact status')
+  add('/tracker status --full — full display details')
+  add('/tracker --help — command help')
+  return lines.join('\n')
 }
 
 type Column = { header: string; width: number; key: string }
@@ -159,7 +197,6 @@ function section(
       width,
       theme,
     )
-    if (full && title === 'Patches') goLegend(lines, width, theme)
     return
   }
   if (width >= (title === 'Patches' && !full ? 53 : title === 'Patches' ? 46 : 44)) {
@@ -196,7 +233,6 @@ function section(
       }
     }
   }
-  if (full && title === 'Patches') goLegend(lines, width, theme)
   for (let i = 0; i < records.length; i++) {
     const record = records[i] as Record<string, unknown>
     const patch = title === 'Patches' ? record as Patch : undefined
@@ -287,7 +323,7 @@ export function renderStatusTable(
       goColor: colors.get(record.id),
       values: {
         id: safe('thread' in record && !full ? `${record.id} / ${record.thread}` : record.id),
-        go: 'batchAuthorized' in record ? (record.batchAuthorized ? '*' : 'o') : '',
+        go: 'batchAuthorized' in record ? (record.batchAuthorized ? '●' : '○') : '',
         title: safe(record.title),
         status: safe(record.status),
         next: safe(record.next ?? ''),

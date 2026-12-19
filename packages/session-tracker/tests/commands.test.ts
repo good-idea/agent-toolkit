@@ -8,7 +8,7 @@ const base: Snapshot = {
   focus: null,
   returnTo: [],
   threads: [{ id: 'T', title: 'Thread', status: 'active' }],
-  patches: [{ id: 'P', title: 'Patch', thread: 'T', status: 'agent-reviewed', next: 'Old' }],
+  patches: [{ id: 'P', title: 'Patch', thread: 'T', status: 'ready' }],
 }
 const handoffId = '123e4567-e89b-42d3-a456-426614174000'
 const revision = 'a'.repeat(40)
@@ -23,42 +23,43 @@ const open = {
   next: ' wait ',
 }
 
-/*
- * Construct a real validated open handoff with a predictable identifier.
- */
 function opened(snapshot: Snapshot = base): Snapshot {
   return applyCommand(snapshot, { type: 'review-set', id: 'P', data: open }, {
     createId: () => handoffId,
   }).snapshot
 }
 
+function complete(snapshot: Snapshot, outcome: string) {
+  return applyCommand(snapshot, {
+    type: 'review-complete',
+    id: 'P',
+    data: { handoffId, revision, tuicrPath: '/review.json', outcome, next: 'Next' },
+  })
+}
+
 describe('mutation commands', () => {
-  it('does not mutate input and records normalized updates and removals', () => {
+  it('normalizes changes, records removals and leaves the input untouched', () => {
     const result = applyCommand(base, {
       type: 'patch-update',
       id: 'P',
       data: { title: ' New ', next: null },
     })
-    expect(base.patches[0].next).toBe('Old')
-    expect(result.snapshot.patches[0]).toMatchObject({ title: 'New' })
-    expect(result.snapshot.patches[0]).not.toHaveProperty('next')
+    expect(result.snapshot.patches[0].title).toBe('New')
+    expect(base.patches[0].title).toBe('Patch')
     expect(result.event.transition).toEqual({
-      from: '{"title":"Patch","next":"Old"}',
+      from: '{"title":"Patch","next":null}',
       to: '{"title":"New","next":null}',
     })
   })
 
-  it('records normalized review and rejects stale results without changing input', () => {
-    const result = applyCommand(base, { type: 'review-set', id: 'P', data: open }, {
-      createId: () => handoffId,
-    })
-    expect(JSON.parse(result.event.transition!.to)).toMatchObject({
-      branch: 'main',
-      next: 'wait',
-      handoffId,
+  it('opens a handoff in waiting and checks the identity of its completion', () => {
+    const snapshot = opened()
+    expect(snapshot.patches[0]).toMatchObject({
+      status: 'waiting',
+      review: { state: 'open', handoffId, branch: 'main' },
     })
     expect(() =>
-      applyCommand(result.snapshot, {
+      applyCommand(snapshot, {
         type: 'review-complete',
         id: 'P',
         data: {
@@ -66,129 +67,48 @@ describe('mutation commands', () => {
           revision,
           tuicrPath: '/review.json',
           outcome: 'approved',
-          next: 'done',
+          next: 'Done',
         },
       })
-    ).toThrow('Stale or mismatched')
-    expect(result.snapshot.patches[0].status).toBe('agent-reviewed')
+    ).toThrow(/mismatched/)
+    expect(snapshot.patches[0].status).toBe('waiting')
   })
 
   it.each(
-    [['agent-reviewed', 'ready'], ['human-review', 'ready'], ['needs-review', 'needs-review'], [
-      'blocked',
-      'blocked',
-    ], [
-      'parked',
-      'parked',
-    ]] as const,
+    [['approved', 'done'], ['changes-requested', 'ready'], ['commented', 'waiting']] as const,
   )(
-    'changes requested moves %s to %s',
-    (status, expected) => {
-      const snapshot: Snapshot = { ...base, patches: [{ ...base.patches[0], status }] }
-      const result = applyCommand(opened(snapshot), {
-        type: 'review-complete',
-        id: 'P',
-        data: {
-          handoffId,
-          revision,
-          tuicrPath: '/review.json',
-          outcome: 'changes-requested',
-          next: ' fix ',
-        },
+    'maps review outcome %s to %s and records the transition',
+    (outcome, status) => {
+      const result = complete(opened(), outcome)
+      expect(result.snapshot.patches[0]).toMatchObject({
+        status,
+        review: { state: 'completed', outcome, handoffId },
       })
-      expect(result.snapshot.patches[0].status).toBe(expected)
+      expect(JSON.parse(result.event.transition!.from)).toMatchObject({
+        state: 'open',
+        status: 'waiting',
+        handoffId,
+      })
       expect(JSON.parse(result.event.transition!.to)).toMatchObject({
         state: 'completed',
-        outcome: 'changes-requested',
-        next: 'fix',
+        status,
+        outcome,
       })
     },
   )
 
-  it('shows human feedback as actionable remediation, not an outstanding human request', () => {
-    const initial: Snapshot = {
-      ...base,
-      batch: { approved: ['P'] },
-      patches: [{ ...base.patches[0], status: 'human-review' }],
-    }
-    const awaiting = opened(initial)
-    expect(statusReport(awaiting, 'attention').patches.map(patch => patch.id)).toEqual(['P'])
-    const result = applyCommand(awaiting, {
-      type: 'review-complete',
-      id: 'P',
-      data: {
-        handoffId,
-        revision,
-        tuicrPath: '/review.json',
-        outcome: 'changes-requested',
-        next: ' Fix ',
-      },
-    })
-    expect(statusReport(result.snapshot, 'attention').patches).toEqual([])
-    expect(statusReport(result.snapshot, 'actionable').patches.map(patch => patch.id)).toEqual([
-      'P',
-    ])
-    expect(JSON.parse(result.event.transition!.from)).toMatchObject({
-      state: 'open',
-      status: 'human-review',
-      branch: 'main',
-    })
-    expect(JSON.parse(result.event.transition!.to)).toMatchObject({
-      state: 'completed',
-      status: 'ready',
-      outcome: 'changes-requested',
-      next: 'Fix',
+  it('does not treat a comment as approval when work is subsequently completed', () => {
+    const commented = complete(opened(), 'commented').snapshot
+    const done =
+      applyCommand(commented, { type: 'patch-update', id: 'P', data: { status: 'done' } }).snapshot
+    expect(done.patches[0]).toMatchObject({
+      status: 'done',
+      review: { state: 'completed', outcome: 'commented' },
     })
   })
 
-  it('makes authorized remediation actionable but keeps its dependents waiting', () => {
-    const initial: Snapshot = {
-      ...base,
-      batch: { approved: ['P', 'Q'] },
-      patches: [...base.patches, {
-        id: 'Q',
-        title: 'Dependent',
-        thread: 'T',
-        status: 'ready',
-        dependsOn: ['P'],
-      }],
-    }
-    expect(statusReport(initial, 'actionable').patches.map(patch => patch.id)).toEqual(['Q'])
-    const result = applyCommand(opened(initial), {
-      type: 'review-complete',
-      id: 'P',
-      data: {
-        handoffId,
-        revision,
-        tuicrPath: '/review.json',
-        outcome: 'changes-requested',
-        next: 'Fix',
-      },
-    })
-    expect(statusReport(result.snapshot, 'actionable').patches.map(patch => patch.id)).toEqual([
-      'P',
-    ])
-    expect(result.snapshot.patches[0].status).toBe('ready')
-  })
-
-  it('invalidates prior approval on a new handoff and rejects manually restoring it', () => {
-    const approval = applyCommand(opened(), {
-      type: 'review-complete',
-      id: 'P',
-      data: { handoffId, revision, tuicrPath: '/review.json', outcome: 'approved', next: 'Done' },
-    })
-    const approved = approval.snapshot
-    expect(approved.patches[0].status).toBe('approved')
-    expect(JSON.parse(approval.event.transition!.from)).toMatchObject({
-      state: 'open',
-      status: 'agent-reviewed',
-    })
-    expect(JSON.parse(approval.event.transition!.to)).toMatchObject({
-      state: 'completed',
-      status: 'approved',
-      outcome: 'approved',
-    })
-    const blocked = applyCommand(approved, {
+  it('sets blocked status for a blocked handoff and refuses manual completion', () => {
+    const result = applyCommand(base, {
       type: 'review-set',
       id: 'P',
       data: {
@@ -198,167 +118,99 @@ describe('mutation commands', () => {
         checks: 'pending',
         next: 'Ask',
         reason: 'Permission',
-      },
-    }).snapshot
-    expect(blocked.patches[0].status).toBe('needs-review')
-    expect(() =>
-      applyCommand(blocked, { type: 'patch-update', id: 'P', data: { status: 'approved' } })
-    )
-      .toThrow(/approved status requires/)
-    const nextId = '123e4567-e89b-42d3-a456-426614174001'
-    const reopened = applyCommand(approved, { type: 'review-set', id: 'P', data: open }, {
-      createId: () => nextId,
-    })
-    expect(reopened.snapshot.patches[0].status).toBe('needs-review')
-    expect(JSON.parse(reopened.event.transition!.from)).toMatchObject({
-      outcome: 'approved',
-      handoffId,
-      status: 'approved',
-    })
-    expect(JSON.parse(reopened.event.transition!.to)).toMatchObject({
-      state: 'open',
-      status: 'needs-review',
-      branch: 'main',
-    })
-    expect(() =>
-      applyCommand(reopened.snapshot, {
-        type: 'patch-update',
-        id: 'P',
-        data: { status: 'approved' },
-      })
-    ).toThrow(/approved status requires/)
-    expect(() =>
-      applyCommand(reopened.snapshot, {
-        type: 'review-complete',
-        id: 'P',
-        data: { handoffId, revision, tuicrPath: '/review.json', outcome: 'approved', next: 'Done' },
-      })
-    ).toThrow('Stale or mismatched')
-    const changes = applyCommand(reopened.snapshot, {
-      type: 'review-complete',
-      id: 'P',
-      data: {
-        handoffId: nextId,
-        revision,
-        tuicrPath: '/review.json',
-        outcome: 'changes-requested',
-        next: 'Fix',
+        humanAction: 'Grant access',
       },
     })
-    expect(changes.snapshot.patches[0].status).toBe('needs-review')
+    expect(result.snapshot.patches[0]).toMatchObject({
+      status: 'blocked',
+      review: { state: 'blocked', humanAction: 'Grant access' },
+    })
     expect(() =>
-      applyCommand(changes.snapshot, {
-        type: 'patch-update',
-        id: 'P',
-        data: { status: 'approved' },
-      })
-    ).toThrow(/approved status requires/)
+      applyCommand(result.snapshot, { type: 'patch-update', id: 'P', data: { status: 'done' } })
+    ).toThrow(/done status/)
   })
 
-  it('cannot reuse an earlier approval after restarting work, but a fresh matched review can approve', () => {
-    const approved = applyCommand(opened(), {
-      type: 'review-complete',
-      id: 'P',
-      data: { handoffId, revision, tuicrPath: '/review.json', outcome: 'approved', next: 'Done' },
-    }).snapshot
-    const implementing =
-      applyCommand(approved, { type: 'patch-update', id: 'P', data: { status: 'implementing' } })
-        .snapshot
-    expect(implementing.patches[0].review).toMatchObject({
-      state: 'superseded',
-      previous: { state: 'completed', outcome: 'approved', handoffId, revision },
-    })
-    expect(() =>
-      applyCommand(implementing, { type: 'patch-update', id: 'P', data: { status: 'approved' } })
-    ).toThrow(/matched review-complete/)
-    expect(implementing.patches[0].status).toBe('implementing')
-    const nextId = '123e4567-e89b-42d3-a456-426614174001'
-    const newReview = applyCommand(implementing, { type: 'review-set', id: 'P', data: open }, {
-      createId: () => nextId,
-    }).snapshot
-    const reapproved = applyCommand(newReview, {
-      type: 'review-complete',
-      id: 'P',
-      data: {
-        handoffId: nextId,
-        revision,
-        tuicrPath: '/review.json',
-        outcome: 'approved',
-        next: 'Done',
-      },
-    })
-    expect(reapproved.snapshot.patches[0].status).toBe('approved')
-    const legacy =
-      applyCommand(base, { type: 'patch-update', id: 'P', data: { status: 'approved' } }).snapshot
-    expect(legacy.patches[0].status).toBe('approved')
-    const openedLegacy = applyCommand(legacy, { type: 'review-set', id: 'P', data: open }, {
-      createId: () => nextId,
-    })
-    expect(JSON.parse(openedLegacy.event.transition!.from)).toEqual({
-      review: null,
-      status: 'approved',
-    })
-    expect(JSON.parse(openedLegacy.event.transition!.to)).toMatchObject({
-      state: 'open',
-      status: 'needs-review',
-    })
-  })
-
-  it.each(['implementing', 'ready'] as const)(
-    'supersedes an open handoff when restarting to %s',
+  it.each(['ready', 'active'] as const)(
+    'supersedes blocked review preparation on explicit restart to %s',
     status => {
-      const before: Snapshot = {
+      const initial: Snapshot = {
         ...base,
-        batch: { approved: ['P'] },
-        patches: [{ ...base.patches[0], status: 'human-review' }],
+        batch: { approved: ['P', 'Q'] },
+        patches: [...base.patches, {
+          id: 'Q',
+          title: 'Dependent',
+          thread: 'T',
+          status: 'ready',
+          dependsOn: ['P'],
+        }],
       }
-      const old = opened(before)
-      const restarted = applyCommand(old, {
-        type: 'patch-update',
+      const blocked = applyCommand(initial, {
+        type: 'review-set',
         id: 'P',
-        data: { status, title: ' Revised ' },
-      })
-      expect(restarted.snapshot.patches[0]).toMatchObject({
-        status,
-        title: 'Revised',
-        review: {
-          state: 'superseded',
-          previous: { state: 'open', handoffId, revision },
-          next: 'Record a fresh review',
+        data: {
+          state: 'blocked',
+          worktree: '/repo',
+          branch: 'main',
+          revision,
+          window: 'review',
+          checks: 'pending',
+          next: 'Ask',
+          reason: 'Permission',
+          humanAction: 'Grant access',
+        },
+      }).snapshot
+      expect(statusReport(blocked, 'attention').patches.map(patch => patch.id)).toEqual(['P'])
+      expect(() =>
+        applyCommand(blocked, {
+          type: 'patch-update',
+          id: 'P',
+          data: { status: 'done', reviewMode: 'agent' },
+        })
+      ).toThrow(/done status/)
+      const restarted = applyCommand(blocked, { type: 'patch-update', id: 'P', data: { status } })
+      expect(restarted.snapshot.patches[0].review).toMatchObject({
+        state: 'superseded',
+        previous: {
+          state: 'blocked',
+          worktree: '/repo',
+          branch: 'main',
+          revision,
+          window: 'review',
+          checks: 'pending',
+          next: 'Ask',
+          reason: 'Permission',
+          humanAction: 'Grant access',
         },
       })
       expect(JSON.parse(restarted.event.transition!.from)).toMatchObject({
-        status: 'human-review',
-        title: 'Patch',
-        review: { state: 'open', branch: 'main' },
+        status: 'blocked',
+        review: { state: 'blocked', reason: 'Permission' },
       })
       expect(JSON.parse(restarted.event.transition!.to)).toMatchObject({
         status,
-        title: 'Revised',
-        review: { state: 'superseded', previous: { handoffId, revision } },
+        review: { state: 'superseded', previous: { humanAction: 'Grant access' } },
       })
-      expect(() =>
-        applyCommand(restarted.snapshot, {
-          type: 'review-complete',
-          id: 'P',
-          data: {
-            handoffId,
-            revision,
-            tuicrPath: '/review.json',
-            outcome: 'approved',
-            next: 'Done',
-          },
-        })
-      ).toThrow('Stale or mismatched')
       expect(statusReport(restarted.snapshot, 'attention').patches).toEqual([])
       expect(statusReport(restarted.snapshot, 'actionable').patches.map(patch => patch.id)).toEqual(
         status === 'ready' ? ['P'] : [],
       )
-      expect(old.patches[0].review?.state).toBe('open')
+      expect(() =>
+        applyCommand(restarted.snapshot, {
+          type: 'patch-update',
+          id: 'P',
+          data: { status: 'done' },
+        })
+      ).toThrow(/done status/)
+      const completed = applyCommand(restarted.snapshot, {
+        type: 'patch-update',
+        id: 'P',
+        data: { status: 'done', reviewMode: 'agent' },
+      }).snapshot
+      expect(statusReport(completed, 'actionable').patches.map(patch => patch.id)).toEqual(['Q'])
     },
   )
 
-  it('does not release a dependent or repeat old remediation after a restart; fresh approval releases it', () => {
+  it('releases a dependent only after a fresh matched approval following a restart', () => {
     const initial: Snapshot = {
       ...base,
       batch: { approved: ['P', 'Q'] },
@@ -370,34 +222,19 @@ describe('mutation commands', () => {
         dependsOn: ['P'],
       }],
     }
-    const result = applyCommand(opened(initial), {
-      type: 'review-complete',
-      id: 'P',
-      data: {
-        handoffId,
-        revision,
-        tuicrPath: '/review.json',
-        outcome: 'changes-requested',
-        next: 'Fix',
-      },
-    }).snapshot
-    expect(statusReport(result, 'actionable').patches.map(patch => patch.id)).toEqual(['P'])
-    const working =
-      applyCommand(result, { type: 'patch-update', id: 'P', data: { status: 'implementing' } })
-        .snapshot
-    const reviewed =
-      applyCommand(working, { type: 'patch-update', id: 'P', data: { status: 'agent-reviewed' } })
-        .snapshot
-    expect(reviewed.patches[0].review).toMatchObject({
-      state: 'superseded',
-      previous: { outcome: 'changes-requested' },
-    })
-    expect(statusReport(reviewed, 'actionable').patches).toEqual([])
+    const approved = complete(opened(initial), 'approved').snapshot
+    expect(statusReport(approved, 'actionable').patches.map(patch => patch.id)).toEqual(['Q'])
+    const restarted =
+      applyCommand(approved, { type: 'patch-update', id: 'P', data: { status: 'active' } }).snapshot
+    expect(statusReport(restarted, 'actionable').patches).toEqual([])
+    expect(() => complete(restarted, 'approved')).toThrow(/mismatched/)
     const freshId = '123e4567-e89b-42d3-a456-426614174001'
-    const fresh = applyCommand(reviewed, { type: 'review-set', id: 'P', data: open }, {
+    const fresh = applyCommand(restarted, { type: 'review-set', id: 'P', data: open }, {
       createId: () => freshId,
     }).snapshot
-    const approved = applyCommand(fresh, {
+    expect(() => complete(fresh, 'approved')).toThrow(/mismatched/)
+    expect(statusReport(fresh, 'actionable').patches).toEqual([])
+    const reapproved = applyCommand(fresh, {
       type: 'review-complete',
       id: 'P',
       data: {
@@ -408,77 +245,101 @@ describe('mutation commands', () => {
         next: 'Done',
       },
     }).snapshot
-    expect(statusReport(approved, 'actionable').patches.map(patch => patch.id)).toEqual(['Q'])
+    expect(reapproved.patches[0]).toMatchObject({
+      status: 'done',
+      review: { state: 'completed', outcome: 'approved', handoffId: freshId },
+    })
+    expect(statusReport(reapproved, 'actionable').patches.map(patch => patch.id)).toEqual(['Q'])
   })
 
-  it.each(['ready', 'parked', 'blocked'] as const)(
-    'supersedes approval when leaving approved for %s without changing the requested status',
+  it.each(['ready', 'active'] as const)(
+    'supersedes an approval on restart to %s and prevents stale release',
     status => {
-      const approved = applyCommand(opened(), {
-        type: 'review-complete',
-        id: 'P',
-        data: { handoffId, revision, tuicrPath: '/review.json', outcome: 'approved', next: 'Done' },
-      }).snapshot
-      const changed = applyCommand(approved, { type: 'patch-update', id: 'P', data: { status } })
-      expect(changed.snapshot.patches[0]).toMatchObject({
+      const approved = complete(opened(), 'approved').snapshot
+      const restarted = applyCommand(approved, { type: 'patch-update', id: 'P', data: { status } })
+      expect(restarted.snapshot.patches[0]).toMatchObject({
         status,
         review: { state: 'superseded', previous: { outcome: 'approved', handoffId } },
       })
-      expect(JSON.parse(changed.event.transition!.from)).toMatchObject({
-        status: 'approved',
-        review: { state: 'completed', outcome: 'approved' },
-      })
-      expect(JSON.parse(changed.event.transition!.to)).toMatchObject({
+      expect(JSON.parse(restarted.event.transition!.to)).toMatchObject({
         status,
         review: { state: 'superseded' },
       })
+      expect(() =>
+        applyCommand(restarted.snapshot, {
+          type: 'patch-update',
+          id: 'P',
+          data: { status: 'done' },
+        })
+      ).toThrow(/done status/)
+      expect(() => complete(restarted.snapshot, 'approved')).toThrow(/mismatched/)
     },
   )
 
-  it('keeps dependents blocked when approved work is restarted and agent-reviewed', () => {
-    const initial: Snapshot = {
-      ...base,
-      batch: { approved: ['Q'] },
-      patches: [...base.patches, {
-        id: 'Q',
-        title: 'Dependent',
-        thread: 'T',
-        status: 'ready',
-        dependsOn: ['P'],
-      }],
-    }
-    const approved = applyCommand(opened(initial), {
-      type: 'review-complete',
+  it('supersedes an open handoff when work resumes and rejects its late result', () => {
+    const restarted = applyCommand(opened(), {
+      type: 'patch-update',
       id: 'P',
-      data: { handoffId, revision, tuicrPath: '/review.json', outcome: 'approved', next: 'Done' },
-    }).snapshot
-    expect(statusReport(approved, 'actionable').patches.map(patch => patch.id)).toEqual(['Q'])
-    const working =
-      applyCommand(approved, { type: 'patch-update', id: 'P', data: { status: 'implementing' } })
-        .snapshot
-    const reviewed =
-      applyCommand(working, { type: 'patch-update', id: 'P', data: { status: 'agent-reviewed' } })
-        .snapshot
-    expect(statusReport(reviewed, 'actionable').patches).toEqual([])
-    expect(reviewed.patches[0].review).toMatchObject({
+      data: { status: 'ready' },
+    })
+    expect(restarted.snapshot.patches[0].review).toMatchObject({
       state: 'superseded',
-      previous: { outcome: 'approved' },
+      previous: { state: 'open', handoffId },
+    })
+    expect(() => complete(restarted.snapshot, 'approved')).toThrow(/mismatched/)
+    expect(() =>
+      applyCommand(restarted.snapshot, { type: 'patch-update', id: 'P', data: { status: 'done' } })
+    ).toThrow(/done status/)
+  })
+
+  it('allows completion without a human handoff regardless of review mode', () => {
+    const result = applyCommand(base, {
+      type: 'patch-update',
+      id: 'P',
+      data: { status: 'done', reviewMode: 'human' },
+    })
+    expect(result.snapshot.patches[0]).toMatchObject({ status: 'done', reviewMode: 'human' })
+    expect(result.snapshot.patches[0].review).toBeUndefined()
+  })
+
+  it('permits explicit agent-only completion after superseding a handoff', () => {
+    const restarted = applyCommand(opened(), {
+      type: 'patch-update',
+      id: 'P',
+      data: { status: 'active', reviewMode: 'agent' },
+    }).snapshot
+    const done =
+      applyCommand(restarted, { type: 'patch-update', id: 'P', data: { status: 'done' } }).snapshot
+    expect(done.patches[0]).toMatchObject({
+      status: 'done',
+      reviewMode: 'agent',
+      review: { state: 'superseded', previous: { handoffId } },
     })
   })
 
-  it('validates inputs and navigation without corrupting the original', () => {
-    expect(() => applyCommand(base, { type: 'patch-update', id: 'P', data: { unknown: 1 } }))
-      .toThrow('Unknown field')
-    expect(() => applyCommand(base, { type: 'patch-update', id: 'P', data: null as never }))
-      .toThrow('Expected a JSON object')
-    expect(() => applyCommand(base, { type: 'focus', id: 'missing' })).toThrow('Unknown thread')
-    const focused = applyCommand(base, { type: 'focus', id: 'T' })
-    expect(focused.snapshot.focus).toBe('T')
-    expect(base.focus).toBeNull()
-    const authorized = applyCommand(focused.snapshot, { type: 'batch-authorize', id: 'P' })
-    expect(authorized.snapshot.batch?.approved).toEqual(['P'])
-    expect(
-      applyCommand(authorized.snapshot, { type: 'batch-clear', id: 'P' }).snapshot.batch?.approved,
-    ).toEqual([])
+  it('clears and audits needsHuman when leaving waiting', () => {
+    const waiting: Snapshot = {
+      ...base,
+      patches: [{ ...base.patches[0], status: 'waiting', needsHuman: true }],
+    }
+    const result = applyCommand(waiting, {
+      type: 'patch-update',
+      id: 'P',
+      data: { status: 'active' },
+    })
+    expect(result.snapshot.patches[0]).not.toHaveProperty('needsHuman')
+    expect(JSON.parse(result.event.transition!.from)).toMatchObject({ needsHuman: true })
+    expect(JSON.parse(result.event.transition!.to)).toMatchObject({ needsHuman: null })
+    expect(() => applyCommand(base, { type: 'patch-update', id: 'P', data: { needsHuman: true } }))
+      .toThrow(/needsHuman/)
+  })
+
+  it('preserves focus and authorization validation', () => {
+    expect(() => applyCommand(base, { type: 'focus', id: 'missing' })).toThrow(/Unknown thread/)
+    const focused = applyCommand(base, { type: 'focus', id: 'T' }).snapshot
+    const authorized = applyCommand(focused, { type: 'batch-authorize', id: 'P' }).snapshot
+    expect(authorized.batch?.approved).toEqual(['P'])
+    expect(applyCommand(authorized, { type: 'batch-clear', id: 'P' }).snapshot.batch?.approved)
+      .toEqual([])
   })
 })

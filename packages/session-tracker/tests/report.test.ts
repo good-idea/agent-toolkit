@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { parseSnapshot } from '../model.js'
-import { statusMarkdown, statusReport } from '../report.js'
+import { parseSnapshot, type Snapshot } from '../model.js'
+import { statusDisplay, statusMarkdown, statusReport } from '../report.js'
 
 const snapshot = parseSnapshot({
   version: 1,
@@ -12,7 +12,7 @@ const snapshot = parseSnapshot({
     { id: 'open', title: 'Open', status: 'parked' },
   ],
   patches: [
-    { id: '01', title: 'Complete', thread: 't', status: 'agent-reviewed' },
+    { id: '01', title: 'Complete', thread: 't', status: 'done' },
     {
       id: '02',
       title: 'Ready',
@@ -25,15 +25,15 @@ const snapshot = parseSnapshot({
       id: '03',
       title: 'Blocked prerequisite',
       thread: 't',
-      status: 'needs-review',
+      status: 'ready',
       dependsOn: ['open'],
     },
-    { id: '04', title: 'In progress', thread: 't', status: 'implementing' },
-    { id: '05', title: 'Waiting', thread: 't', status: 'human-review' },
-    { id: '06', title: 'Feedback', thread: 't', status: 'needs-feedback' },
+    { id: '04', title: 'In progress', thread: 't', status: 'active' },
+    { id: '05', title: 'Waiting', thread: 't', status: 'waiting', needsHuman: true },
+    { id: '06', title: 'External', thread: 't', status: 'waiting' },
     { id: '07', title: 'Not authorized', thread: 't', status: 'ready' },
-    { id: '08', title: 'Review ready', thread: 't', status: 'needs-review' },
-    { id: '09', title: 'Approved', thread: 't', status: 'approved' },
+    { id: '08', title: 'Review ready', thread: 't', status: 'ready' },
+    { id: '09', title: 'Approved', thread: 't', status: 'done' },
     { id: '10', title: 'Ready after approval', thread: 't', status: 'ready', dependsOn: ['09'] },
   ],
   batch: { approved: ['02', '03', '04', '08', '10'] },
@@ -60,7 +60,7 @@ test('views distinguish authorization, completed prerequisites, work in progress
     '10',
   ])
   expect(statusReport(snapshot, 'actionable').patches.map(p => p.id)).toEqual(['02', '08', '10'])
-  expect(statusReport(snapshot, 'attention').patches.map(p => p.id)).toEqual(['05', '06'])
+  expect(statusReport(snapshot, 'attention').patches.map(p => p.id)).toEqual(['05'])
   expect(statusReport(snapshot, 'full').patches.find(p => p.id === '02')).toMatchObject({
     reviewMode: 'human',
     batchAuthorized: true,
@@ -103,14 +103,14 @@ test('markdown treats untrusted text and line breaks as data, not markup or tabl
   )
 })
 
-test('active or changes-requested human review prevents an agent-reviewed prerequisite from releasing its dependent', () => {
+test('active or changes-requested human review prevents a done prerequisite from releasing its dependent', () => {
   const base = {
     version: 1,
     focus: null,
     returnTo: [],
     threads: [{ id: 't', title: 'Work', status: 'active' }],
     patches: [
-      { id: 'a', title: 'Prerequisite', thread: 't', status: 'agent-reviewed' },
+      { id: 'a', title: 'Prerequisite', thread: 't', status: 'done' },
       { id: 'b', title: 'Dependent', thread: 't', status: 'ready', dependsOn: ['a'] },
     ],
     batch: { approved: ['b'] },
@@ -125,11 +125,12 @@ test('active or changes-requested human review prevents an agent-reviewed prereq
     checks: 'passed',
     next: 'Review',
   }
-  const actionable = (review: object, status = 'agent-reviewed') => {
-    const input = parseSnapshot({
+  const actionable = (review: object, status = 'done') => {
+    /* Defend reports against stale combinations even if current writes reject them. */
+    const input = {
       ...base,
       patches: [{ ...base.patches[0], status, review }, base.patches[1]],
-    })
+    } as Snapshot
     return statusReport(input, 'actionable').patches.map(patch => patch.id)
   }
   expect(statusReport(parseSnapshot(base), 'actionable').patches.map(patch => patch.id)).toEqual([
@@ -147,7 +148,7 @@ test('active or changes-requested human review prevents an agent-reviewed prereq
   ).toEqual([])
   expect(actionable({ ...details, state: 'open' })).toEqual([])
   expect(actionable({ ...details, state: 'completed', outcome: 'changes-requested' })).toEqual([])
-  expect(actionable({ ...details, state: 'completed', outcome: 'approved' }, 'approved')).toEqual([
+  expect(actionable({ ...details, state: 'completed', outcome: 'approved' }, 'done')).toEqual([
     'b',
   ])
 })
@@ -183,17 +184,17 @@ test('remediation requires authorization and completed prerequisites and stops w
       status: 'blocked',
     }],
     patches: [
-      patch('remediate', 'agent-reviewed'),
+      patch('remediate', 'ready'),
       patch('ready', 'ready'),
-      patch('review', 'needs-review'),
-      patch('unauthorized', 'agent-reviewed'),
-      patch('prerequisite', 'agent-reviewed', { dependsOn: ['wait'] }),
+      patch('review', 'ready'),
+      patch('unauthorized', 'ready'),
+      patch('prerequisite', 'ready', { dependsOn: ['wait'] }),
       patch('parked', 'parked'),
       patch('blocked', 'blocked'),
-      patch('implementing', 'implementing'),
-      patch('reviewing', 'reviewing'),
-      patch('feedback', 'needs-feedback'),
-      patch('old-approval', 'agent-reviewed', { review: { ...review, outcome: 'approved' } }),
+      patch('working', 'active'),
+      patch('reviewing', 'active'),
+      patch('feedback', 'waiting', { needsHuman: true }),
+      patch('old-approval', 'done', { review: { ...review, outcome: 'approved' } }),
     ],
     batch: {
       approved: [
@@ -203,7 +204,7 @@ test('remediation requires authorization and completed prerequisites and stops w
         'prerequisite',
         'parked',
         'blocked',
-        'implementing',
+        'working',
         'reviewing',
         'feedback',
         'old-approval',
@@ -270,20 +271,20 @@ test('superseded evidence releases dependents only after explicit agent-only com
     next: 'Record a fresh review',
   }
   const cases = [
-    { mode: 'agent', status: 'agent-reviewed', review: superseded, expected: ['b'] },
-    { mode: 'human', status: 'agent-reviewed', review: superseded, expected: [] },
-    { mode: undefined, status: 'agent-reviewed', review: superseded, expected: [] },
-    { mode: 'agent', status: 'implementing', review: superseded, expected: [] },
+    { mode: 'agent', status: 'done', review: superseded, expected: ['b'] },
+    { mode: 'human', status: 'done', review: superseded, expected: [] },
+    { mode: undefined, status: 'done', review: superseded, expected: [] },
+    { mode: 'agent', status: 'active', review: superseded, expected: [] },
     { mode: 'agent', status: 'ready', review: superseded, expected: [] },
     {
       mode: 'agent',
-      status: 'agent-reviewed',
+      status: 'done',
       review: { ...details, state: 'open' },
       expected: [],
     },
     {
       mode: 'agent',
-      status: 'agent-reviewed',
+      status: 'done',
       review: {
         state: 'blocked',
         worktree: '/tmp/worktree',
@@ -296,13 +297,14 @@ test('superseded evidence releases dependents only after explicit agent-only com
     },
     {
       mode: 'agent',
-      status: 'agent-reviewed',
+      status: 'done',
       review: { ...details, state: 'completed', outcome: 'changes-requested' },
       expected: [],
     },
   ]
   for (const { mode, status, review, expected } of cases) {
-    const input = parseSnapshot({
+    /* Include stale combinations to verify none can release a dependent. */
+    const input = {
       version: 1,
       focus: null,
       returnTo: [],
@@ -319,17 +321,117 @@ test('superseded evidence releases dependents only after explicit agent-only com
         { id: 'b', title: 'Dependent', thread: 't', status: 'ready', dependsOn: ['a'] },
       ],
       batch: { approved: ['b'] },
-    })
+    } as Snapshot
     expect(
       statusReport(input, 'actionable').patches.map(patch => patch.id),
       `${mode ?? 'undecided'} ${status} ${review.state}`,
     ).toEqual(expected)
-    if (mode === 'agent' && status === 'agent-reviewed' && review.state === 'superseded') {
+    if (mode === 'agent' && status === 'done' && review.state === 'superseded') {
       expect(statusReport(input, 'full').patches[0]).toMatchObject({
-        status: 'agent-reviewed',
+        status: 'done',
         reviewMode: 'agent',
         review: { state: 'superseded' },
       })
     }
   }
+})
+
+test('display colors show readiness without treating authorization or planned review as readiness', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 't', title: 'Work', status: 'active' }],
+    patches: [
+      { id: 'ready', title: 'Ready', thread: 't', status: 'ready', reviewMode: 'human' },
+      { id: 'external', title: 'External', thread: 't', status: 'waiting' },
+      { id: 'human', title: 'Human', thread: 't', status: 'waiting', needsHuman: true },
+      { id: 'blocked', title: 'Blocked', thread: 't', status: 'blocked' },
+      { id: 'dependent', title: 'Dependent', thread: 't', status: 'ready', dependsOn: ['blocked'] },
+      { id: 'parked', title: 'Parked', thread: 't', status: 'parked' },
+      { id: 'done', title: 'Done', thread: 't', status: 'done' },
+      { id: 'active', title: 'Active', thread: 't', status: 'active' },
+      {
+        id: 'technical',
+        title: 'Technical',
+        thread: 't',
+        status: 'ready',
+        review: {
+          state: 'blocked',
+          worktree: '/tmp/worktree',
+          branch: 'feature',
+          checks: 'pending',
+          next: 'Fix',
+          reason: 'Failure',
+        },
+      },
+    ],
+    batch: { approved: ['dependent'] },
+  })
+  const display = statusDisplay(input, 'full')
+  expect(Object.fromEntries(display.colors)).toEqual({
+    ready: 'success',
+    external: 'warning',
+    human: 'warning',
+    blocked: 'error',
+    dependent: 'error',
+    parked: 'text',
+    done: 'text',
+    active: 'text',
+    technical: 'error',
+  })
+  expect(statusReport(input, 'attention').patches.map(p => p.id)).toEqual(['human'])
+  expect(statusReport(input, 'actionable').patches).toEqual([])
+})
+
+test('open review and blocked review with human action require attention, technical blockers do not', () => {
+  const details = {
+    handoffId: '1b4e28ba-2fa1-4b7a-b38b-82c1f1493321',
+    worktree: '/tmp/worktree',
+    branch: 'feature',
+    revision: 'a'.repeat(40),
+    window: 's:1 review',
+    tuicrPath: '/tmp/review.json',
+    checks: 'passed',
+    next: 'Review',
+  }
+  const blocked = {
+    state: 'blocked',
+    worktree: '/tmp/worktree',
+    branch: 'feature',
+    checks: 'pending',
+    next: 'Fix',
+    reason: 'Failure',
+  }
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 't', title: 'Work', status: 'active' }],
+    patches: [
+      {
+        id: 'open',
+        title: 'Open',
+        thread: 't',
+        status: 'waiting',
+        review: { ...details, state: 'open' },
+      },
+      {
+        id: 'ask',
+        title: 'Ask',
+        thread: 't',
+        status: 'blocked',
+        review: { ...blocked, humanAction: 'Grant access' },
+      },
+      { id: 'technical', title: 'Technical', thread: 't', status: 'blocked', review: blocked },
+    ],
+    batch: { approved: ['open', 'ask', 'technical'] },
+  })
+  expect(statusReport(input, 'attention').patches.map(p => p.id)).toEqual(['open', 'ask'])
+  expect(statusReport(input, 'actionable').patches).toEqual([])
+  expect(Object.fromEntries(statusDisplay(input, 'full').colors)).toEqual({
+    open: 'warning',
+    ask: 'error',
+    technical: 'error',
+  })
 })

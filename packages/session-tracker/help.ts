@@ -29,7 +29,7 @@ function recordHelp(kind: 'thread' | 'patch', create: boolean): string {
       : `thread-update 01 '{"status":"parked","next":"Resume later"}'`
     : create
     ? `patch-create '{"id":"02","title":"Patch","thread":"01","status":"ready"}'`
-    : `patch-update 02 '{"status":"implementing"}'`
+    : `patch-update 02 '{"status":"active"}'`
   return `
 ${create ? 'JSON required' : 'Fields that cannot be unset'}: ${selected.required || 'none'}
 ${create ? 'JSON optional' : 'Fields that can be unset with null'}: ${selected.optional || 'none'}
@@ -43,6 +43,8 @@ ${
     kind === 'patch'
       ? `reviewMode: ${patchSchema.shape.reviewMode.unwrap().options.join(', ')}
 standalone: boolean; companions: array of patch IDs.
+needsHuman: boolean; only waiting with needsHuman true requests human attention.
+Leaving waiting clears needsHuman. Status is not review approval.
 Review handoffs must be changed with review-set or review-complete.
 Approval may require a matched review-complete.\n`
       : ''
@@ -80,6 +82,7 @@ JSON required: ${completion.required}. No optional fields.
 handoffId is a UUID; tuicrPath is absolute; next is nonempty.
 outcome: ${completedReview.shape.outcome.options.join(', ')}
 The handoffId, revision and tuicrPath must match the open review.
+Outcomes set status: approved -> done, changes-requested -> ready, commented -> waiting.
 ${revision}
 Example: session-tracker review-complete 02 '{"handoffId":"123e4567-e89b-42d3-a456-426614174000","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tuicrPath":"/tmp/review.json","outcome":"approved","next":"Follow up"}'
 `
@@ -89,6 +92,7 @@ JSON for blocked: required ${blocked.required}; optional ${blocked.optional}.
 JSON for open: required ${open.required}; no optional fields.
 worktree and tuicrPath are absolute paths; other text fields are nonempty.
 ${revision}
+Open sets status waiting; blocked sets status blocked.
 The tracker generates handoffId for an open review; retrieve it with show.
 Example: session-tracker review-set 02 '{"state":"blocked","worktree":"/tmp/worktree","branch":"feature","checks":"pending","next":"Ask","reason":"Permission needed"}'
 `

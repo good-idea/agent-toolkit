@@ -90,10 +90,9 @@ function createProgram(
     'after',
     `
 Status views: full shows all patches; batch shows authorized patches; actionable shows
-    authorized ready or needs-review patches, or agent-reviewed patches requiring remediation
-    after changes were requested, without an active handoff and with prerequisites complete.
-    Attention shows human-review or needs-feedback patches, open handoffs, and blocked
-    handoffs only when humanAction is present. Review mode alone does not indicate waiting.
+    authorized ready patches with completed prerequisites and no open or blocked handoff.
+    Attention shows waiting patches with needsHuman true, open handoffs, and blocked
+    handoffs only when humanAction is present. Review mode alone is not a handoff or approval.
 Examples:
     session-tracker thread-create '{"id":"01","title":"Work","status":"active"}' --reason 'Start work'
     session-tracker status --view actionable --json

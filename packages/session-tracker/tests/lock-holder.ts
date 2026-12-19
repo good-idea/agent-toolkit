@@ -5,7 +5,7 @@ await store.update(async snapshot => {
   process.stdout.write('locked\n')
   await new Promise<void>(resolve => process.stdin.once('data', () => resolve()))
   return {
-    snapshot: { ...snapshot, threads: [{ id: 'held', title: 'Held writer', status: 'planning' }] },
+    snapshot: { ...snapshot, threads: [{ id: 'held', title: 'Held writer', status: 'parked' }] },
     event: { type: 'held' },
   }
 })

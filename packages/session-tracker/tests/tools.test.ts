@@ -124,7 +124,7 @@ test('review handoff and completion return the generated identity and persist ap
   })
   await tracker.call('tracker_patch', {
     action: 'create',
-    data: { id: 'p', title: 'Patch', thread: 't', status: 'human-review' },
+    data: { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
   })
   const revision = 'a'.repeat(40)
   const opened = await tracker.call('tracker_review', {
@@ -168,7 +168,7 @@ test('review handoff and completion return the generated identity and persist ap
   })
   const snapshot = await tracker.json('show')
   expect(snapshot.patches[0]).toMatchObject({
-    status: 'approved',
+    status: 'done',
     review: { state: 'completed', outcome: 'approved' },
   })
 })
@@ -182,7 +182,7 @@ test('updates, return focus and batch removal change the shared snapshot and foo
   })
   await tracker.call('tracker_thread', {
     action: 'create',
-    data: { id: 'b', title: 'B', status: 'planning' },
+    data: { id: 'b', title: 'B', status: 'ready' },
   })
   await tracker.call('tracker_thread', {
     action: 'update',
@@ -199,7 +199,7 @@ test('updates, return focus and batch removal change the shared snapshot and foo
   await tracker.call('tracker_patch', {
     action: 'update',
     id: 'p',
-    data: { status: 'implementing' },
+    data: { status: 'active' },
   })
   await tracker.call('tracker_batch', { action: 'authorize', id: 'p' })
   await tracker.call('tracker_batch', { action: 'remove', id: 'p' })
@@ -207,11 +207,57 @@ test('updates, return focus and batch removal change the shared snapshot and foo
   expect(snapshot).toMatchObject({
     focus: 'a',
     threads: [{ id: 'a' }, { id: 'b', status: 'active', next: 'Continue' }],
-    patches: [{ id: 'p', status: 'implementing' }],
+    patches: [{ id: 'p', status: 'active' }],
     batch: { approved: [] },
   })
   expect(tracker.ctx.ui.setStatus).toHaveBeenLastCalledWith(
     'session-tracker',
     'tracker: a | batch 0 | human 0',
   )
+})
+
+test('tool parameters accept current statuses and reject legacy statuses for both record types', async () => {
+  const tracker = setup()
+  await tracker.call('tracker_init', {})
+  for (const status of ['ready', 'active', 'waiting', 'blocked', 'parked', 'done']) {
+    await tracker.call('tracker_thread', {
+      action: 'create',
+      data: { id: `t-${status}`, title: status, status },
+    })
+    await tracker.call('tracker_patch', {
+      action: 'create',
+      data: { id: `p-${status}`, title: status, thread: `t-${status}`, status },
+    })
+  }
+  for (const status of ['planned', 'planning', 'implementing', 'needs-review', 'approved']) {
+    await expect(tracker.call('tracker_thread', {
+      action: 'create',
+      data: { id: 'bad', title: 'Bad', status },
+    })).rejects.toThrow()
+    await expect(tracker.call('tracker_patch', {
+      action: 'create',
+      data: { id: 'bad', title: 'Bad', thread: 't-ready', status },
+    })).rejects.toThrow()
+  }
+})
+
+test('tool marks explicit human waiting and clears the flag on leaving waiting', async () => {
+  const tracker = setup()
+  await tracker.call('tracker_init', {})
+  await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { id: 't', title: 'Thread', status: 'active' },
+  })
+  await tracker.call('tracker_patch', {
+    action: 'create',
+    data: { id: 'p', title: 'Patch', thread: 't', status: 'waiting', needsHuman: true },
+  })
+  expect((await tracker.json('status', '--view', 'attention', '--json')).patches).toMatchObject([{
+    id: 'p',
+  }])
+  await tracker.call('tracker_patch', { action: 'update', id: 'p', data: { status: 'active' } })
+  const patch = (await tracker.json('show')).patches[0]
+  expect(patch.status).toBe('active')
+  expect(patch.needsHuman).toBeUndefined()
+  expect((await tracker.json('status', '--view', 'attention', '--json')).patches).toEqual([])
 })

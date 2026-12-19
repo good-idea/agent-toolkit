@@ -406,7 +406,7 @@ async function reviewSession() {
   await ok('init')
   await ok('thread-create', { id: 't', title: 'Work', status: 'active' })
   for (const id of ['01', '02']) {
-    await ok('patch-create', { id, title: id, thread: 't', status: 'needs-review' })
+    await ok('patch-create', { id, title: id, thread: 't', status: 'ready' })
     await ok('batch-authorize', id)
   }
   return { root, run, ok }
@@ -465,7 +465,7 @@ test('reopening a review rejects stale feedback and direct approval, preserving 
   const { run, ok } = await reviewSession()
   const first = (await ok('review-set', '01', openReview())).patches[0].review.handoffId
   await ok('review-complete', '01', outcome(first))
-  expect((await ok('show')).patches[0].status).toBe('approved')
+  expect((await ok('show')).patches[0].status).toBe('done')
   expect(
     (await ok(
       'review-set',
@@ -480,10 +480,10 @@ test('reopening a review rejects stale feedback and direct approval, preserving 
         revision,
       },
     )).patches[0].status,
-  ).toBe('needs-review')
+  ).toBe('blocked')
   const reopened = (await ok('review-set', '01', openReview())).patches[0]
   expect(reopened.review.handoffId).not.toBe(first)
-  expect((await run('patch-update', '01', { status: 'approved' })).exitCode).not
+  expect((await run('patch-update', '01', { status: 'done' })).exitCode).not
     .toBe(0)
   expect((await run('review-complete', '01', outcome(first))).exitCode).not.toBe(0)
   expect((await ok('show')).patches[0].review.handoffId).toBe(reopened.review.handoffId)
@@ -493,12 +493,12 @@ test('reopening a review rejects stale feedback and direct approval, preserving 
     outcome(reopened.review.handoffId, 'changes-requested'),
   )
   expect(result.patches[0]).toMatchObject({
-    status: 'needs-review',
+    status: 'ready',
     review: { outcome: 'changes-requested' },
   })
-  expect((await run('patch-update', '01', { status: 'approved' })).exitCode).not
+  expect((await run('patch-update', '01', { status: 'done' })).exitCode).not
     .toBe(0)
-  await ok('patch-update', '01', { status: 'needs-feedback' })
+  await ok('patch-update', '01', { status: 'waiting', needsHuman: true })
   expect(
     (await ok('status', '--view', 'attention', '--json')).patches.map((p: { id: string }) => p.id),
   ).toEqual(['01'])
@@ -515,7 +515,7 @@ test('a revised diff requires a fresh review and records replacement in history'
   expect(
     (await ok('review-set', '01', openReview(revised, '/tmp/new.json'))).patches[0]
       .status,
-  ).toBe('needs-review')
+  ).toBe('waiting')
   expect((await run('review-complete', '01', outcome(first))).exitCode).not.toBe(0)
   expect(
     (await run('review-set', '01', openReview('main', '/tmp/new.json'))).exitCode,
@@ -569,7 +569,7 @@ test('two reviews on the same branch reject swapped handoffs and retain independ
   expect((await ok('show')).patches).toMatchObject([
     {
       id: '01',
-      status: 'approved',
+      status: 'done',
       review: {
         state: 'completed',
         outcome: 'approved',
@@ -581,7 +581,7 @@ test('two reviews on the same branch reject swapped handoffs and retain independ
     },
     {
       id: '02',
-      status: 'needs-review',
+      status: 'ready',
       review: {
         state: 'completed',
         outcome: 'changes-requested',
@@ -641,21 +641,21 @@ test('patch-create help requires a thread and its example creates a patch', asyn
   expect(JSON.parse(result.stdout).patches[0].status).toBe('ready')
 })
 
-test('patch-update help names implementing rather than in-progress and its example works', async () => {
+test('patch-update help lists current statuses and its example works', async () => {
   const { run, json } = createTestTracker()
   await json('init')
   await json('thread-create', { id: '01', title: 'Work', status: 'active' })
   await json('patch-create', { id: '02', title: 'Patch', thread: '01', status: 'ready' })
   const { help, result } = await runHelpExample('patch-update', run)
   expect(help).toContain(
-    'planned, ready, implementing, needs-review, reviewing, human-review, agent-reviewed, approved, parked, blocked, needs-feedback',
+    'ready, active, waiting, blocked, parked, done',
   )
   expect(help).toContain('reviewMode: agent, human')
   expect(help).toContain('Fields that cannot be unset: title, thread, status')
   expect(help).toContain('reviewMode, standalone, companions')
   expect(help).not.toContain('in-progress')
   expect(help).toContain('ID cannot be updated')
-  expect(JSON.parse(result.stdout).patches[0].status).toBe('implementing')
+  expect(JSON.parse(result.stdout).patches[0].status).toBe('active')
 })
 
 test('review-set help distinguishes blocked and open payloads and its example records a blocker', async () => {

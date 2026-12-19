@@ -28,6 +28,9 @@ const patchFields = {
   reviewMode: Type.Union(
     patchSchema.shape.reviewMode.unwrap().options.map(value => Type.Literal(value)),
   ),
+  needsHuman: Type.Boolean({
+    description: 'Waiting requires human action; cleared when leaving waiting',
+  }),
   standalone: Type.Boolean(),
   companions: Type.Array(id),
   status: Type.Union(patchSchema.shape.status.options.map(value => Type.Literal(value))),

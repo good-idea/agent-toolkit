@@ -31,13 +31,20 @@ test('blocked preparation without human action is absent from attention but expl
     reason: 'Tool unavailable',
   }
   const { json } = await statusSession([
-    { id: 'p', title: 'Patch', thread: 't', status: 'needs-review', review: blocked },
-    { id: 'f', title: 'Feedback', thread: 't', status: 'needs-feedback', review: blocked },
+    { id: 'p', title: 'Patch', thread: 't', status: 'blocked', review: blocked },
+    {
+      id: 'f',
+      title: 'Feedback',
+      thread: 't',
+      status: 'waiting',
+      needsHuman: true,
+      review: blocked,
+    },
     {
       id: 'h',
       title: 'Human',
       thread: 't',
-      status: 'needs-review',
+      status: 'blocked',
       review: { ...blocked, humanAction: 'Allow staging' },
     },
   ])
@@ -47,9 +54,9 @@ test('blocked preparation without human action is absent from attention but expl
     ),
   ).toEqual(['f', 'h'])
   expect((await json('status', '--json')).patches).toMatchObject([
-    { id: 'p', status: 'needs-review', review: { state: 'blocked', reason: 'Tool unavailable' } },
-    { id: 'f', status: 'needs-feedback' },
-    { id: 'h', status: 'needs-review', review: { humanAction: 'Allow staging' } },
+    { id: 'p', status: 'blocked', review: { state: 'blocked', reason: 'Tool unavailable' } },
+    { id: 'f', status: 'waiting', needsHuman: true },
+    { id: 'h', status: 'blocked', review: { humanAction: 'Allow staging' } },
   ])
 })
 
@@ -67,7 +74,7 @@ test('saved changes-requested agent review is actionable without releasing its d
     window: 's:1 review',
   }
   const { json } = await statusSession([
-    { id: 'p', title: 'Patch', thread: 't', status: 'agent-reviewed', review },
+    { id: 'p', title: 'Patch', thread: 't', status: 'ready', review },
     { id: 'd', title: 'Dependent', thread: 't', status: 'ready', dependsOn: ['p'] },
   ], ['p', 'd'])
   expect((await json('status', '--view', 'attention', '--json')).patches).toEqual([])
@@ -85,11 +92,11 @@ async function commandSession() {
   return command
 }
 
-test('an agent-reviewed patch with requested changes is actionable but does not unblock its dependent', async () => {
+test('a patch with requested changes is actionable but does not unblock its dependent', async () => {
   const command = await commandSession()
   await command(
     'patch-create',
-    { id: 'p', title: 'Patch', thread: 't', status: 'agent-reviewed' },
+    { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
   )
   await command(
     'patch-create',
@@ -137,7 +144,7 @@ test('a technical review preparation blocker does not ask for human attention', 
   const command = await commandSession()
   await command(
     'patch-create',
-    { id: 'p', title: 'Patch', thread: 't', status: 'needs-review' },
+    { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
   )
   await command('batch-authorize', 'p')
   await command(
@@ -166,7 +173,7 @@ test('a human-review patch with changes requested becomes actionable only with b
     id: 'p',
     title: 'Patch',
     thread: 't',
-    status: 'human-review',
+    status: 'ready',
     reviewMode: 'human',
   })
   const revision = 'b'.repeat(40)
@@ -199,4 +206,69 @@ test('a human-review patch with changes requested becomes actionable only with b
       p.id
     ),
   ).toEqual(['p'])
+})
+
+test('human review mode alone does not prevent a done dependency from releasing work', async () => {
+  const command = await commandSession()
+  await command('patch-create', {
+    id: 'p',
+    title: 'Patch',
+    thread: 't',
+    status: 'done',
+    reviewMode: 'human',
+  })
+  await command('patch-create', {
+    id: 'd',
+    title: 'Dependent',
+    thread: 't',
+    status: 'ready',
+    dependsOn: ['p'],
+  })
+  await command('batch-authorize', 'd')
+  expect(
+    (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
+      p.id
+    ),
+  ).toEqual(['d'])
+  expect((await command('status', '--view', 'attention', '--json')).patches).toEqual([])
+  expect((await command('show')).patches[0].review).toBeUndefined()
+})
+
+test('commented review waits without approving or releasing a dependent', async () => {
+  const command = await commandSession()
+  await command('patch-create', { id: 'p', title: 'Patch', thread: 't', status: 'ready' })
+  await command('patch-create', {
+    id: 'd',
+    title: 'Dependent',
+    thread: 't',
+    status: 'ready',
+    dependsOn: ['p'],
+  })
+  await command('batch-authorize', 'd')
+  const revision = 'c'.repeat(40)
+  const tuicrPath = '/tmp/review.json'
+  const opened = await command('review-set', 'p', {
+    state: 'open',
+    worktree: '/tmp/work',
+    branch: 'feature',
+    checks: 'passed',
+    next: 'Wait',
+    revision,
+    tuicrPath,
+    window: 's:1 review',
+  })
+  expect(opened.patches[0].status).toBe('waiting')
+  const completed = await command('review-complete', 'p', {
+    handoffId: opened.patches[0].review.handoffId,
+    revision,
+    tuicrPath,
+    outcome: 'commented',
+    next: 'Consider feedback',
+  })
+  expect(completed.patches[0]).toMatchObject({
+    status: 'waiting',
+    review: { state: 'completed', outcome: 'commented' },
+  })
+  expect((await command('status', '--view', 'actionable', '--json')).patches).toEqual([])
+  expect((await command('status', '--view', 'attention', '--json')).patches).toEqual([])
 })
