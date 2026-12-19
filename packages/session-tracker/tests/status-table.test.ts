@@ -78,6 +78,23 @@ test('compact tables fit 76 columns and retain navigation and human blockers', (
   expect(rendered).toContain('\x1b[31mblocked')
   expect(rendered).toContain('\x1b[90m│')
 })
+test('section headers have exactly one preceding blank line in compact and full reports', () => {
+  const empty = statusReport(
+    parseSnapshot({ version: 1, focus: null, returnTo: [], threads: [], patches: [] }),
+    'full',
+  )
+  for (const report of [statusReport(snapshot, 'full'), empty]) {
+    for (const full of [false, true]) {
+      const lines = stripTerminalSequences(renderStatusTable(report, 76, theme, full)).split('\n')
+      for (const header of ['Threads', 'Patches']) {
+        const index = lines.indexOf(header)
+        expect(index).toBeGreaterThan(1)
+        expect(lines[index - 1]).toBe('')
+        expect(lines[index - 2]).not.toBe('')
+      }
+    }
+  }
+})
 test('wide tables add thread ownership without overflowing', () => {
   const rendered = output(110)
   expectFits(rendered, 110)

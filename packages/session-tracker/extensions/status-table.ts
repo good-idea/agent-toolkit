@@ -133,6 +133,7 @@ function section(
   theme: Theme,
   full: boolean,
 ): void {
+  lines.push('')
   line(lines, title, width, theme, 'accent', true)
   if (!rows.length) {
     line(
