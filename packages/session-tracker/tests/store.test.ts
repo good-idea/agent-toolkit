@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import {
   mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   rename,
@@ -56,6 +57,41 @@ describe('session store', () => {
     expect((await createSessionStore(dir, 'other').read()).revision).toBe(1)
     await expect(store.clear('Session')).rejects.toThrow('Session directory does not exist')
     expect(await readdir(dir)).toEqual(['other'])
+  })
+
+  it('rejects an expected identity from a tracker replaced before clear starts', async () => {
+    const dir = await root()
+    const store = createSessionStore(dir, 's')
+    await store.init(empty(), { type: 'init' })
+    const original = await open(join(dir, 's'), 'r')
+    try {
+      const identity = await original.stat({ bigint: true })
+      await rename(join(dir, 's'), join(dir, 'old'))
+      await store.init(empty(), { type: 'replacement' })
+      await expect(store.clear('s', { dev: identity.dev, ino: identity.ino })).rejects.toThrow(
+        /changed/i,
+      )
+      expect((await store.read()).events[0].type).toBe('replacement')
+    } finally {
+      await original.close()
+    }
+  })
+
+  it('clears when the expected directory identity matches', async () => {
+    const dir = await root()
+    const store = createSessionStore(dir, 's')
+    await store.init(empty(), { type: 'init' })
+    const original = await open(join(dir, 's'), 'r')
+    try {
+      const identity = await original.stat({ bigint: true })
+      await expect(store.clear('s', { dev: identity.dev + 1n, ino: identity.ino })).rejects
+        .toThrow(/changed/i)
+      expect((await store.read()).revision).toBe(1)
+      await store.clear('s', { dev: identity.dev, ino: identity.ino })
+      expect(await readdir(dir)).toEqual([])
+    } finally {
+      await original.close()
+    }
   })
 
   it('does not clear on incorrect confirmation or while another owner holds the lock', async () => {

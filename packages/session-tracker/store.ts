@@ -231,7 +231,10 @@ export function createSessionStore(
   }
 
   return {
-    async clear(confirmation: string): Promise<void> {
+    async clear(
+      confirmation: string,
+      expectedIdentity?: { dev: bigint; ino: bigint },
+    ): Promise<void> {
       if (confirmation !== sessionId) throw new Error('Session ID confirmation does not match')
       await validateClearPath()
       const original = await open(
@@ -252,6 +255,12 @@ export function createSessionStore(
           const current = await lstat(dir, { bigint: true })
           if (current.dev !== identity.dev || current.ino !== identity.ino) {
             throw new Error('Session directory changed while waiting for lock; no changes made')
+          }
+          if (
+            expectedIdentity
+            && (current.dev !== expectedIdentity.dev || current.ino !== expectedIdentity.ino)
+          ) {
+            throw new Error('Session directory changed since confirmation; no changes made')
           }
           // Reserve a unique non-session container; rename never replaces another tracker.
           const container = join(root, `.clear-${randomUUID()}`)

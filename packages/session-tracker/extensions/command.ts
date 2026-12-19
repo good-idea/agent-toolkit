@@ -1,0 +1,101 @@
+import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
+import { constants } from 'node:fs'
+import { open } from 'node:fs/promises'
+import { join } from 'node:path'
+import { runProgram } from '../program.js'
+import { resolveSession } from '../session.js'
+import { createSessionStore } from '../store.js'
+import { refreshFooter, trackerEnv } from './context.js'
+
+/* Split quoted arguments without invoking a shell or expanding substitutions. */
+function parseArguments(input: string): string[] {
+  const args: string[] = []
+  let value = ''
+  let started = false
+  let quote: "'" | '"' | undefined
+  for (let index = 0; index < input.length; index++) {
+    const char = input[index]!
+    if (char === '\\' && quote !== "'") {
+      const next = input[++index]
+      if (next === undefined) throw new Error('Trailing escape in arguments')
+      if (quote === '"' && next !== '"' && next !== '\\') value += '\\'
+      value += next
+      started = true
+    } else if (quote && char === quote) {
+      quote = undefined
+    } else if (!quote && (char === "'" || char === '"')) {
+      quote = char
+      started = true
+    } else if (!quote && /\s/.test(char)) {
+      if (started) args.push(value)
+      value = ''
+      started = false
+    } else {
+      value += char
+      started = true
+    }
+  }
+  if (quote) throw new Error('Unterminated quote in arguments')
+  if (started) args.push(value)
+  return args
+}
+
+/* Deletion is available only through an explicit interactive confirmation. */
+async function clearTracker(ctx: ExtensionCommandContext): Promise<void> {
+  if (!ctx.hasUI) throw new Error('Clearing a tracker requires interactive confirmation')
+  const cwd = ctx.cwd
+  const session = await resolveSession(trackerEnv(ctx))
+  const path = join(session.root, session.sessionId)
+  const directory = await open(
+    path,
+    constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+  )
+  try {
+    const identity = await directory.stat({ bigint: true })
+    const choice = await ctx.ui.select(
+      `Clear session tracker?\nSession ID: ${session.sessionId}\nPath: ${path}\nThis irreversibly deletes this session's tracker, including its snapshot, history and notes. Other sessions and external references are not deleted.`,
+      ['Cancel', 'Delete tracker'],
+    )
+    if (choice !== 'Delete tracker') {
+      ctx.ui.notify('Tracker clear cancelled', 'info')
+      return
+    }
+    const current = await resolveSession(trackerEnv(ctx))
+    if (
+      ctx.cwd !== cwd || current.root !== session.root || current.sessionId !== session.sessionId
+    ) {
+      throw new Error('Session or directory changed during confirmation; nothing deleted')
+    }
+    await createSessionStore(session.root, session.sessionId).clear(session.sessionId, {
+      dev: identity.dev,
+      ino: identity.ino,
+    })
+    ctx.ui.notify(`Cleared tracker for session ${session.sessionId}`, 'info')
+    await refreshFooter(ctx)
+  } finally {
+    await directory.close()
+  }
+}
+
+/* Keep CLI output in the UI, outside the model conversation. */
+export default function registerTrackerCommand(pi: ExtensionAPI): void {
+  pi.registerCommand('tracker', {
+    description:
+      'Session tracker: /tracker [status|show|init|command]; /tracker --help for CLI help',
+    handler: async (input, ctx) => {
+      try {
+        const argv = parseArguments(input)
+        if (input.trim() === 'clear') {
+          await clearTracker(ctx)
+          return
+        }
+        const result = await runProgram(argv.length ? argv : ['status'], trackerEnv(ctx))
+        if (result.stdout) ctx.ui.notify(result.stdout.trimEnd(), 'info')
+        if (result.stderr) ctx.ui.notify(result.stderr.trimEnd(), 'error')
+        if (result.exitCode === 0) await refreshFooter(ctx)
+      } catch (error) {
+        ctx.ui.notify(error instanceof Error ? error.message : String(error), 'error')
+      }
+    },
+  })
+}
