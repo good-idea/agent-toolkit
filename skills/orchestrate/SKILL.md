@@ -93,9 +93,8 @@ Each sub-agent prompt must be **self-contained**: the sub-agent has no memory of
 ## Step 4 — Dispatch
 
 For an active tracker, before dispatch mark each affected authorized patch
-underway: `implementing` for investigation or implementation, `reviewing` for
-review, or another appropriate status. Reconcile patch and thread next actions;
-record agreed boundaries and links to existing context. Tracking does not grant
+`active` for investigation, implementation, or review. Reconcile patch and thread
+next actions; record agreed boundaries and links to existing context. Tracking does not grant
 permission.
 
 Send independent sub-agents in a **single message** with `run_in_background: true` so they run concurrently. Dependent sub-agents must wait for their dependencies to complete.

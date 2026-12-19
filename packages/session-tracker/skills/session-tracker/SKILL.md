@@ -14,10 +14,10 @@ one-off delegation, children, or a status-only request. An explicit tracker
 command or status request can use this skill without starting a tracked batch.
 
 For an eligible batch of individually tracked patches, including research or
-discovery patches, check for an existing tracker and initialize an absent one as
-below. A read-only checkout does not itself prohibit session-local tracker writes;
-respect any prohibition on those writes. Tracking does not authorize implementation
-or patches not explicitly authorized.
+discovery patches, check for an existing tracker. Initialize an absent one only
+when explicitly requested. A read-only checkout does not itself prohibit
+session-local tracker writes; respect any prohibition on those writes. Tracking
+does not authorize implementation or patches not explicitly authorized.
 
 ## Native tools and CLI fallback
 
@@ -72,8 +72,8 @@ At batch entry, check for an existing tracker for the **same** `PI_SESSION_ID`
 and agent directory before initializing. Use `status` and `status --view batch`
 to recover focus, return trail, patch state and recorded authorization; use
 `show` for the full snapshot. Only the diagnostic `Session directory does not
-exist` identifies an absent session: after confirming this is an eligible new
-tracked session or the user explicitly requested initialization, use `init`. A missing snapshot or history in an existing
+exist` identifies an absent session: use `init` only if the user explicitly
+requested initialization. A missing snapshot or history in an existing
 session directory (even an empty one) is incomplete, not absent; stop and
 investigate or recover it without initializing or overwriting. For any other
 read error, including invalid storage, permissions or lock failure, stop and
@@ -94,10 +94,12 @@ the scope. The tracker is read on demand, not injected each turn.
 
 Maintain the tracker at these checkpoints, not on every conversational turn:
 
-- **Before dispatch:** mark each affected authorized patch underway: `implementing`
-  for investigation or implementation, `reviewing` for review, or another
-  appropriate status. Reconcile its next action with its thread's; record
-  boundaries and dependencies.
+- **Before dispatch:** mark each affected authorized patch `active` for investigation,
+  implementation or review. Put useful work details in `next`; reconcile it with
+  the thread's next action and record boundaries and dependencies.
+- **For a direct question:** set the patch to `waiting` with `needsHuman: true` and
+  put the question or decision in `next`. Waiting for an external event alone does
+  not require human attention; `needsHuman` clears on leaving `waiting`.
 - **On a result or review:** record the outcome, patch status, evidence, blockers
   and review decision; reconcile its next action with the thread's next action.
 - **On objective switch or return:** record focus and return points; reconcile
@@ -107,8 +109,11 @@ Maintain the tracker at these checkpoints, not on every conversational turn:
 
 Put worthwhile findings and decisions in existing documents when possible and
 link them from the patch; use linked Markdown for longer context, not a second
-status table. No summary is mandatory. Confirm actual review and approval
-separately from plans; a blocked review preparation is not an open review.
+status table. No summary is mandatory. Threads and patches use `ready`, `active`,
+`waiting`, `blocked`, `parked`, or `done`; status is not approval. Only authorized `ready` patches with completed
+prerequisites and no open or blocked handoff are actionable. Confirm actual review
+and approval separately from plans; a blocked review preparation is not an open
+review.
 Continue other independent, authorized runnable work within the agreed
 boundaries. A changed diff needs fresh review; an agent review does not
 constitute human approval.
