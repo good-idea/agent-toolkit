@@ -59,6 +59,9 @@ describe('program adapter', () => {
   })
   it.each([
     ['status', '--json', '--json'],
+    ['status', '--view', 'batch'],
+    ['batch-authorize', '01'],
+    ['batch-clear', '01'],
     ['--reason', 'a', 'focus', '01', '--reason', 'b'],
     ['--view', 'full', 'status', '--view', 'batch'],
     ['focus', '01', '--wat'],

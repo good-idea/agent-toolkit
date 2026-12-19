@@ -22,12 +22,11 @@ function snapshot() {
         references: ['DISCOVERY.md#storage'],
       },
     ],
-    batch: { approved: ['03'] },
   }
 }
 
 describe('parseSnapshot', () => {
-  it('preserves IDs, the focus return point, and Markdown anchors without treating ready as authorized', () => {
+  it('preserves IDs, the focus return point, and Markdown anchors', () => {
     const parsed = parseSnapshot(snapshot())
     expect(parsed.focus).toBe('B')
     expect(parsed.returnTo).toEqual(['A'])
@@ -37,16 +36,15 @@ describe('parseSnapshot', () => {
       references: ['DISCOVERY.md#storage'],
       dependsOn: ['03'],
     })
-    expect(parsed.batch?.approved).toEqual(['03'])
   })
 
-  it('accepts optional review choice and grouping without changing authorization', () => {
+  it('accepts optional review choice and grouping', () => {
     const base = snapshot()
     const patches = [
       { ...base.patches[0], reviewMode: 'agent' as const, standalone: false, companions: ['04'] },
       { ...base.patches[1], reviewMode: 'human' as const, standalone: true },
     ]
-    const parsed = parseSnapshot({ ...base, patches, batch: undefined })
+    const parsed = parseSnapshot({ ...base, patches })
     expect(parsed.patches[0]).toMatchObject({ reviewMode: 'agent', companions: ['04'] })
     expect(parsed.patches[1]).toMatchObject({ reviewMode: 'human', standalone: true })
     expect(parsed.patches[0]?.status).toBe('done')
@@ -231,7 +229,7 @@ describe('parseSnapshot', () => {
       expect(() => parseSnapshot({ ...snapshot(), returnTo: ['A', 'B'] })).toThrow(/returnTo/)
     })
 
-    it('rejects a batch that purports to authorize a missing patch', () => {
+    it('rejects batch metadata on new snapshots', () => {
       expect(() => parseSnapshot({ ...snapshot(), batch: { approved: ['05'] } })).toThrow(/batch/)
     })
 

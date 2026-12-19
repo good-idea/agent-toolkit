@@ -2,7 +2,12 @@ import { z } from 'zod'
 import { parseSnapshot as parseCurrentSnapshot, type Snapshot as CurrentSnapshot } from './model.js'
 import { patchSchema, snapshotSchema, threadSchema } from './schema.js'
 
-const legacySnapshotSchema = snapshotSchema.extend({
+const storedBatchSchema = z.strictObject({
+  approved: z.array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/)),
+})
+const storedSnapshotSchema = snapshotSchema.extend({ batch: storedBatchSchema.optional() })
+
+const legacySnapshotSchema = storedSnapshotSchema.extend({
   threads: z.array(threadSchema.extend({
     status: z.enum(['planning', 'active', 'parked', 'blocked', 'done']),
   })),
@@ -27,6 +32,19 @@ const legacySnapshotSchema = snapshotSchema.extend({
 
 type Snapshot = z.infer<typeof legacySnapshotSchema>
 
+function stripBatch<T extends { batch?: { approved: string[] }; patches: { id: string }[] }>(
+  snapshot: T,
+): Omit<T, 'batch'> {
+  const patches = new Set(snapshot.patches.map(patch => patch.id))
+  const seen = new Set<string>()
+  for (const id of snapshot.batch?.approved ?? []) {
+    if (!patches.has(id) || seen.has(id)) throw new Error(`Invalid batch patch: ${id}`)
+    seen.add(id)
+  }
+  const { batch: _batch, ...remaining } = snapshot
+  return remaining
+}
+
 function parseLegacySnapshot(input: unknown): Snapshot {
   const snapshot = legacySnapshotSchema.parse(input)
   for (const { id, status, review } of snapshot.patches) {
@@ -50,12 +68,15 @@ export function decodeStoredSnapshot(input: unknown): CurrentSnapshot {
   try {
     return parseCurrentSnapshot(input)
   } catch (currentError) {
+    const stored = storedSnapshotSchema.safeParse(input)
+    if (stored.success) return parseCurrentSnapshot(stripBatch(stored.data))
     let legacy: Snapshot
     try {
       legacy = parseLegacySnapshot(input)
     } catch {
       throw currentError
     }
+    const withoutBatch = stripBatch(legacy)
     const threads = legacy.threads.map(thread => ({
       ...thread,
       status: thread.status === 'planning' ? 'parked' : thread.status,
@@ -108,6 +129,6 @@ export function decodeStoredSnapshot(input: unknown): CurrentSnapshot {
       }
       return { ...patch, status, ...(needsHuman ? { needsHuman: true } : {}) }
     })
-    return parseCurrentSnapshot({ ...legacy, threads, patches })
+    return parseCurrentSnapshot({ ...withoutBatch, threads, patches })
   }
 }

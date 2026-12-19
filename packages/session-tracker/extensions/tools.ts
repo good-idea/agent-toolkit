@@ -17,9 +17,7 @@ const namespace = { name: 'tracker', description: 'Explicit session-local coordi
  * fields stay discoverable without maintaining another copy of the model.
  */
 const threadOutput = Type.Unsafe(z.toJSONSchema(threadSchema))
-const patchOutput = Type.Unsafe(z.toJSONSchema(patchSchema.extend({
-  batchAuthorized: z.boolean().optional(),
-})))
+const patchOutput = Type.Unsafe(z.toJSONSchema(patchSchema))
 const outputSchema = Type.Object({
   result: Type.Object({
     focus: Type.Union([Type.String(), Type.Null()]),
@@ -28,7 +26,6 @@ const outputSchema = Type.Object({
     view: Type.Optional(Type.String()),
     threads: Type.Optional(Type.Array(threadOutput)),
     patches: Type.Optional(Type.Array(patchOutput)),
-    batch: Type.Optional(Type.Object({ approved: Type.Array(Type.String()) })),
     record: Type.Optional(
       Type.Union([threadOutput, patchOutput], {
         description: 'Affected thread or patch, including review handoff ID when opened',
@@ -49,7 +46,6 @@ async function run(command: TrackerOperation, ctx: ExtensionContext) {
   const output = command.type === 'show' || command.type === 'status' ? result : {
     focus: result.focus,
     returnTo: result.returnTo,
-    batch: 'batch' in result ? result.batch : undefined,
     record: [...result.threads, ...result.patches].find(item => item.id === id),
   }
   const text = JSON.stringify(output)
@@ -73,7 +69,7 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
     name: 'tracker_status',
     label: 'Tracker status',
     description:
-      'Read current session tracker: show snapshot or a full, batch, actionable, or attention report.',
+      'Read current session tracker: show snapshot or a full, actionable, or attention report.',
     parameters: parameters.status,
     async execute(_id, args, _signal, _update, ctx) {
       return run(
@@ -124,18 +120,6 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
     async execute(_id, args, _signal, _update, ctx) {
       const { action, ...rest } = args
       return run({ type: action === 'set' ? 'focus' : 'return', ...rest }, ctx)
-    },
-  })
-  pi.registerTool({
-    ...common,
-    name: 'tracker_batch',
-    label: 'Tracker batch',
-    description:
-      'Authorize or remove a patch from the current batch; authorization is not readiness.',
-    parameters: parameters.batch,
-    async execute(_id, args, _signal, _update, ctx) {
-      const { action, ...rest } = args
-      return run({ type: action === 'authorize' ? 'batch-authorize' : 'batch-clear', ...rest }, ctx)
     },
   })
   pi.registerTool({

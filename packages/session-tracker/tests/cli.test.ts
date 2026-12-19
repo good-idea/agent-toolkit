@@ -69,7 +69,7 @@ test('focus returns to the previous thread and records the transition', async ()
   })
 })
 
-test('review choice and batch permission are recorded without changing readiness', async () => {
+test('review choice is recorded without changing readiness', async () => {
   const { root, json } = createTestTracker()
   await json('init')
   await json('thread-create', { id: '01', title: 'Main', status: 'active' })
@@ -83,10 +83,6 @@ test('review choice and batch permission are recorded without changing readiness
     '--reference',
     'notes.md#review',
   )
-  const authorized = await json('batch-authorize', '001')
-  expect(authorized.patches[0].status).toBe('ready')
-  expect(authorized.batch.approved).toEqual(['001'])
-  expect((await json('batch-clear', '001')).batch.approved).toEqual([])
   expect((await json('show')).patches[0]).toMatchObject({
     id: '001',
     status: 'ready',
@@ -263,7 +259,6 @@ test('status reads the stored snapshot without changing it or history and show r
     status: 'ready',
     reviewMode: 'human',
   })
-  await json('batch-authorize', '01')
   const dir = join(root, 'session-tracker/s')
   const before = ['snapshot.json', 'events.jsonl'].map(file =>
     readFileSync(join(dir, file), 'utf8')
@@ -284,10 +279,9 @@ test('status reads the stored snapshot without changing it or history and show r
   const status = await run('status')
   expect(status.exitCode).toBe(0)
   expect(status.stdout).toContain('Focus: t')
-  expect(status.stdout).toContain('| Batch authorization | Planned review | Waiting for human |')
-  expect(status.stdout).toContain('| 01 | First | t | ready | authorized | human | no |')
+  expect(status.stdout).toContain('| 01 | First | t | ready | human | no |')
   const actionable = await json('status', '--view', 'actionable', '--json')
-  expect(actionable.patches).toMatchObject([{ id: '01', batchAuthorized: true }])
+  expect(actionable.patches).toMatchObject([{ id: '01', status: 'ready' }])
   expect((await json('status', '--view', 'attention', '--json')).patches).toEqual(
     [],
   )
@@ -407,7 +401,6 @@ async function reviewSession() {
   await ok('thread-create', { id: 't', title: 'Work', status: 'active' })
   for (const id of ['01', '02']) {
     await ok('patch-create', { id, title: id, thread: 't', status: 'ready' })
-    await ok('batch-authorize', id)
   }
   return { root, run, ok }
 }
@@ -432,7 +425,7 @@ const outcome = (handoffId: string, result = 'approved') => ({
   next: 'Follow up',
 })
 
-test('a permission blocker calls for attention while independent authorized work remains actionable', async () => {
+test('a permission blocker calls for attention while independent work remains actionable', async () => {
   const { ok } = await reviewSession()
   await ok(
     'review-set',

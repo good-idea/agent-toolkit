@@ -83,7 +83,6 @@ export const snapshotSchema = z.strictObject({
   returnTo: z.array(id),
   threads: z.array(threadSchema),
   patches: z.array(patchSchema),
-  batch: z.strictObject({ approved: z.array(id) }).optional(),
 })
 
 export type Snapshot = z.infer<typeof snapshotSchema>
@@ -177,7 +176,7 @@ function validatePatches(
 
 /*
  * Validate IDs and cross-record relationships before checking navigation
- * state and batch authorization references.
+ * state.
  */
 function validateRelationships(snapshot: Snapshot): void {
   const threads = new Map(snapshot.threads.map(thread => [thread.id, thread]))
@@ -201,19 +200,17 @@ function validateRelationships(snapshot: Snapshot): void {
   checkCycles(new Map(records.map(({ id, parent }) => [id, parent ? [parent] : []])), 'Parent')
   checkCycles(new Map(records.map(({ id, dependsOn }) => [id, dependsOn ?? []])), 'Dependency')
 
-  validateNavigationAndBatch(snapshot, threads, patches)
+  validateNavigation(snapshot, threads)
 }
 
 /*
- * Ensure focus and its return trail are valid threads, and batch approvals
- * refer to distinct patches present in this snapshot.
+ * Ensure focus and its return trail are valid threads.
  */
-function validateNavigationAndBatch(
+function validateNavigation(
   snapshot: Snapshot,
   threads: Map<string, Snapshot['threads'][number]>,
-  patches: Map<string, Snapshot['patches'][number]>,
 ): void {
-  const { focus, returnTo, batch } = snapshot
+  const { focus, returnTo } = snapshot
   if (focus && !threads.has(focus)) throw new Error(`Unknown focus thread: ${focus}`)
   const trail = new Set(focus ? [focus] : [])
   for (const target of returnTo) {
@@ -221,12 +218,6 @@ function validateNavigationAndBatch(
       throw new Error(`Invalid returnTo thread: ${target}`)
     }
     trail.add(target)
-  }
-
-  const approved = new Set<string>()
-  for (const patch of batch?.approved ?? []) {
-    if (!patches.has(patch) || approved.has(patch)) throw new Error(`Invalid batch patch: ${patch}`)
-    approved.add(patch)
   }
 }
 

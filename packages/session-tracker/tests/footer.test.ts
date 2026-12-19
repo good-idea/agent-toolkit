@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
-import { refreshFooter, trackerEnv } from '../extensions/context.js'
+import { refreshFooter, stopFooter, trackerEnv } from '../extensions/context.js'
 import registerSessionTracker from '../extensions/index.js'
 import { parseSnapshot } from '../model.js'
 import { runProgram } from '../program.js'
@@ -12,11 +12,13 @@ import { createSessionStore } from '../store.js'
 const directories: string[] = []
 
 afterEach(async () => {
+  stopFooter()
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   await Promise.all(directories.splice(0).map(dir => rm(dir, { recursive: true, force: true })))
 })
 
-async function fixture() {
+async function fixture(themed = false) {
   const dir = await mkdtemp(join(tmpdir(), 'tracker-footer-'))
   directories.push(dir)
   vi.stubEnv('PI_CODING_AGENT_DIR', dir)
@@ -26,6 +28,9 @@ async function fixture() {
     hasUI: true,
     sessionManager: { getSessionId: () => 'actual-session' },
     ui: {
+      theme: themed
+        ? { fg: (color: string, text: string) => `<${color}>${text}</${color}>` }
+        : undefined,
       setStatus: (key: string, value: string | undefined) => {
         if (key === 'session-tracker') statuses.push(value)
       },
@@ -50,88 +55,117 @@ async function fixture() {
   return { ctx, dir, env, emit, statuses, store }
 }
 
-test('footer reads the actual Pi session and counts batch and human attention', async () => {
-  const { ctx, statuses, store } = await fixture()
+async function initPatches(store: ReturnType<typeof createSessionStore>, statuses: string[]) {
   await store.init(
     parseSnapshot({
       version: 1,
-      focus: 'main',
+      focus: null,
       returnTo: [],
       threads: [{ id: 'main', title: 'Main', status: 'active' }],
-      patches: [
-        { id: '01', title: 'Ready', thread: 'main', status: 'ready' },
-        { id: '02', title: 'Waiting', thread: 'main', status: 'waiting', needsHuman: true },
-        { id: '03', title: 'Feedback', thread: 'main', status: 'waiting', needsHuman: true },
-        { id: '04', title: 'External', thread: 'main', status: 'waiting' },
-        {
-          id: '05',
-          title: 'Planned human review',
-          thread: 'main',
-          status: 'ready',
-          reviewMode: 'human',
-        },
-      ],
-      batch: { approved: ['01'] },
+      patches: statuses.map((status, index) => ({
+        id: `p${index}`,
+        title: `Patch ${index}`,
+        thread: 'main',
+        status,
+      })),
     }),
     { type: 'init' },
   )
+}
+
+test('footer counts actual patch statuses in order, with theme colors and no parked group', async () => {
+  const { ctx, statuses, store } = await fixture(true)
+  await initPatches(store, ['done', 'ready', 'active', 'waiting', 'blocked', 'parked', 'done'])
   expect(trackerEnv(ctx).PI_SESSION_ID).toBe('actual-session')
+  vi.useFakeTimers()
   await refreshFooter(ctx)
-  expect(statuses).toEqual(['tracker: main | batch 1 | human 2'])
+  expect(statuses).toEqual([
+    '<success>●</success> 1  <accent>●</accent> 1  <warning>●</warning> 1  <error>●</error> 1  <success>✓</success> 2',
+  ])
+  vi.advanceTimersByTime(700)
+  expect(statuses.at(-1)).toBe(
+    '<success>●</success> 1  <accent>○</accent> 1  <warning>●</warning> 1  <error>●</error> 1  <success>✓</success> 2',
+  )
+  vi.advanceTimersByTime(700)
+  expect(statuses.at(-1)).toBe(statuses[0])
 })
 
-test('footer clears when the tracker is absent or cleared', async () => {
+test('footer clears for missing, empty, parked-only and deleted trackers', async () => {
   const { ctx, statuses, store } = await fixture()
   await refreshFooter(ctx)
-  await store.init(
-    parseSnapshot({ version: 1, focus: null, returnTo: [], threads: [], patches: [] }),
-    {
-      type: 'init',
-    },
-  )
+  await initPatches(store, ['parked'])
   await refreshFooter(ctx)
   await store.clear('actual-session')
   await refreshFooter(ctx)
-  expect(statuses).toEqual([undefined, 'tracker: no focus | batch 0 | human 0', undefined])
+  expect(statuses).toEqual([undefined, undefined, undefined])
+})
+
+test('refresh and shutdown stop animation, and no UI invalidates in-flight refreshes', async () => {
+  const { ctx, emit, statuses, store } = await fixture()
+  await initPatches(store, ['active'])
+  vi.useFakeTimers()
+  await refreshFooter(ctx)
+  vi.advanceTimersByTime(700)
+  expect(statuses).toEqual(['● 1', '○ 1'])
+  await emit('session_shutdown')
+  vi.advanceTimersByTime(2100)
+  expect(statuses).toHaveLength(2)
+  vi.useRealTimers()
+  const pending = refreshFooter(ctx)
+  await refreshFooter({ ...ctx, hasUI: false })
+  await pending
+  expect(statuses).toHaveLength(2)
+})
+
+test('ticks use the last snapshot and deletion refresh stops the timer', async () => {
+  const { ctx, statuses, store } = await fixture()
+  await initPatches(store, ['active'])
+  vi.useFakeTimers()
+  await refreshFooter(ctx)
+  await store.clear('actual-session')
+  vi.advanceTimersByTime(700)
+  expect(statuses).toEqual(['● 1', '○ 1'])
+  await refreshFooter(ctx)
+  expect(statuses.at(-1)).toBeUndefined()
+  vi.advanceTimersByTime(2100)
+  expect(statuses).toEqual(['● 1', '○ 1', undefined])
 })
 
 test('footer does not wait for a held tracker lock', async () => {
   const { ctx, dir, statuses, store } = await fixture()
-  await store.init(
-    parseSnapshot({ version: 1, focus: null, returnTo: [], threads: [], patches: [] }),
-    {
-      type: 'init',
-    },
-  )
+  await initPatches(store, ['ready'])
   await mkdir(join(dir, 'session-tracker', 'actual-session', 'session.lock'), { mode: 0o700 })
   await refreshFooter(ctx)
   expect(statuses).toEqual([undefined])
 }, 1000)
 
-test('settlement reflects external CLI initialization, focus changes and removal', async () => {
+test('settlement reflects external CLI initialization and tracker removal', async () => {
   const { emit, env, statuses, store } = await fixture()
   await emit('session_start')
   expect((await runProgram(['init'], env)).exitCode).toBe(0)
   expect(
+    (await runProgram(['thread-create', '{"id":"work","title":"Work","status":"active"}'], env))
+      .exitCode,
+  ).toBe(0)
+  expect(
     (await runProgram([
-      'thread-create',
-      '{"id":"work","title":"Work","status":"active"}',
+      'patch-create',
+      '{"id":"01","title":"Work","thread":"work","status":"ready"}',
     ], env)).exitCode,
   ).toBe(0)
-  expect((await runProgram(['focus', 'work'], env)).exitCode).toBe(0)
   await emit('agent_settled')
   await store.clear('actual-session')
   await emit('agent_settled')
-  expect(statuses).toEqual([undefined, 'tracker: work | batch 0 | human 0', undefined])
+  expect(statuses).toEqual([undefined, '● 1', undefined])
 })
 
-test('settlement restores the footer after transient lock contention', async () => {
-  const { dir, emit, env, statuses } = await fixture()
-  expect((await runProgram(['init'], env)).exitCode).toBe(0)
+test('settlement restores footer after transient lock contention', async () => {
+  const { dir, emit, statuses, store } = await fixture()
+  await initPatches(store, ['done'])
   const lock = join(dir, 'session-tracker', 'actual-session', 'session.lock')
   await mkdir(lock, { mode: 0o700 })
   await emit('session_start')
   await rm(lock, { recursive: true })
   await emit('agent_settled')
-  expect(statuses).toEqual([undefined, 'tracker: no focus | batch 0 | human 0'])
+  expect(statuses).toEqual([undefined, '✓ 1'])
 }, 1000)

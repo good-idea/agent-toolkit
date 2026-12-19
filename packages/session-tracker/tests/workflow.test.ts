@@ -4,7 +4,7 @@ import { parseSnapshot } from '../model.js'
 import { createSessionStore } from '../store.js'
 import { createTestTracker } from './cli-harness.js'
 
-async function statusSession(patches: object[], approved: string[] = []) {
+async function statusSession(patches: object[]) {
   const { root, json } = createTestTracker('workflow')
   const store = createSessionStore(join(root, 'session-tracker'), 'workflow')
   await store.init(
@@ -14,7 +14,6 @@ async function statusSession(patches: object[], approved: string[] = []) {
       returnTo: [],
       threads: [{ id: 't', title: 'Work', status: 'active' }],
       patches,
-      batch: { approved },
     }),
     { type: 'init' },
   )
@@ -76,7 +75,7 @@ test('saved changes-requested agent review is actionable without releasing its d
   const { json } = await statusSession([
     { id: 'p', title: 'Patch', thread: 't', status: 'ready', review },
     { id: 'd', title: 'Dependent', thread: 't', status: 'ready', dependsOn: ['p'] },
-  ], ['p', 'd'])
+  ])
   expect((await json('status', '--view', 'attention', '--json')).patches).toEqual([])
   expect(
     (await json('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
@@ -92,6 +91,24 @@ async function commandSession() {
   return command
 }
 
+test('ready patches in parked threads are excluded until the thread resumes', async () => {
+  const command = await commandSession()
+  await command('thread-create', { id: 'park', title: 'Parked', status: 'parked' })
+  await command('patch-create', { id: 'p', title: 'Patch', thread: 'park', status: 'ready' })
+  await command('patch-create', { id: 'q', title: 'Independent', thread: 't', status: 'ready' })
+  expect(
+    (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
+      p.id
+    ),
+  ).toEqual(['q'])
+  await command('thread-update', 'park', { status: 'active' })
+  expect(
+    (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
+      p.id
+    ),
+  ).toEqual(['p', 'q'])
+})
+
 test('a patch with requested changes is actionable but does not unblock its dependent', async () => {
   const command = await commandSession()
   await command(
@@ -102,8 +119,6 @@ test('a patch with requested changes is actionable but does not unblock its depe
     'patch-create',
     { id: 'd', title: 'Dependent', thread: 't', status: 'ready', dependsOn: ['p'] },
   )
-  await command('batch-authorize', 'p')
-  await command('batch-authorize', 'd')
   const revision = 'a'.repeat(40)
   const tuicrPath = '/tmp/review.json'
   const opened = await command(
@@ -146,7 +161,6 @@ test('a technical review preparation blocker does not ask for human attention', 
     'patch-create',
     { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
   )
-  await command('batch-authorize', 'p')
   await command(
     'review-set',
     'p',
@@ -167,7 +181,7 @@ test('a technical review preparation blocker does not ask for human attention', 
   })
 })
 
-test('a human-review patch with changes requested becomes actionable only with batch permission', async () => {
+test('a human-review patch with changes requested becomes actionable', async () => {
   const command = await commandSession()
   await command('patch-create', {
     id: 'p',
@@ -199,8 +213,6 @@ test('a human-review patch with changes requested becomes actionable only with b
     state: 'completed',
     outcome: 'changes-requested',
   })
-  expect((await command('status', '--view', 'actionable', '--json')).patches).toEqual([])
-  await command('batch-authorize', 'p')
   expect(
     (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
       p.id
@@ -224,7 +236,6 @@ test('human review mode alone does not prevent a done dependency from releasing 
     status: 'ready',
     dependsOn: ['p'],
   })
-  await command('batch-authorize', 'd')
   expect(
     (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
       p.id
@@ -244,7 +255,6 @@ test('commented review waits without approving or releasing a dependent', async 
     status: 'ready',
     dependsOn: ['p'],
   })
-  await command('batch-authorize', 'd')
   const revision = 'c'.repeat(40)
   const tuicrPath = '/tmp/review.json'
   const opened = await command('review-set', 'p', {

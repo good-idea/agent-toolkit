@@ -78,7 +78,7 @@ function createProgram(
     })
   program.addOption(valueOption('reason', 'Record a reason in event history'))
     .addOption(valueOption('reference', 'Record an evidence reference in event history'))
-    .addOption(valueOption('view', 'Status view: full, batch, actionable, or attention'))
+    .addOption(valueOption('view', 'Status view: full, actionable, or attention'))
     .option('--json', 'Output status as JSON')
   for (const name of ['reason', 'reference', 'view', 'json']) {
     program.on(`option:${name}`, () => {
@@ -89,8 +89,8 @@ function createProgram(
   program.addHelpText(
     'after',
     `
-Status views: full shows all patches; batch shows authorized patches; actionable shows
-    authorized ready patches with completed prerequisites and no open or blocked handoff.
+Status views: full shows all patches; actionable shows ready patches in non-parked
+    threads with completed prerequisites and no open or blocked handoff.
     Attention shows waiting patches with needsHuman true, open handoffs, and blocked
     handoffs only when humanAction is present. Review mode alone is not a handoff or approval.
 Examples:
@@ -126,7 +126,7 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
     else if (type === 'clear') command = { type }
     else if (type === 'status') {
       const view = options.view ?? 'full'
-      if (!['full', 'batch', 'actionable', 'attention'].includes(view)) {
+      if (!['full', 'actionable', 'attention'].includes(view)) {
         throw new Error('Invalid --view')
       }
       command = { type, view: view as StatusView, json: options.json ?? false }
@@ -166,8 +166,6 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
     ['review-complete', '<id> <json>', 'Record outcome for an exact handoff'],
     ['focus', '<id>', 'Switch focus'],
     ['return', '', 'Return to the most recent focus'],
-    ['batch-authorize', '<id>', 'Authorize a patch'],
-    ['batch-clear', '<id>', 'Remove a patch from the authorized batch'],
   ]
   for (const [type, args, description] of definitions) {
     const subcommand = program.command(`${type} ${args}`.trim()).description(description)

@@ -2,11 +2,19 @@ import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { lstat } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { isAbsolute, join } from 'node:path'
-import { statusReport } from '../report.js'
+import type { Snapshot } from '../model.js'
+import { statusColors } from '../report.js'
 import { resolveSession } from '../session.js'
 import { createSessionStore } from '../store.js'
 
 let latestRefresh = 0
+let timer: ReturnType<typeof setInterval> | undefined
+
+export function stopFooter(): void {
+  latestRefresh++
+  if (timer) clearInterval(timer)
+  timer = undefined
+}
 
 export function trackerEnv(ctx: ExtensionContext): NodeJS.ProcessEnv {
   return { ...process.env, PI_SESSION_ID: ctx.sessionManager.getSessionId() }
@@ -28,25 +36,68 @@ async function trackerExists(env: NodeJS.ProcessEnv): Promise<boolean> {
   }
 }
 
+const statusOrder = ['ready', 'active', 'waiting', 'blocked', 'done'] as const
+type FooterStatus = typeof statusOrder[number]
+type FooterGroup = { status: FooterStatus; count: number }
+
+function footerGroups(snapshot: Snapshot): FooterGroup[] {
+  const counts: Record<FooterStatus, number> = {
+    ready: 0,
+    active: 0,
+    waiting: 0,
+    blocked: 0,
+    done: 0,
+  }
+  for (const patch of snapshot.patches) {
+    if (patch.status !== 'parked') counts[patch.status]++
+  }
+  return statusOrder.flatMap(status => counts[status] ? [{ status, count: counts[status] }] : [])
+}
+
+function renderFooter(
+  ctx: ExtensionContext,
+  groups: FooterGroup[],
+  activeFilled: boolean,
+): string | undefined {
+  const rendered = groups.map(({ status, count }) => {
+    const symbol = status === 'done' ? '✓' : status === 'active' && !activeFilled ? '○' : '●'
+    const colored = ctx.ui.theme?.fg(statusColors[status], symbol) ?? symbol
+    return `${colored} ${count}`
+  })
+  return rendered.length ? rendered.join('  ') : undefined
+}
+
 export async function refreshFooter(ctx: ExtensionContext): Promise<void> {
-  const refresh = ++latestRefresh
+  stopFooter()
+  const refresh = latestRefresh
   if (!ctx.hasUI) return
-  let status: string | undefined
+  let groups: FooterGroup[] = []
   try {
     const env = trackerEnv(ctx)
     if (await trackerExists(env)) {
       const { root, sessionId } = await resolveSession(env)
       const { snapshot } = await createSessionStore(root, sessionId, { lockTimeoutMs: 0 }).read()
-      const batch = statusReport(snapshot, 'batch').patches.length
-      const attention = statusReport(snapshot, 'attention').patches.length
-      status = `tracker: ${snapshot.focus ?? 'no focus'} | batch ${batch} | human ${attention}`
+      groups = footerGroups(snapshot)
     }
   } catch {
     /* Missing, busy, or invalid trackers should not interrupt the session. */
   }
-  try {
-    if (refresh === latestRefresh) ctx.ui.setStatus('session-tracker', status)
-  } catch {
-    /* The host may have already disposed this UI during session replacement. */
+  if (refresh !== latestRefresh) return
+  let activeFilled = true
+  function update(): boolean {
+    try {
+      ctx.ui.setStatus('session-tracker', renderFooter(ctx, groups, activeFilled))
+      return true
+    } catch {
+      /* The host may have disposed this UI during session replacement. */
+      return false
+    }
   }
+  if (!update() || !groups.some(group => group.status === 'active')) return
+  timer = setInterval(() => {
+    if (refresh !== latestRefresh) return
+    activeFilled = !activeFilled
+    if (!update()) stopFooter()
+  }, 700)
+  timer.unref()
 }

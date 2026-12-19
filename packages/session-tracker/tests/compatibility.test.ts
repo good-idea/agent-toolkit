@@ -41,6 +41,17 @@ it('reads legacy state without writing and persists canonical statuses on the ne
     batch: { approved: ['02', '03'] },
   }
   const { store, path, history } = await legacyStore(snapshot)
+  await writeFile(
+    history,
+    `${
+      JSON.stringify({
+        revision: 1,
+        timestamp: '2026-01-01T00:00:00.000Z',
+        type: 'batch-authorize',
+        affectedId: '02',
+      })
+    }\n`,
+  )
   const before = await readFile(path, 'utf8')
   const events = await readFile(history, 'utf8')
   const state = await store.read()
@@ -55,7 +66,7 @@ it('reads legacy state without writing and persists canonical statuses on the ne
   ])
   expect(state.snapshot.patches[3]).toMatchObject({ needsHuman: true })
   expect(state.snapshot.patches[1].dependsOn).toEqual(['01'])
-  expect(state.snapshot.batch?.approved).toEqual(['02', '03'])
+  expect(state.snapshot).not.toHaveProperty('batch')
   expect(await readFile(path, 'utf8')).toBe(before)
   expect(await readFile(history, 'utf8')).toBe(events)
   await store.update(current => ({ snapshot: current, event: { type: 'update' } }))
@@ -215,7 +226,7 @@ it('does not mistake a completed human review for a new request for attention', 
     version: 1,
     focus: null,
     returnTo: [],
-    threads: [{ id: 'T', title: 'Thread', status: 'planning' }],
+    threads: [{ id: 'T', title: 'Thread', status: 'active' }],
     patches: [
       {
         id: 'commented',
@@ -254,6 +265,74 @@ it('does not mistake a completed human review for a new request for attention', 
   expect(state.patches[2]).toMatchObject({ status: 'waiting', needsHuman: true })
   expect(statusReport(state, 'attention').patches.map(patch => patch.id)).toEqual(['feedback'])
   expect(statusReport(state, 'actionable').patches.map(patch => patch.id)).toEqual(['changes'])
+  expect(await readFile(path, 'utf8')).toBe(before)
+  expect(await readFile(history, 'utf8')).toBe(events)
+})
+
+it('reads six-status snapshots with batch metadata without changing statuses or files', async () => {
+  const snapshot = {
+    version: 1,
+    focus: 'T',
+    returnTo: [],
+    threads: [{ id: 'T', title: 'Thread', status: 'active' }],
+    patches: [
+      { id: 'P', thread: 'T', title: 'Ready', status: 'ready' },
+      { id: 'Q', thread: 'T', title: 'Parked', status: 'parked' },
+    ],
+    batch: { approved: ['Q'] },
+  }
+  const { store, path, history } = await legacyStore(snapshot)
+  const before = await readFile(path, 'utf8')
+  const events = await readFile(history, 'utf8')
+  const state = await store.read()
+  expect(state.snapshot.patches.map(patch => patch.status)).toEqual(['ready', 'parked'])
+  expect(state.snapshot).not.toHaveProperty('batch')
+  expect(await readFile(path, 'utf8')).toBe(before)
+  expect(await readFile(history, 'utf8')).toBe(events)
+  await store.update(current => ({ snapshot: current, event: { type: 'update' } }))
+  expect(JSON.parse(await readFile(path, 'utf8')).snapshot).toEqual(state.snapshot)
+  expect((await readFile(history, 'utf8')).startsWith(events)).toBe(true)
+})
+
+it.each([
+  ['six-status', 'active', 'ready'],
+  ['historical', 'planning', 'planned'],
+])(
+  'rejects invalid %s batch references without changing files',
+  async (_generation, threadStatus, patchStatus) => {
+    for (const approved of [['missing'], ['P', 'P'], ['bad id']]) {
+      const snapshot = {
+        version: 1,
+        focus: null,
+        returnTo: [],
+        threads: [{ id: 'T', title: 'Thread', status: threadStatus }],
+        patches: [{ id: 'P', thread: 'T', title: 'Patch', status: patchStatus }],
+        batch: { approved },
+      }
+      const { store, path, history } = await legacyStore(snapshot)
+      const before = await readFile(path, 'utf8')
+      const events = await readFile(history, 'utf8')
+      await expect(store.read()).rejects.toThrow(/invalid snapshot/i)
+      expect(await readFile(path, 'utf8')).toBe(before)
+      expect(await readFile(history, 'utf8')).toBe(events)
+    }
+  },
+)
+
+it('rejects batch metadata on updates without changing stored files', async () => {
+  const { store, path, history } = await legacyStore({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [],
+    patches: [],
+  })
+  const before = await readFile(path, 'utf8')
+  const events = await readFile(history, 'utf8')
+  await expect(store.update(snapshot => ({
+    snapshot: { ...snapshot, batch: { approved: [] } },
+    event: { type: 'update' },
+  }))).rejects.toThrow(/batch/i)
   expect(await readFile(path, 'utf8')).toBe(before)
   expect(await readFile(history, 'utf8')).toBe(events)
 })

@@ -90,23 +90,26 @@ it('renders filtered TUI status and keeps full detail independent of the view', 
   await runProgram(['thread-create', '{"id":"t","title":"Main thread","status":"active"}'], f.env)
   await runProgram([
     'patch-create',
-    '{"id":"p1","thread":"t","title":"Authorized patch","status":"ready","source":"distinct-source"}',
+    '{"id":"p1","thread":"t","title":"Ready patch","status":"ready","source":"distinct-source"}',
   ], f.env)
+  await runProgram(
+    ['thread-create', '{"id":"deferred","title":"Deferred","status":"parked"}'],
+    f.env,
+  )
   await runProgram([
     'patch-create',
-    '{"id":"p2","thread":"t","title":"Other patch","status":"parked"}',
+    '{"id":"p2","thread":"deferred","title":"Other patch","status":"ready"}',
   ], f.env)
-  await runProgram(['batch-authorize', 'p1'], f.env)
 
-  await f.run('status --view batch')
+  await f.run('status --view actionable')
   expect(f.output[0]?.text).toContain('● p1-t')
-  expect(f.output[0]?.text).toContain('Authorized patch')
+  expect(f.output[0]?.text).toContain('Ready patch')
   expect(f.output[0]?.text).not.toContain('Other patch')
   expect(f.output[0]?.text).not.toContain('distinct-source')
 
-  await f.run('status --view batch --full')
+  await f.run('status --view actionable --full')
   expect(f.output[0]?.text).toContain('● p1-t')
-  expect(f.output[0]?.text).toContain('Authorized patch')
+  expect(f.output[0]?.text).toContain('Ready patch')
   expect(f.output[0]?.text).not.toContain('Other patch')
   expect(f.output[0]?.text).toContain('distinct-source')
 
@@ -149,7 +152,7 @@ it('shows the field guide without reading or initializing an idle tracker, inclu
   expect(await readdir(f.dir)).toEqual([])
   f.ctx.mode = 'rpc'
   await f.run('guide')
-  expect(f.output[0]?.text).toContain('● - authorized in the batch; ○ not authorized.')
+  expect(f.output[0]?.text).toContain('Park a thread to defer its patches')
   expect(f.output[0]?.text).not.toContain('\x1b[')
   await f.run('?')
   expect(f.output[0]?.text).toContain('Threads and patches')

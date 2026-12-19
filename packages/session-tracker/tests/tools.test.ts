@@ -59,18 +59,28 @@ test('tool mutations are visible to CLI and status uses current Pi identity', as
     data: { id: '01a', title: 'Patch', thread: '01', status: 'ready' },
   })
   await tracker.call('tracker_focus', { action: 'set', id: '01' })
-  await tracker.call('tracker_batch', { action: 'authorize', id: '01a' })
   const status = await tracker.call('tracker_status', { view: 'actionable' })
   expect(status.structuredContent).toMatchObject({
-    result: { focus: '01', patches: [{ id: '01a', batchAuthorized: true }] },
+    result: { focus: '01', patches: [{ id: '01a', status: 'ready' }] },
   })
   const cli = await runProgram(['show'], tracker.env)
-  expect(JSON.parse(cli.stdout)).toMatchObject({ focus: '01', batch: { approved: ['01a'] } })
+  expect(JSON.parse(cli.stdout)).toMatchObject({
+    focus: '01',
+    patches: [{ id: '01a', status: 'ready' }],
+  })
   tracker.switchSession('session-two')
   await expect(tracker.call('tracker_status', { view: 'show' })).rejects.toThrow()
   await tracker.call('tracker_init', {})
   const other = await tracker.call('tracker_status', { view: 'show' })
   expect(other.structuredContent).toMatchObject({ result: { threads: [], patches: [] } })
+})
+
+test('removed batch tool and view are unavailable at the tool boundary', async () => {
+  const tracker = setup()
+  expect(tracker.tools.has('tracker_batch')).toBe(false)
+  await expect(tracker.call('tracker_status', { view: 'batch' })).rejects.toThrow(
+    'Invalid tool arguments',
+  )
 })
 
 test('invalid fields, unknown references and stale reviews do not change state', async () => {
@@ -173,7 +183,7 @@ test('review handoff and completion return the generated identity and persist ap
   })
 })
 
-test('updates, return focus and batch removal change the shared snapshot and footer', async () => {
+test('updates and return focus change the shared snapshot and footer', async () => {
   const tracker = setup()
   await tracker.call('tracker_init', {})
   await tracker.call('tracker_thread', {
@@ -201,18 +211,15 @@ test('updates, return focus and batch removal change the shared snapshot and foo
     id: 'p',
     data: { status: 'active' },
   })
-  await tracker.call('tracker_batch', { action: 'authorize', id: 'p' })
-  await tracker.call('tracker_batch', { action: 'remove', id: 'p' })
   const snapshot = await tracker.json('show')
   expect(snapshot).toMatchObject({
     focus: 'a',
     threads: [{ id: 'a' }, { id: 'b', status: 'active', next: 'Continue' }],
     patches: [{ id: 'p', status: 'active' }],
-    batch: { approved: [] },
   })
   expect(tracker.ctx.ui.setStatus).toHaveBeenLastCalledWith(
     'session-tracker',
-    'tracker: a | batch 0 | human 0',
+    '● 1',
   )
 })
 

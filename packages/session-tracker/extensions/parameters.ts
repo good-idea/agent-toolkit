@@ -103,7 +103,7 @@ export const parameters = {
   status: Type.Object({
     view: Type.Optional(
       Type.Union(
-        ['show', 'full', 'batch', 'actionable', 'attention'].map(value => Type.Literal(value)),
+        ['show', 'full', 'actionable', 'attention'].map(value => Type.Literal(value)),
       ),
     ),
   }, objectOptions),
@@ -114,11 +114,6 @@ export const parameters = {
     Type.Object({ action: Type.Literal('set'), id, ...metadata }, objectOptions),
     Type.Object({ action: Type.Literal('return'), ...metadata }, objectOptions),
   ]),
-  batch: Type.Object({
-    action: Type.Union([Type.Literal('authorize'), Type.Literal('remove')]),
-    id,
-    ...metadata,
-  }, objectOptions),
   review: Type.Union([
     Type.Object({ action: Type.Literal('set'), id, data: reviewSet, ...metadata }, objectOptions),
     Type.Object(

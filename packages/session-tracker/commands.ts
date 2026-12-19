@@ -12,8 +12,6 @@ export type MutationCommand = {
     | 'review-complete'
     | 'focus'
     | 'return'
-    | 'batch-authorize'
-    | 'batch-clear'
   id?: string
   data?: Record<string, unknown>
   reason?: string
@@ -24,7 +22,6 @@ type Transition = NonNullable<EventInput['transition']>
 type Change = { snapshot: Snapshot; affectedId: string; transition: Transition }
 type RecordCommand = 'thread-create' | 'thread-update' | 'patch-create' | 'patch-update'
 type ReviewCommand = 'review-set' | 'review-complete'
-type BatchCommand = 'batch-authorize' | 'batch-clear'
 
 /*
  * Reject non-object command payloads before examining their fields.
@@ -250,26 +247,6 @@ function changeFocus(snapshot: Snapshot, type: 'focus' | 'return', id?: string):
 }
 
 /*
- * Change authorization independently of patch status and review readiness.
- */
-function changeBatch(snapshot: Snapshot, type: BatchCommand, id: string): Change {
-  if (!snapshot.patches.some(patch => patch.id === id)) throw new Error(`Unknown patch: ${id}`)
-  const approved = snapshot.batch?.approved ?? []
-  const authorize = type === 'batch-authorize'
-  if (authorize && approved.includes(id)) throw new Error('Patch already authorized')
-  if (!authorize && !approved.includes(id)) throw new Error('Patch is not authorized')
-  const updated = authorize ? [...approved, id] : approved.filter(patch => patch !== id)
-  return {
-    snapshot: parseSnapshot({ ...snapshot, batch: { approved: updated } }),
-    affectedId: id,
-    transition: {
-      from: authorize ? 'not authorized' : 'authorized',
-      to: authorize ? 'authorized' : 'not authorized',
-    },
-  }
-}
-
-/*
  * Route a mutation to its domain and return a validated snapshot with its event
  * for atomic persistence under the store lock; never modify the caller's input.
  */
@@ -302,10 +279,6 @@ export function applyCommand(
         break
       case 'focus':
         change = changeFocus(snapshot, type, id)
-        break
-      case 'batch-authorize':
-      case 'batch-clear':
-        change = changeBatch(snapshot, type, id)
         break
       default:
         throw new Error('Invalid command or arguments; use --help')

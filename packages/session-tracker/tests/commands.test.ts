@@ -135,7 +135,6 @@ describe('mutation commands', () => {
     status => {
       const initial: Snapshot = {
         ...base,
-        batch: { approved: ['P', 'Q'] },
         patches: [...base.patches, {
           id: 'Q',
           title: 'Dependent',
@@ -213,7 +212,6 @@ describe('mutation commands', () => {
   it('releases a dependent only after a fresh matched approval following a restart', () => {
     const initial: Snapshot = {
       ...base,
-      batch: { approved: ['P', 'Q'] },
       patches: [...base.patches, {
         id: 'Q',
         title: 'Dependent',
@@ -334,12 +332,10 @@ describe('mutation commands', () => {
       .toThrow(/needsHuman/)
   })
 
-  it('preserves focus and authorization validation', () => {
+  it('preserves focus validation and return navigation', () => {
     expect(() => applyCommand(base, { type: 'focus', id: 'missing' })).toThrow(/Unknown thread/)
     const focused = applyCommand(base, { type: 'focus', id: 'T' }).snapshot
-    const authorized = applyCommand(focused, { type: 'batch-authorize', id: 'P' }).snapshot
-    expect(authorized.batch?.approved).toEqual(['P'])
-    expect(applyCommand(authorized, { type: 'batch-clear', id: 'P' }).snapshot.batch?.approved)
-      .toEqual([])
+    expect(focused.focus).toBe('T')
+    expect(() => applyCommand(focused, { type: 'return' })).toThrow(/No return point/)
   })
 })

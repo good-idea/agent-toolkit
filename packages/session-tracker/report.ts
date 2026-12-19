@@ -1,6 +1,6 @@
 import type { Snapshot } from './model.js'
 
-export type StatusView = 'full' | 'batch' | 'actionable' | 'attention'
+export type StatusView = 'full' | 'actionable' | 'attention'
 
 export const statusColors = {
   ready: 'success',
@@ -39,15 +39,13 @@ function ready(patch: Snapshot['patches'][number], complete: Set<string>): boole
 }
 
 export function statusReport(snapshot: Snapshot, view: StatusView) {
-  const authorized = new Set(snapshot.batch?.approved ?? [])
   const complete = completedIds(snapshot)
   const patches = snapshot.patches.filter(patch => {
     if (view === 'full') return true
     if (view === 'attention') return waitingForHuman(patch)
-    if (!authorized.has(patch.id)) return false
-    if (view === 'batch') return true
-    return ready(patch, complete)
-  }).map(patch => ({ ...patch, batchAuthorized: authorized.has(patch.id) }))
+    return snapshot.threads.find(thread => thread.id === patch.thread)?.status !== 'parked'
+      && ready(patch, complete)
+  })
   return {
     view,
     focus: snapshot.focus,
@@ -57,7 +55,7 @@ export function statusReport(snapshot: Snapshot, view: StatusView) {
   }
 }
 
-/* Compute display readiness before filtering, independently of batch permission. */
+/* Compute display readiness before filtering. */
 export function statusDisplay(snapshot: Snapshot, view: StatusView) {
   const complete = completedIds(snapshot)
   const colors = new Map(snapshot.patches.map(patch => {
@@ -124,8 +122,8 @@ export function statusMarkdown(report: ReturnType<typeof statusReport>): string 
     '',
     '## Patches',
     '',
-    '| ID | Title | Thread | Status | Batch authorization | Planned review | Waiting for human | Review preparation | Prerequisites | Note | Next |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| ID | Title | Thread | Status | Planned review | Waiting for human | Review preparation | Prerequisites | Note | Next |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   )
   for (const patch of report.patches) {
     lines.push(row([
@@ -133,7 +131,6 @@ export function statusMarkdown(report: ReturnType<typeof statusReport>): string 
       patch.title,
       patch.thread,
       patch.status,
-      patch.batchAuthorized ? 'authorized' : 'not authorized',
       patch.reviewMode ?? 'undecided',
       waitingForHuman(patch) ? 'yes' : 'no',
       patch.review

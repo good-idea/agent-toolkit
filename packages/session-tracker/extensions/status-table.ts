@@ -71,19 +71,21 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
     add(`${status}: ${description}`, statusColors[status])
   }
   add('Status is not approval. A human review mode alone is not a handoff or approval.')
-  heading('Patch marker: authorization and action')
-  add('● - authorized in the batch; ○ not authorized. Authorization is independent of color.')
+  heading('Patch marker and action')
+  add('● marks each patch; its color reflects status and readiness.')
   for (const [status] of statuses) {
     const color = statusColors[status]
-    const pair = theme ? theme.fg(color, '● ○') : '● ○'
-    lines.push(...wrapped(`${pair} ${theme ? '' : `${color}: `}${status}`, width))
+    const marker = theme ? theme.fg(color, '●') : '●'
+    lines.push(...wrapped(`${marker} ${theme ? '' : `${color}: `}${status}`, width))
   }
   add(
     'Ready patches: incomplete prerequisites or a blocked handoff are error; an open review is warning.',
   )
   add(
-    'Only authorized ready patches with completed prerequisites and no open or blocked handoff are actionable.',
+    'Ready patches are actionable when prerequisites are complete and no handoff is open or blocked.',
   )
+  add('Park a thread to defer its patches; ready patches in parked threads are not actionable.')
+  add('The footer counts patches by status; only active blinks, and ✓ marks done.')
   heading('Commands')
   add('/tracker — compact status')
   add('/tracker guide (alias: /tracker ?) — field guide')
@@ -236,7 +238,7 @@ function section(
     const patch = title === 'Patches' ? record as Patch : undefined
     if (full) {
       const fields = Object.entries(record).filter(([key]) =>
-        !['id', 'title', 'status', 'next', 'batchAuthorized', 'reviewMode'].includes(key)
+        !['id', 'title', 'status', 'next', 'reviewMode'].includes(key)
       )
       if (patch || fields.length) {
         line(lines, `Details: ${safe(String(record.id))}`, width, theme, 'accent')
@@ -244,9 +246,9 @@ function section(
       if (patch) {
         line(
           lines,
-          `Batch: ${patch.batchAuthorized ? 'authorized' : 'not authorized'} · Review: ${
-            patch.reviewMode ?? 'undecided'
-          } · Waiting for human: ${waitingForHuman(patch) ? 'yes' : 'no'}`,
+          `Review: ${patch.reviewMode ?? 'undecided'} · Waiting for human: ${
+            waitingForHuman(patch) ? 'yes' : 'no'
+          }`,
           width,
           theme,
         )
@@ -302,7 +304,6 @@ export function renderStatusTable(
   const lines: string[] = []
   const views: Record<Report['view'], string> = {
     full: 'All patches',
-    batch: 'Batch',
     actionable: 'Actionable',
     attention: 'Human attention',
   }
@@ -323,7 +324,7 @@ export function renderStatusTable(
         id: 'thread' in record
           ? theme.fg(
             colors.get(record.id) ?? statusColors[record.status],
-            record.batchAuthorized ? '●' : '○',
+            '●',
           )
             + theme.fg('text', ` ${safe(record.id)}-${safe(record.thread)}`)
           : safe(record.id),
