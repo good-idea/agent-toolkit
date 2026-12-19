@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  rename,
   rm,
   symlink,
   unlink,
@@ -14,9 +15,19 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '../model.js'
 import { createSessionStore } from '../store.js'
+
+const timerGate = vi.hoisted(() => ({ wait: undefined as (() => Promise<void>) | undefined }))
+vi.mock('node:timers/promises', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:timers/promises')>()
+  return {
+    ...actual,
+    setTimeout: (...args: Parameters<typeof actual.setTimeout>) =>
+      timerGate.wait ? timerGate.wait() : actual.setTimeout(...args),
+  }
+})
 
 const roots: string[] = []
 async function root() {
@@ -32,6 +43,98 @@ afterEach(async () => {
 })
 
 describe('session store', () => {
+  it('clears all private session files without affecting another tracker', async () => {
+    const dir = await root()
+    const store = createSessionStore(dir, 'Session')
+    await store.init(empty(), { type: 'init' })
+    await createSessionStore(dir, 'other').init(empty(), { type: 'init' })
+    await writeFile(join(dir, 'Session', 'context.md'), 'private context')
+    await mkdir(join(dir, 'Session', 'notes'))
+    await writeFile(join(dir, 'Session', 'notes', 'private.md'), 'private note')
+    await store.clear('Session')
+    expect(await readdir(dir)).toEqual(['other'])
+    expect((await createSessionStore(dir, 'other').read()).revision).toBe(1)
+    await expect(store.clear('Session')).rejects.toThrow('Session directory does not exist')
+    expect(await readdir(dir)).toEqual(['other'])
+  })
+
+  it('does not clear on incorrect confirmation or while another owner holds the lock', async () => {
+    const dir = await root()
+    const store = createSessionStore(dir, 's', { lockTimeoutMs: 20 })
+    await store.init(empty(), { type: 'init' })
+    await writeFile(join(dir, 's', 'context.md'), 'keep')
+    await expect(store.clear('S')).rejects.toThrow(/confirmation/i)
+    await mkdir(join(dir, 's', 'session.lock'))
+    await expect(store.clear('s')).rejects.toThrow(/no lock was stolen/i)
+    expect(await readFile(join(dir, 's', 'context.md'), 'utf8')).toBe('keep')
+    expect(await readdir(join(dir, 's', 'session.lock'))).toEqual([])
+  })
+
+  it('does not clear a reinitialized tracker while waiting on the old lock', async () => {
+    const dir = await root()
+    const store = createSessionStore(dir, 's')
+    await store.init(empty(), { type: 'init' })
+    await mkdir(join(dir, 's', 'session.lock'))
+    let waiting!: () => void
+    let resume!: () => void
+    const waitingForLock = new Promise<void>(resolve => {
+      waiting = resolve
+    })
+    const gate = new Promise<void>(resolve => {
+      resume = resolve
+    })
+    timerGate.wait = async () => {
+      waiting()
+      await gate
+    }
+    try {
+      const clearing = store.clear('s')
+      const result = clearing.then(() => undefined, error => error)
+      await waitingForLock
+      // Emulate another lock owner detaching its old directory before recreation.
+      await rename(join(dir, 's'), join(dir, 'old'))
+      await store.init(empty(), { type: 'new tracker' })
+      await writeFile(join(dir, 's', 'context.md'), 'new private context')
+      resume()
+      expect(await result).toBeInstanceOf(Error)
+      expect(await readFile(join(dir, 's', 'context.md'), 'utf8')).toBe('new private context')
+      expect((await store.read()).events[0].type).toBe('new tracker')
+    } finally {
+      resume()
+      timerGate.wait = undefined
+    }
+  })
+
+  it('clears through a trusted symlinked ancestor while preserving its target parent', async () => {
+    const dir = await root()
+    await mkdir(join(dir, 'parent', 'storage'), { recursive: true })
+    await symlink(join(dir, 'parent'), join(dir, 'parent-link'))
+    const store = createSessionStore(join(dir, 'parent-link', 'storage'), 's')
+    await store.init(empty(), { type: 'init' })
+    await store.clear('s')
+    expect(await readdir(join(dir, 'parent', 'storage'))).toEqual([])
+  })
+
+  it('rejects symlinked paths and case-insensitive aliases without deleting their targets', async () => {
+    const dir = await root()
+    const store = createSessionStore(dir, 'Actual')
+    await store.init(empty(), { type: 'init' })
+    await symlink(join(dir, 'Actual'), join(dir, 'link'))
+    await expect(createSessionStore(dir, 'link').clear('link')).rejects.toThrow(/symlink/i)
+    await symlink(dir, join(dir, 'root-link'))
+    await expect(createSessionStore(join(dir, 'root-link'), 'Actual').clear('Actual')).rejects
+      .toThrow(/symlink/i)
+    // Exercise the alias check on filesystems that actually resolve case aliases.
+    const aliasExists = await readFile(join(dir, 'actual', 'snapshot.json')).then(
+      () => true,
+      () => false,
+    )
+    if (aliasExists) {
+      await expect(createSessionStore(dir, 'actual').clear('actual')).rejects.toThrow(/exactly/i)
+    }
+    expect((await store.read()).revision).toBe(1)
+  })
+
   it('distinguishes an absent session from incomplete existing storage without creating it', async () => {
     const dir = await root()
     const store = createSessionStore(join(dir, 'new-root'), 's')

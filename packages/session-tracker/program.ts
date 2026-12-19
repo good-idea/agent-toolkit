@@ -1,4 +1,5 @@
 import { Command, CommanderError, Option } from 'commander'
+import { join } from 'node:path'
 import { applyCommand, type MutationCommand } from './commands.js'
 import { jsonHelp } from './help.js'
 import type { Snapshot } from './model.js'
@@ -10,6 +11,7 @@ export type TrackerCommand =
   | MutationCommand
   | { type: 'init'; reason?: string; reference?: string }
   | { type: 'show' }
+  | { type: 'clear'; confirmation?: string }
   | {
     type: 'status'
     view: StatusView
@@ -36,6 +38,17 @@ export async function realHandler(
   command: TrackerCommand,
   session: SessionIdentity,
 ): Promise<string> {
+  if (command.type === 'clear') {
+    const path = join(session.root, session.sessionId)
+    if (command.confirmation === undefined) {
+      return `Session ID: ${session.sessionId}\nPath: ${path}\nClear irreversibly deletes this session's tracker, including its snapshot, history and notes. External references and other sessions are not deleted.\nTo delete, run clear --confirm ${session.sessionId}\n`
+    }
+    if (command.confirmation !== session.sessionId) {
+      throw new Error('Confirmation must match the current session ID exactly')
+    }
+    await createSessionStore(session.root, session.sessionId).clear(command.confirmation)
+    return `Cleared tracker for session ${session.sessionId}\n`
+  }
   const store = createSessionStore(session.root, session.sessionId)
   if (command.type === 'show') return `${JSON.stringify((await store.read()).snapshot, null, 2)}\n`
   if (command.type === 'status') {
@@ -76,8 +89,8 @@ function createProgram(
     .exitOverride()
     .allowExcessArguments(false)
   const seen = new Set<string>()
-  const valueOption = (flag: string, description: string) =>
-    new Option(`--${flag} <text>`, description).argParser(value => {
+  const valueOption = (flag: string, description: string, placeholder = 'text') =>
+    new Option(`--${flag} <${placeholder}>`, description).argParser(value => {
       if (!value.trim() || value.startsWith('--')) throw new Error(`Invalid --${flag}`)
       return value
     })
@@ -113,12 +126,16 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
 `,
   )
   /* Build a command only after Commander has validated the full option set. */
-  async function dispatch(type: TrackerCommand['type'], params: string[]): Promise<void> {
+  async function dispatch(
+    type: TrackerCommand['type'],
+    params: string[],
+    confirmation?: string,
+  ): Promise<void> {
     const options = program.opts<
       { reason?: string; reference?: string; view?: string; json?: boolean }
     >()
     if (
-      (type === 'show' || type === 'status')
+      (type === 'show' || type === 'status' || type === 'clear')
       && (options.reason !== undefined || options.reference !== undefined)
     ) throw new Error(`${type} does not accept event metadata`)
     if (type !== 'status' && (options.view !== undefined || options.json)) {
@@ -126,7 +143,9 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
     }
     let command: TrackerCommand
     if (type === 'show') command = { type }
-    else if (type === 'status') {
+    else if (type === 'clear') {
+      command = { type, ...(confirmation !== undefined ? { confirmation } : {}) }
+    } else if (type === 'status') {
       const view = options.view ?? 'full'
       if (!['full', 'batch', 'actionable', 'attention'].includes(view)) {
         throw new Error('Invalid --view')
@@ -158,6 +177,7 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
   const definitions: [TrackerCommand['type'], string, string][] = [
     ['init', '', 'Initialize an empty session'],
     ['show', '', 'Print the snapshot as JSON'],
+    ['clear', '', 'Preview or irreversibly delete the current session tracker'],
     ['status', '', 'Report recorded state'],
     ['thread-create', '<json>', 'Create a thread'],
     ['thread-update', '<id> <json>', 'Update thread fields'],
@@ -171,11 +191,33 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
     ['batch-clear', '<id>', 'Remove a patch from the authorized batch'],
   ]
   for (const [type, args, description] of definitions) {
-    program.command(`${type} ${args}`.trim()).description(description).allowExcessArguments(false)
-      .addHelpText('after', jsonHelp(type))
-      .action(async (...values: unknown[]) => {
-        await dispatch(type, values.slice(0, args ? args.split(' ').length : 0) as string[])
+    const subcommand = program.command(`${type} ${args}`.trim()).description(description)
+      .allowExcessArguments(false).addHelpText('after', jsonHelp(type))
+    if (type === 'clear') {
+      let confirmed = false
+      subcommand.addOption(
+        valueOption(
+          'confirm',
+          'Delete only when this exactly matches the current session ID',
+          'session-id',
+        ),
+      )
+      subcommand.on('option:confirm', () => {
+        if (confirmed) throw new Error('Invalid duplicate --confirm')
+        confirmed = true
       })
+      subcommand.addHelpText(
+        'after',
+        '\nWithout --confirm, preview the session ID, path and irreversible deletion scope.\nClear requires valid flat private storage; inspect unexpected subdirectories or symlinks manually.\n',
+      )
+    }
+    subcommand.action(async (...values: unknown[]) => {
+      await dispatch(
+        type,
+        values.slice(0, args ? args.split(' ').length : 0) as string[],
+        subcommand.opts<{ confirm?: string }>().confirm,
+      )
+    })
   }
   return program
 }

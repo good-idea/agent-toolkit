@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
 import {
   appendFile,
   lstat,
   mkdir,
+  open,
+  readdir,
   readFile,
   rename,
+  rm,
   rmdir,
   stat,
   unlink,
@@ -79,7 +83,9 @@ export function createSessionStore(
     }
   }
 
-  async function locked<T>(action: (markReplaced: () => void) => Promise<T>): Promise<T> {
+  async function locked<T>(
+    action: (markReplaced: () => void, moveLock: (path: string) => void) => Promise<T>,
+  ): Promise<T> {
     const deadline = performance.now() + lockTimeoutMs
     while (true) {
       try {
@@ -101,13 +107,16 @@ export function createSessionStore(
       }
     }
     let replaced = false
+    let ownedLock = lockPath
     try {
       try {
         return await action(() => {
           replaced = true
+        }, path => {
+          ownedLock = path
         })
       } finally {
-        await rmdir(lockPath)
+        await rmdir(ownedLock)
       }
     } catch (error) {
       if (replaced) {
@@ -196,7 +205,78 @@ export function createSessionStore(
     }
   }
 
+  // The caller supplies a trusted root ancestry. Reject symlinks at the root
+  // and session themselves, and require the session's actual spelling.
+  async function validateClearPath(): Promise<void> {
+    for (const path of [root, dir]) {
+      const entry = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined
+        throw error
+      })
+      if (entry?.isSymbolicLink()) throw new Error(`Unsafe symlink in session path: ${path}`)
+      if (entry && !entry.isDirectory()) throw new Error(`Not a directory: ${path}`)
+    }
+    const names = await readdir(root).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return undefined
+      throw error
+    })
+    if (names && !names.includes(sessionId)) {
+      // A case-insensitive filesystem may resolve a differently spelled entry.
+      const entry = await lstat(dir).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined
+        throw error
+      })
+      if (entry) throw new Error('Session directory name does not exactly match session ID')
+    }
+  }
+
   return {
+    async clear(confirmation: string): Promise<void> {
+      if (confirmation !== sessionId) throw new Error('Session ID confirmation does not match')
+      await validateClearPath()
+      const original = await open(
+        dir,
+        constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+      )
+        .catch(async (error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT' && await sessionIsAbsent()) {
+            throw new Error('Session directory does not exist', { cause: error })
+          }
+          throw error
+        })
+      let detached: string | undefined
+      try {
+        const identity = await original.stat({ bigint: true })
+        await locked(async (_markReplaced, moveLock) => {
+          await validateClearPath()
+          const current = await lstat(dir, { bigint: true })
+          if (current.dev !== identity.dev || current.ino !== identity.ino) {
+            throw new Error('Session directory changed while waiting for lock; no changes made')
+          }
+          // Reserve a unique non-session container; rename never replaces another tracker.
+          const container = join(root, `.clear-${randomUUID()}`)
+          await mkdir(container, { mode: 0o700 })
+          const destination = join(container, 'session')
+          try {
+            await rename(dir, destination)
+          } catch (error) {
+            await rmdir(container)
+            throw error
+          }
+          moveLock(join(destination, 'session.lock'))
+          detached = container
+        })
+        // Never remove the original path: a new session may already exist there.
+        if (detached) await rm(detached, { recursive: true })
+      } catch (error) {
+        if (detached) {
+          throw new Error(`Session detached but cleanup failed at ${detached}`, { cause: error })
+        }
+        throw error
+      } finally {
+        await original.close()
+      }
+    },
     async init(snapshot: Snapshot, event: EventInput): Promise<StoreState> {
       await mkdir(dir, { recursive: true, mode: 0o700 })
       return locked(async markReplaced => {

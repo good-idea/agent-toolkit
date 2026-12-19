@@ -8,6 +8,7 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -314,6 +315,98 @@ test('uninitialized reads and updates fail without creating tracker directories'
   }
   expect((await run('init')).exitCode).toBe(0)
   expect((await run('status')).exitCode).toBe(0)
+})
+
+test('clear previews without writes and deletes only the exactly confirmed current tracker', async () => {
+  const { root, env, run, json } = createTestTracker('session-01')
+  const dir = join(root, 'session-tracker/session-01')
+  const absentPreview = await run('clear')
+  expect(absentPreview.exitCode).toBe(0)
+  expect(existsSync(join(root, 'session-tracker'))).toBe(false)
+  expect(
+    (await runProgram(['clear', '--confirm', 'session-01'], {
+      ...env,
+      PI_SESSION_ID: '../invalid',
+    })).exitCode,
+  ).not.toBe(0)
+  const external = join(root, 'external.md')
+  writeFileSync(external, 'external')
+  await json('init')
+  await json('thread-create', { id: 't', title: 'Work', status: 'active', references: [external] })
+  writeFileSync(join(dir, 'context.md'), 'notes', { mode: 0o600 })
+  const otherEnv = { ...env, PI_SESSION_ID: 'other' }
+  expect((await runProgram(['init'], otherEnv)).exitCode).toBe(0)
+  const before = ['snapshot.json', 'events.jsonl', 'context.md'].map(file =>
+    readFileSync(join(dir, file), 'utf8')
+  )
+  const preview = await run('clear')
+  expect(preview.exitCode).toBe(0)
+  expect(preview.stdout).toContain('session-01')
+  expect(preview.stdout).toContain(dir)
+  expect(preview.stdout).toMatch(/history/i)
+  expect(preview.stdout).toMatch(/notes/i)
+  for (
+    const args of [
+      ['clear', '--confirm', 'other'],
+      ['clear', '--confirm', ' session-01'],
+      ['clear', '--confirm'],
+      ['clear', '--confirm', ''],
+      ['clear', '--confirm', '--json'],
+      ['clear', '--confirm', 'session-01', '--confirm', 'session-01'],
+      ['clear', '--confirm', 'wrong', '--confirm', 'session-01'],
+      ['--confirm', 'session-01', 'clear'],
+      ['clear', 'extra'],
+      ['clear', '--reason', 'x'],
+      ['--reference', 'x', 'clear'],
+      ['clear', '--view', 'full'],
+      ['clear', '--json'],
+      ['clear', '--unknown'],
+    ]
+  ) {
+    expect((await run(...args)).exitCode, args.join(' ')).not.toBe(0)
+  }
+  expect(
+    ['snapshot.json', 'events.jsonl', 'context.md'].map(file =>
+      readFileSync(join(dir, file), 'utf8')
+    ),
+  ).toEqual(before)
+  expect((await run('clear', '--confirm', 'session-01')).exitCode).toBe(0)
+  expect(existsSync(dir)).toBe(false)
+  expect(readFileSync(external, 'utf8')).toBe('external')
+  expect((await runProgram(['show'], otherEnv)).exitCode).toBe(0)
+  const missing = await run('clear', '--confirm', 'session-01')
+  expect(missing.exitCode).not.toBe(0)
+  expect(missing.stderr).toContain('Session directory does not exist')
+  expect(existsSync(dir)).toBe(false)
+  expect((await run('init')).exitCode).toBe(0)
+  expect((await json('show')).threads).toEqual([])
+})
+
+test('clear rejects an unexpected subdirectory without deleting tracker data or nested notes', async () => {
+  const { root, run } = createTestTracker('nested')
+  expect((await run('init')).exitCode).toBe(0)
+  const dir = join(root, 'session-tracker/nested')
+  const notes = join(dir, 'notes')
+  mkdirSync(notes, { mode: 0o700 })
+  writeFileSync(join(notes, 'context.md'), 'keep these notes', { mode: 0o600 })
+  const before = ['snapshot.json', 'events.jsonl'].map(file =>
+    readFileSync(join(dir, file), 'utf8')
+  )
+  const result = await run('clear', '--confirm', 'nested')
+  expect(result.exitCode).not.toBe(0)
+  expect(result.stderr).toContain('Unsafe tracker file')
+  expect(readFileSync(join(notes, 'context.md'), 'utf8')).toBe('keep these notes')
+  expect(['snapshot.json', 'events.jsonl'].map(file => readFileSync(join(dir, file), 'utf8')))
+    .toEqual(before)
+})
+
+test('clear help is available without a session and describes confirmation', async () => {
+  const help = await runProgram(['clear', '--help'], {})
+  expect(help.exitCode).toBe(0)
+  expect(help.stdout).toContain('--confirm <session-id>')
+  expect(help.stdout).toMatch(/preview/i)
+  expect(help.stdout).toContain('flat private storage')
+  expect((await runProgram(['--help'], {})).stdout).toContain('clear')
 })
 
 test('an empty session directory is incomplete, not absent, and is not mutated', async () => {

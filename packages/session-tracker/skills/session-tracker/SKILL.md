@@ -36,6 +36,19 @@ never overwrite incomplete state. Initialization is a separate write:
 pnpm --dir "<absolute-package-dir>" exec tsx cli.ts init
 ```
 
+## Deleting a tracker
+
+Only delete on an explicit human request to delete the current session tracker;
+status requests, batch-clear, and routine cleanup are not deletion requests. Never
+change session identity to find or delete a tracker. Run `clear` first and show
+the human the session ID, path and scope. Deletion is irreversible and includes
+tracker notes and history; external referenced files and other sessions remain.
+`clear` is limited to valid flat private storage. Unexpected subdirectories or
+symlinks require manual inspection; stop and report them, and do not bypass
+validation. After the human requests deletion and sees the preview, run `clear --confirm <session-id>`
+using the exact ID from that preview. If identity, intent or scope is uncertain,
+stop and ask. Report errors without initializing or retrying against another identity.
+
 ## Batch entry and recovery
 
 At batch entry, check for an existing tracker for the **same** `PI_SESSION_ID`
