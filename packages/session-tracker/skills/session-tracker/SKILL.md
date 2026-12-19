@@ -1,13 +1,37 @@
 ---
 name: session-tracker
-description: Use the bundled Session Tracker CLI (not a registered tool or extension) to track and recover individually managed patches as primary orchestrator, or handle explicit tracker commands and status requests.
+description: Track and recover individually managed patches as primary orchestrator, or handle explicit session tracker commands and status requests.
 ---
 
 # Session tracking and recovery
 
 This reference is for the primary orchestrator coordinating individually tracked
 patches. The tracker is a local aid, not a dispatcher or a source of permission.
-Children report their scoped results; the primary maintains the tracker. Do not initialize it from discovery, ordinary chat, one-off delegation, or for children. An explicit tracker status or command request can use this skill without starting a tracked batch.
+Children report their scoped results; the primary maintains the tracker. Use one
+tracker per session, independent of the conversation branch. Do not initialize
+it from discovery, ordinary chat, one-off delegation, or for children. An
+explicit tracker status or command request can use this skill without starting a
+tracked batch.
+
+## Native tools and CLI fallback
+
+Prefer the Pi tools in the `tracker` namespace when the extension is available.
+Discover their current schemas before calling them; do not guess payloads:
+
+- `tracker_status` reads status views or the full snapshot (`show`).
+- `tracker_init` initializes; `tracker_thread` and `tracker_patch` create or update records.
+- `tracker_focus` sets focus or returns; `tracker_batch` authorizes or removes a patch.
+- `tracker_review` records a review handoff or completes a matching open handoff.
+
+In CodeMode, discover with `await api("tracker")`; read the batch with
+`(await tools.tracker_status({view:"batch"})).result`.
+
+Use the CLI below if native tools are inaccessible, not as a retry for a failed
+mutation; report and resolve the failure first. Both interfaces operate on the
+same current-session tracker when the CLI has the same session ID and agent
+directory as Pi. The native tools use Pi's current session ID; do not change
+identity to make the CLI match. `/tracker` is a human-facing command; the footer
+is a compact indicator, not a substitute for reading and verifying state.
 
 ## CLI from any project
 
@@ -36,19 +60,6 @@ never overwrite incomplete state. Initialization is a separate write:
 pnpm --dir "<absolute-package-dir>" exec tsx cli.ts init
 ```
 
-## Deleting a tracker
-
-Only delete on an explicit human request to delete the current session tracker;
-status requests, batch-clear, and routine cleanup are not deletion requests. Never
-change session identity to find or delete a tracker. Run `clear` first and show
-the human the session ID, path and scope. Deletion is irreversible and includes
-tracker notes and history; external referenced files and other sessions remain.
-`clear` is limited to valid flat private storage. Unexpected subdirectories or
-symlinks require manual inspection; stop and report them, and do not bypass
-validation. After the human requests deletion and sees the preview, run `clear --confirm <session-id>`
-using the exact ID from that preview. If identity, intent or scope is uncertain,
-stop and ask. Report errors without initializing or retrying against another identity.
-
 ## Batch entry and recovery
 
 At batch entry, check for an existing tracker for the **same** `PI_SESSION_ID`
@@ -75,13 +86,26 @@ records patch authorization, not permission for every action. Readiness is not
 authorization. Use the next action and parked threads to resume, not to expand
 the scope. The tracker is read on demand, not injected each turn.
 
-Record meaningful changes as they occur: focus and return points, patch status,
-next actions, blockers, batch authorization, and review decisions with reasons
-and evidence references. Keep longer context in linked Markdown, not a second
-status table. Confirm actual review and approval separately from plans; a
-blocked review preparation is not an open review. Continue other independent,
-authorized runnable work within the agreed boundaries. A changed diff needs
-fresh review; an agent review does not constitute human approval.
+Maintain the tracker at these checkpoints, not on every conversational turn:
+
+- **Before dispatch:** mark each affected authorized patch underway: `implementing`
+  for investigation or implementation, `reviewing` for review, or another
+  appropriate status. Reconcile its next action with its thread's; record
+  boundaries and dependencies.
+- **On a result or review:** record the outcome, patch status, evidence, blockers
+  and review decision; reconcile its next action with the thread's next action.
+- **On objective switch or return:** record focus and return points; reconcile
+  next actions for the affected threads and patches.
+- **Before human handoff or finish:** reconcile next actions, blockers and actual
+  review state on the patch and thread.
+
+Put worthwhile findings and decisions in existing documents when possible and
+link them from the patch; use linked Markdown for longer context, not a second
+status table. No summary is mandatory. Confirm actual review and approval
+separately from plans; a blocked review preparation is not an open review.
+Continue other independent, authorized runnable work within the agreed
+boundaries. A changed diff needs fresh review; an agent review does not
+constitute human approval.
 
 For a human handoff, follow [request-user-review](../../../../skills/request-user-review/SKILL.md)
 only when its prerequisites and permissions are met. Carry the patch ID,

@@ -45,7 +45,8 @@ If you are the primary orchestrator coordinating individually tracked patches,
 load the [session-tracker skill](../../packages/session-tracker/skills/session-tracker/SKILL.md) before
 batch planning. Reuse an existing local tracker for this session after context
 loss. Do not activate tracking for one-off delegation or assign children a
-global tracker role.
+global tracker role. The tracker is session-local, independent of the conversation
+branch; use one tracker for the session.
 
 ## Step 2 — Decompose
 
@@ -89,6 +90,12 @@ Each sub-agent prompt must be **self-contained**: the sub-agent has no memory of
 
 ## Step 4 — Dispatch
 
+For an active tracker, before dispatch mark each affected authorized patch
+underway: `implementing` for investigation or implementation, `reviewing` for
+review, or another appropriate status. Reconcile patch and thread next actions;
+record agreed boundaries and links to existing context. Tracking does not grant
+permission.
+
 Send independent sub-agents in a **single message** with `run_in_background: true` so they run concurrently. Dependent sub-agents must wait for their dependencies to complete.
 
 ```
@@ -112,7 +119,10 @@ scope. Intermediate agent results are checkpoints, not human approval gates.
 Record scoped blockers and review state as they arise; continue other permitted,
 runnable work rather than stopping the batch for a blocked item. Do not turn a
 planned review into a claim that a person acted: record actual human review,
-approval or other action separately, with its evidence.
+approval or other action separately, with its evidence. When tracking is active,
+at each result or review checkpoint record the outcome, update the affected patch
+and reconcile its thread's next action; link worthwhile findings and decisions from existing
+documents when possible.
 
 When the batch reaches its end condition or cannot continue:
 
@@ -127,6 +137,11 @@ When the batch reaches its end condition or cannot continue:
    - Recommended next action
 
 ## Step 6 — Hand off
+
+Before a human handoff or finish, reconcile the active patch and thread next
+actions, blockers and actual review state in the tracker when active. When
+tracking is active, at an objective switch or return record focus and return
+points and reconcile next actions on both affected threads and patches.
 
 Present the synthesis report to the user. Identify the reason for stopping:
 
