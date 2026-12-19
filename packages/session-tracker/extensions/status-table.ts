@@ -4,7 +4,7 @@ import { type statusReport, waitingForHuman } from '../report.js'
 
 type Report = ReturnType<typeof statusReport>
 type Patch = Report['patches'][number]
-type Color = 'accent' | 'warning' | 'success' | 'error' | 'muted'
+type Color = 'accent' | 'warning' | 'success' | 'error' | 'muted' | 'text'
 
 /* Treat every control character as data, never as terminal instructions. */
 function safe(value: string): string {
@@ -45,8 +45,19 @@ function line(
   }
 }
 
+function goLegend(lines: string[], width: number, theme: Theme): void {
+  line(lines, 'go: * authorized, o not authorized', width, theme)
+  const colors = [
+    theme.fg('success', 'ready'),
+    theme.fg('warning', 'needs human'),
+    theme.fg('error', 'blocked'),
+    theme.fg('text', 'no action'),
+  ]
+  lines.push(...wrapped(`go colors: ${colors.join(', ')}`, width))
+}
+
 type Column = { header: string; width: number; key: string }
-type Row = { values: Record<string, string>; status: string }
+type Row = { values: Record<string, string>; status: string; goColor?: Color }
 
 function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): void {
   const border = theme.fg('muted', '│')
@@ -77,7 +88,13 @@ function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): v
     rule('├', '┼', '┤')
     draw(
       columns.map(column => row.values[column.key] ?? ''),
-      columns.map(column => column.key === 'status' ? statusColor(row.status) : undefined),
+      columns.map(column =>
+        column.key === 'status'
+          ? statusColor(row.status)
+          : column.key === 'go'
+          ? row.goColor
+          : undefined
+      ),
     )
   }
   rule('└', '┴', '┘')
@@ -142,17 +159,20 @@ function section(
       width,
       theme,
     )
+    if (full && title === 'Patches') goLegend(lines, width, theme)
     return
   }
-  if (width >= 44) {
-    /* Four useful columns fit at 76; thread ownership joins them on wide screens. */
-    const extra = title === 'Patches' && width >= 100
-    const fixed = 4 + 14 + (extra ? 12 : 0)
-    const count = extra ? 5 : 4
+  if (width >= (title === 'Patches' && !full ? 53 : title === 'Patches' ? 46 : 44)) {
+    const patches = title === 'Patches'
+    const extra = patches && full && width >= 100
+    const idWidth = patches && !full ? 11 : 4
+    const fixed = idWidth + 14 + (patches ? 2 : 0) + (extra ? 12 : 0)
+    const count = 4 + (patches ? 1 : 0) + (extra ? 1 : 0)
     const remaining = width - (count * 3 + 1) - fixed
     const titleWidth = Math.floor(remaining / 2)
     const columns: Column[] = [
-      { header: 'ID', key: 'id', width: 4 },
+      { header: 'ID', key: 'id', width: idWidth },
+      ...(patches ? [{ header: 'go', key: 'go', width: 2 }] : []),
       { header: 'Title', key: 'title', width: titleWidth },
       ...(extra ? [{ header: 'Thread', key: 'thread', width: 12 }] : []),
       { header: 'Status', key: 'status', width: 14 },
@@ -161,28 +181,22 @@ function section(
     table(lines, columns, rows, theme)
   } else {
     for (const row of rows) {
-      for (const key of ['id', 'title', 'status', 'next']) {
+      for (
+        const key of title === 'Patches'
+          ? ['id', 'go', 'title', 'status', 'next']
+          : ['id', 'title', 'status', 'next']
+      ) {
         line(
           lines,
           `${key}: ${row.values[key] || 'none'}`,
           width,
           theme,
-          key === 'status' ? statusColor(row.status) : undefined,
+          key === 'status' ? statusColor(row.status) : key === 'go' ? row.goColor : undefined,
         )
       }
     }
   }
-  if (!full && title === 'Patches') {
-    const authorized = (records as Patch[]).filter(patch => patch.batchAuthorized).map(patch =>
-      safe(patch.id)
-    )
-    line(
-      lines,
-      `Authorized in view: ${authorized.length ? authorized.join(', ') : 'none'}`,
-      width,
-      theme,
-    )
-  }
+  if (full && title === 'Patches') goLegend(lines, width, theme)
   for (let i = 0; i < records.length; i++) {
     const record = records[i] as Record<string, unknown>
     const patch = title === 'Patches' ? record as Patch : undefined
@@ -248,6 +262,7 @@ export function renderStatusTable(
   width: number,
   theme: Theme,
   full: boolean,
+  colors: ReadonlyMap<string, Color> = new Map(),
 ): string {
   width = Number.isFinite(width) ? Math.max(1, Math.floor(width)) : 1
   const lines: string[] = []
@@ -269,8 +284,10 @@ export function renderStatusTable(
   function toRows(records: (Report['threads'][number] | Patch)[]): Row[] {
     return records.map(record => ({
       status: record.status,
+      goColor: colors.get(record.id),
       values: {
-        id: safe(record.id),
+        id: safe('thread' in record && !full ? `${record.id} / ${record.thread}` : record.id),
+        go: 'batchAuthorized' in record ? (record.batchAuthorized ? '*' : 'o') : '',
         title: safe(record.title),
         status: safe(record.status),
         next: safe(record.next ?? ''),

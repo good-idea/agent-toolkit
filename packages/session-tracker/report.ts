@@ -9,9 +9,8 @@ export function waitingForHuman(patch: Snapshot['patches'][number]): boolean {
   return patch.status === 'human-review'
 }
 
-export function statusReport(snapshot: Snapshot, view: StatusView) {
-  const authorized = new Set(snapshot.batch?.approved ?? [])
-  const complete = new Set([
+function completedIds(snapshot: Snapshot): Set<string> {
+  return new Set([
     ...snapshot.threads.filter(thread => thread.status === 'done').map(thread => thread.id),
     ...snapshot.patches.filter(patch =>
       (patch.status === 'approved' || patch.status === 'agent-reviewed')
@@ -22,16 +21,25 @@ export function statusReport(snapshot: Snapshot, view: StatusView) {
     )
       .map(patch => patch.id),
   ])
+}
+
+function ready(patch: Snapshot['patches'][number], complete: Set<string>): boolean {
+  return patch.review?.state !== 'open' && patch.review?.state !== 'blocked'
+    && (patch.status === 'ready' || patch.status === 'needs-review'
+      || (patch.status === 'agent-reviewed' && patch.review?.state === 'completed'
+        && patch.review.outcome === 'changes-requested'))
+    && (patch.dependsOn ?? []).every(id => complete.has(id))
+}
+
+export function statusReport(snapshot: Snapshot, view: StatusView) {
+  const authorized = new Set(snapshot.batch?.approved ?? [])
+  const complete = completedIds(snapshot)
   const patches = snapshot.patches.filter(patch => {
     if (view === 'full') return true
     if (view === 'attention') return waitingForHuman(patch)
     if (!authorized.has(patch.id)) return false
     if (view === 'batch') return true
-    return patch.review?.state !== 'open' && patch.review?.state !== 'blocked'
-      && (patch.status === 'ready' || patch.status === 'needs-review'
-        || (patch.status === 'agent-reviewed' && patch.review?.state === 'completed'
-          && patch.review.outcome === 'changes-requested'))
-      && (patch.dependsOn ?? []).every(id => complete.has(id))
+    return ready(patch, complete)
   }).map(patch => ({ ...patch, batchAuthorized: authorized.has(patch.id) }))
   return {
     view,
@@ -40,6 +48,23 @@ export function statusReport(snapshot: Snapshot, view: StatusView) {
     threads: snapshot.threads,
     patches,
   }
+}
+
+/* Compute display readiness before filtering, independently of batch permission. */
+export function statusDisplay(snapshot: Snapshot, view: StatusView) {
+  const complete = completedIds(snapshot)
+  const colors = new Map(snapshot.patches.map(patch => {
+    const color = waitingForHuman(patch)
+      ? 'warning'
+      : patch.status === 'blocked' || patch.review?.state === 'blocked'
+          || (patch.dependsOn ?? []).some(id => !complete.has(id))
+      ? 'error'
+      : ready(patch, complete)
+      ? 'success'
+      : 'text'
+    return [patch.id, color] as const
+  }))
+  return { report: statusReport(snapshot, view), colors }
 }
 
 // Escape syntax before Markdown parses it, including GFM table and autolink syntax.

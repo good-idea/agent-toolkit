@@ -4,6 +4,7 @@ import { open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { executeTracker } from '../app.js'
 import { realHandler, runProgram } from '../program.js'
+import { statusDisplay } from '../report.js'
 import { resolveSession } from '../session.js'
 import { createSessionStore } from '../store.js'
 import { refreshFooter, trackerEnv } from './context.js'
@@ -118,9 +119,10 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
           if (command.type !== 'status' || command.json || ctx.mode !== 'tui') {
             return realHandler(command, session)
           }
-          const report = await executeTracker({ type: 'status', view: command.view }, session)
+          const snapshot = await executeTracker({ type: 'show' }, session)
+          const { report, colors } = statusDisplay(snapshot, command.view)
           const width = Math.max(1, (process.stdout.columns ?? 80) - 2)
-          return renderStatusTable(report, width, ctx.ui.theme, status.full)
+          return renderStatusTable(report, width, ctx.ui.theme, status.full, colors)
         })
         if (result.stdout) {
           const help = (argv[0] === 'status' || argv[0] === '--help') && argv.includes('--help')

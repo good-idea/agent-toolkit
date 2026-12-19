@@ -3,7 +3,7 @@ import { stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui'
 import { expect, test } from 'vitest'
 import { renderStatusTable } from '../extensions/status-table.js'
 import { parseSnapshot } from '../model.js'
-import { statusReport } from '../report.js'
+import { statusDisplay, statusReport } from '../report.js'
 
 /* Use real ANSI sequences so width assertions exercise the terminal utilities. */
 const theme = {
@@ -95,10 +95,12 @@ test('section headers have exactly one preceding blank line in compact and full 
     }
   }
 })
-test('wide tables add thread ownership without overflowing', () => {
+test('wide compact tables keep ownership with ID while full tables show Thread', () => {
   const rendered = output(110)
   expectFits(rendered, 110)
-  expect(stripTerminalSequences(rendered)).toMatch(/│ Thread\s+│ Status/)
+  expect(stripTerminalSequences(rendered)).toContain('01 / t')
+  expect(stripTerminalSequences(rendered)).not.toMatch(/│ Thread\s+│/)
+  expect(stripTerminalSequences(output(110, true))).toMatch(/│ Thread\s+│ Status/)
 })
 test('full narrow display includes review, authorization and prerequisite details', () => {
   const rendered = output(35, true)
@@ -226,7 +228,8 @@ test('compact views identify only authorized visible patches and surface relevan
     const rendered = renderStatusTable(report, width, theme, false)
     const plain = stripTerminalSequences(rendered)
     expectFits(rendered, width)
-    expect(plain).toContain('Authorized in view: 001, 003')
+    expect(plain).toContain('001 / t')
+    expect(plain).not.toContain('Authorized in view:')
     expect(plain).toContain('t note: Awaiting access')
     expect(plain).toContain('001 note: Permission required')
     expect(plain).toContain('002 note: Feedback pending')
@@ -236,7 +239,7 @@ test('compact views identify only authorized visible patches and surface relevan
     renderStatusTable(statusReport(input, 'attention'), 76, theme, false),
   )
   expect(attention).toContain('Session status · Human attention')
-  expect(attention).toContain('Authorized in view: none')
+  expect(attention).toContain('002 / t')
   expect(attention).not.toContain('001 note')
   const full = stripTerminalSequences(renderStatusTable(report, 76, theme, true))
   expect(full).not.toContain('Authorized in view:')
@@ -274,4 +277,115 @@ test('compact display includes the note for a technically blocked review without
   expect(full).toContain('Waiting for human: no')
   expect(full).toContain('Note: CI service is offline')
   expect(full).not.toContain('p note:')
+})
+
+test('go colors reflect readiness and human attention independently of authorization and filters', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: '018', title: 'Thread', status: 'active' }],
+    patches: [
+      { id: '001', thread: '018', title: 'Ready', status: 'ready' },
+      { id: '002', thread: '018', title: 'Not authorized', status: 'ready' },
+      { id: '003', thread: '018', title: 'Dependency', status: 'ready', dependsOn: ['004'] },
+      { id: '004', thread: '018', title: 'Hidden', status: 'implementing' },
+      { id: '005', thread: '018', title: 'Human', status: 'needs-feedback' },
+      { id: '006', thread: '018', title: 'Blocked', status: 'blocked' },
+      { id: '007', thread: '018', title: 'Neutral', status: 'implementing' },
+    ],
+    batch: { approved: ['001', '003', '005', '006', '007'] },
+  })
+  for (const width of [35, 76, 110]) {
+    const { report, colors } = statusDisplay(input, 'full')
+    const rendered = renderStatusTable(report, width, theme, false, colors)
+    const plain = stripTerminalSequences(rendered)
+    expectFits(rendered, width)
+    expect(plain).toContain('001 / 018')
+    expect(plain.split('Patches')[1]).not.toMatch(/│ Thread\s+│/)
+    expect(rendered).toContain(`\x1b[32m${width < 53 ? 'go: ' : ''}*`)
+    expect(rendered).toContain(`\x1b[32m${width < 53 ? 'go: ' : ''}o`)
+    expect(rendered).toContain(`\x1b[31m${width < 53 ? 'go: ' : ''}*`)
+    expect(rendered).toContain(`\x1b[33m${width < 53 ? 'go: ' : ''}*`)
+    expect(rendered).toContain(`\x1b[37m${width < 53 ? 'go: ' : ''}*`)
+  }
+  const { report, colors } = statusDisplay(input, 'batch')
+  const rendered = renderStatusTable(report, 76, theme, false, colors)
+  const dependencyLine = rendered.split('\n').find(line => line.includes('003 / 018'))!
+  expect(dependencyLine).toContain('\x1b[31m*')
+  expect(stripTerminalSequences(rendered)).not.toContain('004 / 018')
+  expect(stripTerminalSequences(renderStatusTable(report, 76, theme, true, colors)))
+    .toContain('go: * authorized, o not authorized')
+})
+
+test('go color gives human attention precedence over technical blockers and distinguishes technical blocks', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: '018', title: 'Work', status: 'active' }],
+    patches: [
+      {
+        id: '001',
+        thread: '018',
+        title: 'Technical',
+        status: 'needs-review',
+        review: {
+          state: 'blocked',
+          worktree: '/tmp/work',
+          branch: 'work',
+          checks: 'pending',
+          reason: 'CI',
+          next: 'Retry',
+        },
+      },
+      {
+        id: '002',
+        thread: '018',
+        title: 'Human',
+        status: 'blocked',
+        review: {
+          state: 'blocked',
+          worktree: '/tmp/work',
+          branch: 'work',
+          checks: 'pending',
+          reason: 'Permission',
+          humanAction: 'Approve',
+          next: 'Ask',
+        },
+      },
+    ],
+  })
+  const { report, colors } = statusDisplay(input, 'full')
+  const rendered = renderStatusTable(report, 76, theme, false, colors)
+  const lines = rendered.split('\n')
+  expect(lines.find(line => line.includes('001 / 018'))).toContain('\x1b[31mo')
+  expect(lines.find(line => line.includes('002 / 018'))).toContain('\x1b[33mo')
+})
+
+test('full go legend explains each readiness color independently of authorization', () => {
+  const rendered = output(76, true)
+  expect(rendered).toContain('go: * authorized, o not authorized')
+  expect(rendered).toContain('\x1b[32mready\x1b[39m')
+  expect(rendered).toContain('\x1b[33mneeds human\x1b[39m')
+  expect(rendered).toContain('\x1b[31mblocked\x1b[39m')
+  expect(rendered).toContain('\x1b[37mno action\x1b[39m')
+  expect(stripTerminalSequences(output(76))).not.toContain('go colors:')
+})
+
+test('full go legend remains bounded at narrow widths, including an empty view', () => {
+  const empty = statusReport(
+    parseSnapshot({ version: 1, focus: null, returnTo: [], threads: [], patches: [] }),
+    'full',
+  )
+  for (const width of [2, 12, 35, 76]) {
+    expectFits(output(width, true), width)
+    const rendered = renderStatusTable(empty, width, theme, true)
+    expectFits(rendered, width)
+    if (width === 76) {
+      expect(stripTerminalSequences(rendered)).toContain(
+        'go colors: ready, needs human, blocked, no action',
+      )
+    }
+  }
 })
