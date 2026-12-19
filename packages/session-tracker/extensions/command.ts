@@ -2,10 +2,12 @@ import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-c
 import { constants } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
-import { runProgram } from '../program.js'
+import { executeTracker } from '../app.js'
+import { realHandler, runProgram } from '../program.js'
 import { resolveSession } from '../session.js'
 import { createSessionStore } from '../store.js'
 import { refreshFooter, trackerEnv } from './context.js'
+import { renderStatusTable } from './status-table.js'
 
 /* Split quoted arguments without invoking a shell or expanding substitutions. */
 function parseArguments(input: string): string[] {
@@ -77,6 +79,28 @@ async function clearTracker(ctx: ExtensionCommandContext): Promise<void> {
   }
 }
 
+/* Only consume the slash-specific flag on an explicit status command. */
+function statusArguments(argv: string[]): { argv: string[]; full: boolean } {
+  if (argv[0] !== 'status') return { argv, full: false }
+  const result = [argv[0]]
+  let full = false
+  for (let index = 1; index < argv.length; index++) {
+    const arg = argv[index]!
+    if (arg === '--') {
+      result.push(...argv.slice(index))
+      break
+    }
+    if (['--view', '--reason', '--reference'].includes(arg)) {
+      result.push(arg)
+      if (index + 1 < argv.length) result.push(argv[++index]!)
+    } else if (arg === '--full') {
+      if (full) throw new Error('Invalid --full')
+      full = true
+    } else result.push(arg)
+  }
+  return { argv: result, full }
+}
+
 /* Keep CLI output in the UI, outside the model conversation. */
 export default function registerTrackerCommand(pi: ExtensionAPI): void {
   pi.registerCommand('tracker', {
@@ -89,8 +113,21 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
           await clearTracker(ctx)
           return
         }
-        const result = await runProgram(argv.length ? argv : ['status'], trackerEnv(ctx))
-        if (result.stdout) ctx.ui.notify(result.stdout.trimEnd(), 'info')
+        const status = statusArguments(argv.length ? argv : ['status'])
+        const result = await runProgram(status.argv, trackerEnv(ctx), async (command, session) => {
+          if (command.type !== 'status' || command.json || ctx.mode !== 'tui') {
+            return realHandler(command, session)
+          }
+          const report = await executeTracker({ type: 'status', view: command.view }, session)
+          const width = Math.max(1, (process.stdout.columns ?? 80) - 2)
+          return renderStatusTable(report, width, ctx.ui.theme, status.full)
+        })
+        if (result.stdout) {
+          const help = (argv[0] === 'status' || argv[0] === '--help') && argv.includes('--help')
+            ? '\n/tracker status --full shows all display fields (slash command only).'
+            : ''
+          ctx.ui.notify(result.stdout.trimEnd() + help, 'info')
+        }
         if (result.stderr) ctx.ui.notify(result.stderr.trimEnd(), 'error')
         if (result.exitCode === 0) await refreshFooter(ctx)
       } catch (error) {

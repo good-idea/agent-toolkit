@@ -1,0 +1,283 @@
+import type { Theme } from '@earendil-works/pi-coding-agent'
+import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui'
+import { type statusReport, waitingForHuman } from '../report.js'
+
+type Report = ReturnType<typeof statusReport>
+type Patch = Report['patches'][number]
+type Color = 'accent' | 'warning' | 'success' | 'error' | 'muted'
+
+/* Treat every control character as data, never as terminal instructions. */
+function safe(value: string): string {
+  return Array.from(value, char => {
+    if (/[\p{C}\p{Zl}\p{Zp}]/u.test(char)) {
+      return `\\u{${char.codePointAt(0)!.toString(16).toUpperCase()}}`
+    }
+    return char
+  }).join('')
+}
+
+function statusColor(status: string): Color | undefined {
+  if (status === 'implementing' || status === 'active') return 'accent'
+  if (['needs-review', 'reviewing', 'human-review', 'needs-feedback'].includes(status)) {
+    return 'warning'
+  }
+  if (['approved', 'agent-reviewed', 'done'].includes(status)) return 'success'
+  if (status === 'blocked') return 'error'
+  if (status === 'parked') return 'muted'
+  return undefined
+}
+
+function wrapped(text: string, width: number): string[] {
+  if (width < 1) return ['']
+  return wrapTextWithAnsi(text || ' ', width).map(line => truncateToWidth(line, width, ''))
+}
+
+function line(
+  lines: string[],
+  text: string,
+  width: number,
+  theme: Theme,
+  color?: Color,
+  bold = false,
+): void {
+  for (const part of wrapped(text, width)) {
+    lines.push(theme.fg(color ?? 'text', bold ? theme.bold(part) : part))
+  }
+}
+
+type Column = { header: string; width: number; key: string }
+type Row = { values: Record<string, string>; status: string }
+
+function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): void {
+  const border = theme.fg('muted', '│')
+  function rule(left: string, middle: string, right: string): void {
+    lines.push(
+      theme.fg(
+        'muted',
+        left + columns.map(column => '─'.repeat(column.width + 2)).join(middle) + right,
+      ),
+    )
+  }
+  function draw(cells: string[], colors: (Color | undefined)[], header = false): void {
+    const parts = columns.map((column, index) => wrapped(cells[index] ?? '', column.width))
+    const height = Math.max(...parts.map(part => part.length))
+    for (let i = 0; i < height; i++) {
+      const rendered = columns.map((column, index) => {
+        const text = parts[index][i] ?? ''
+        const padded = text + ' '.repeat(Math.max(0, column.width - visibleWidth(text)))
+        const styled = theme.fg(colors[index] ?? 'text', header ? theme.bold(padded) : padded)
+        return ` ${styled} `
+      })
+      lines.push(`${border}${rendered.join(border)}${border}`)
+    }
+  }
+  rule('┌', '┬', '┐')
+  draw(columns.map(column => column.header), columns.map(() => 'accent'), true)
+  for (const row of rows) {
+    rule('├', '┼', '┤')
+    draw(
+      columns.map(column => row.values[column.key] ?? ''),
+      columns.map(column => column.key === 'status' ? statusColor(row.status) : undefined),
+    )
+  }
+  rule('└', '┴', '┘')
+}
+
+function fieldLabel(key: string): string {
+  const labels: Record<string, string> = {
+    statusNote: 'Note',
+    dependsOn: 'Prerequisites',
+    raisedDuring: 'Raised during',
+    review: 'Review preparation',
+    reviewMode: 'Planned review',
+    humanAction: 'Human action',
+    handoffId: 'Handoff ID',
+    tuicrPath: 'Tuicr path',
+    standalone: 'Standalone',
+  }
+  return labels[key]
+    ?? key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, char => char.toUpperCase())
+}
+
+/* Full details are rendered separately, so narrow screens never crush fields. */
+function details(
+  lines: string[],
+  value: unknown,
+  label: string,
+  width: number,
+  theme: Theme,
+): void {
+  if (value === undefined || value === null) return
+  if (Array.isArray(value)) {
+    line(
+      lines,
+      `${label}: ${value.length ? value.map(item => safe(String(item))).join(', ') : 'none'}`,
+      width,
+      theme,
+    )
+  } else if (typeof value === 'object') {
+    for (const [key, child] of Object.entries(value)) {
+      details(lines, child, `${label} / ${fieldLabel(key)}`, width, theme)
+    }
+  } else {
+    line(lines, `${label}: ${safe(String(value))}`, width, theme)
+  }
+}
+
+function section(
+  lines: string[],
+  title: string,
+  rows: Row[],
+  records: object[],
+  width: number,
+  theme: Theme,
+  full: boolean,
+): void {
+  line(lines, title, width, theme, 'accent', true)
+  if (!rows.length) {
+    line(
+      lines,
+      title === 'Threads' ? 'No threads recorded.' : 'No patches in this view.',
+      width,
+      theme,
+    )
+    return
+  }
+  if (width >= 44) {
+    /* Four useful columns fit at 76; thread ownership joins them on wide screens. */
+    const extra = title === 'Patches' && width >= 100
+    const fixed = 4 + 14 + (extra ? 12 : 0)
+    const count = extra ? 5 : 4
+    const remaining = width - (count * 3 + 1) - fixed
+    const titleWidth = Math.floor(remaining / 2)
+    const columns: Column[] = [
+      { header: 'ID', key: 'id', width: 4 },
+      { header: 'Title', key: 'title', width: titleWidth },
+      ...(extra ? [{ header: 'Thread', key: 'thread', width: 12 }] : []),
+      { header: 'Status', key: 'status', width: 14 },
+      { header: 'Next', key: 'next', width: remaining - titleWidth },
+    ]
+    table(lines, columns, rows, theme)
+  } else {
+    for (const row of rows) {
+      for (const key of ['id', 'title', 'status', 'next']) {
+        line(
+          lines,
+          `${key}: ${row.values[key] || 'none'}`,
+          width,
+          theme,
+          key === 'status' ? statusColor(row.status) : undefined,
+        )
+      }
+    }
+  }
+  if (!full && title === 'Patches') {
+    const authorized = (records as Patch[]).filter(patch => patch.batchAuthorized).map(patch =>
+      safe(patch.id)
+    )
+    line(
+      lines,
+      `Authorized in view: ${authorized.length ? authorized.join(', ') : 'none'}`,
+      width,
+      theme,
+    )
+  }
+  for (let i = 0; i < records.length; i++) {
+    const record = records[i] as Record<string, unknown>
+    const patch = title === 'Patches' ? record as Patch : undefined
+    if (full) {
+      const fields = Object.entries(record).filter(([key]) =>
+        !['id', 'title', 'status', 'next', 'batchAuthorized', 'reviewMode'].includes(key)
+      )
+      if (patch || fields.length) {
+        line(lines, `Details: ${safe(String(record.id))}`, width, theme, 'accent')
+      }
+      if (patch) {
+        line(
+          lines,
+          `Batch: ${patch.batchAuthorized ? 'authorized' : 'not authorized'} · Review: ${
+            patch.reviewMode ?? 'undecided'
+          } · Waiting for human: ${waitingForHuman(patch) ? 'yes' : 'no'}`,
+          width,
+          theme,
+        )
+      }
+      for (const [key, value] of fields) details(lines, value, fieldLabel(key), width, theme)
+      if (patch && !patch.review) details(lines, 'none', 'Review preparation', width, theme)
+      if (patch && !patch.dependsOn) details(lines, [], 'Prerequisites', width, theme)
+    } else if (patch?.review?.state === 'blocked') {
+      line(
+        lines,
+        `${safe(patch.id)} review blocked: ${safe(patch.review.reason)}${
+          patch.review.humanAction ? `; human action: ${safe(patch.review.humanAction)}` : ''
+        }`,
+        width,
+        theme,
+        'warning',
+      )
+    } else if (patch?.review?.state === 'open') {
+      line(
+        lines,
+        `${safe(patch.id)} review open: ${safe(patch.review.window)}; next: ${
+          safe(patch.review.next)
+        }`,
+        width,
+        theme,
+        'warning',
+      )
+    }
+    if (
+      !full && typeof record.statusNote === 'string'
+      && (record.status === 'blocked'
+        || (patch && (waitingForHuman(patch) || patch.review?.state === 'blocked')))
+    ) {
+      line(
+        lines,
+        `${safe(String(record.id))} note: ${safe(record.statusNote)}`,
+        width,
+        theme,
+        'warning',
+      )
+    }
+  }
+}
+
+export function renderStatusTable(
+  report: Report,
+  width: number,
+  theme: Theme,
+  full: boolean,
+): string {
+  width = Number.isFinite(width) ? Math.max(1, Math.floor(width)) : 1
+  const lines: string[] = []
+  const views: Record<Report['view'], string> = {
+    full: 'All patches',
+    batch: 'Batch',
+    actionable: 'Actionable',
+    attention: 'Human attention',
+  }
+  line(lines, `Session status · ${views[report.view]}`, width, theme, 'accent', true)
+  line(lines, 'Recorded state only; not live verification or permission to merge.', width, theme)
+  line(lines, `Focus: ${report.focus ? safe(report.focus) : 'none'}`, width, theme)
+  line(
+    lines,
+    `Return trail: ${report.returnTo.length ? report.returnTo.map(safe).join(', ') : 'none'}`,
+    width,
+    theme,
+  )
+  function toRows(records: (Report['threads'][number] | Patch)[]): Row[] {
+    return records.map(record => ({
+      status: record.status,
+      values: {
+        id: safe(record.id),
+        title: safe(record.title),
+        status: safe(record.status),
+        next: safe(record.next ?? ''),
+        thread: 'thread' in record ? safe(record.thread) : '',
+      },
+    }))
+  }
+  section(lines, 'Threads', toRows(report.threads), report.threads, width, theme, full)
+  section(lines, 'Patches', toRows(report.patches), report.patches, width, theme, full)
+  return lines.join('\n')
+}

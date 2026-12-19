@@ -27,8 +27,15 @@ async function fixture() {
   const ctx = {
     cwd: '/work',
     hasUI: true,
+    mode: 'tui',
     sessionManager: { getSessionId: () => sessionId },
     ui: {
+      theme: {
+        fg: (_color: string, text: string) => text,
+        bold: (text: string) => text,
+        italic: (text: string) => text,
+        underline: (text: string) => text,
+      },
       notify: (text: string, level?: string) => output.push({ text, level }),
       select: (title: string, options: string[]) => select(title, options),
       setStatus: () => {},
@@ -75,6 +82,82 @@ it('shares CLI state and preserves quoted JSON and escaped quotes', async () => 
   expect(f.output.map(item => item.text).join('\n')).toContain('Say "hello" here')
   await f.run('show')
   expect(JSON.parse(f.output[0]!.text).threads[0].id).toBe('01')
+})
+
+it('renders filtered TUI status and keeps full detail independent of the view', async () => {
+  const f = await fixture()
+  await runProgram(['init'], f.env)
+  await runProgram(['thread-create', '{"id":"t","title":"Main thread","status":"active"}'], f.env)
+  await runProgram([
+    'patch-create',
+    '{"id":"p1","thread":"t","title":"Authorized patch","status":"ready","source":"distinct-source"}',
+  ], f.env)
+  await runProgram([
+    'patch-create',
+    '{"id":"p2","thread":"t","title":"Other patch","status":"planned"}',
+  ], f.env)
+  await runProgram(['batch-authorize', 'p1'], f.env)
+
+  await f.run('status --view batch')
+  expect(f.output[0]?.text).toContain('Authorized patch')
+  expect(f.output[0]?.text).not.toContain('Other patch')
+  expect(f.output[0]?.text).not.toContain('distinct-source')
+
+  await f.run('status --view batch --full')
+  expect(f.output[0]?.text).toContain('Authorized patch')
+  expect(f.output[0]?.text).not.toContain('Other patch')
+  expect(f.output[0]?.text).toContain('distinct-source')
+
+  await f.run('status --view full')
+  expect(f.output[0]?.text).toContain('Other patch')
+  expect(f.output[0]?.text).not.toContain('distinct-source')
+})
+
+it('fits the TUI notification width even on a narrow terminal', async () => {
+  const f = await fixture()
+  await runProgram(['init'], f.env)
+  const descriptor = Object.getOwnPropertyDescriptor(process.stdout, 'columns')
+  try {
+    Object.defineProperty(process.stdout, 'columns', { configurable: true, value: 22 })
+    await f.run('status')
+    expect(f.output[0]?.level).toBe('info')
+    expect(f.output[0]!.text.split('\n').every(line => line.length <= 20)).toBe(true)
+  } finally {
+    if (descriptor) Object.defineProperty(process.stdout, 'columns', descriptor)
+    else Reflect.deleteProperty(process.stdout, 'columns')
+  }
+})
+
+it('reports a missing tracker without initializing it', async () => {
+  const f = await fixture()
+  await f.run('')
+  expect(f.output.some(item => item.level === 'error')).toBe(true)
+  expect((await runProgram(['show'], f.env)).exitCode).toBe(1)
+})
+
+it('keeps JSON and RPC status raw while slash full does not alter CLI output', async () => {
+  const f = await fixture()
+  await runProgram(['init'], f.env)
+  await f.run('status --json --full')
+  expect(JSON.parse(f.output[0]!.text).view).toBe('full')
+  f.ctx.mode = 'rpc'
+  await f.run('status --full')
+  const cli = await runProgram(['status'], f.env)
+  expect(f.output[0]?.text).toBe(cli.stdout.trimEnd())
+  expect((await runProgram(['status', '--full'], f.env)).exitCode).not.toBe(0)
+})
+
+it('documents slash-only full and never consumes it from unrelated commands', async () => {
+  const f = await fixture()
+  await runProgram(['init'], f.env)
+  await f.run('status --help')
+  expect(f.output[0]?.text).toContain('/tracker status --full')
+  await f.run('init --full')
+  expect(f.output.some(item => item.level === 'error')).toBe(true)
+  await f.run('status --view --full')
+  expect(f.output.some(item => item.level === 'error')).toBe(true)
+  await f.run('status --full --full')
+  expect(f.output.some(item => item.level === 'error')).toBe(true)
 })
 
 it('rejects malformed quoting without changing tracker state', async () => {

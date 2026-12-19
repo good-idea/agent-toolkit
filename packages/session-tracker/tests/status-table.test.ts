@@ -1,0 +1,260 @@
+import type { Theme } from '@earendil-works/pi-coding-agent'
+import { stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui'
+import { expect, test } from 'vitest'
+import { renderStatusTable } from '../extensions/status-table.js'
+import { parseSnapshot } from '../model.js'
+import { statusReport } from '../report.js'
+
+/* Use real ANSI sequences so width assertions exercise the terminal utilities. */
+const theme = {
+  fg(color: string, text: string) {
+    const codes: Record<string, number> = {
+      accent: 34,
+      warning: 33,
+      success: 32,
+      error: 31,
+      muted: 90,
+      text: 37,
+    }
+    return `\x1b[${codes[color]}m${text}\x1b[39m`
+  },
+  bold(text: string) {
+    return `\x1b[1m${text}\x1b[22m`
+  },
+} as Theme
+
+const snapshot = parseSnapshot({
+  version: 1,
+  focus: 't',
+  returnTo: ['old'],
+  threads: [
+    { id: 't', title: '主題', status: 'active', next: 'Continue work', statusNote: 'A note' },
+    { id: 'old', title: 'Previous', status: 'parked' },
+  ],
+  patches: [{
+    id: '01',
+    title: 'Review display',
+    thread: 't',
+    status: 'blocked',
+    next: 'Ask first',
+    reviewMode: 'human',
+    dependsOn: ['old'],
+    review: {
+      state: 'blocked',
+      reason: 'Index is protected',
+      humanAction: 'Grant permission',
+      worktree: '/tmp/work',
+      branch: 'work',
+      checks: 'pending',
+      next: 'Ask',
+    },
+  }],
+  batch: { approved: ['01'] },
+})
+function output(width: number, full = false): string {
+  return renderStatusTable(statusReport(snapshot, 'full'), width, theme, full)
+}
+function expectFits(text: string, width: number): void {
+  for (const line of text.split('\n')) {
+    expect(visibleWidth(line), stripTerminalSequences(line)).toBeLessThanOrEqual(width)
+  }
+}
+test('compact tables fit 76 columns and retain navigation and human blockers', () => {
+  const rendered = output(76)
+  const plain = stripTerminalSequences(rendered)
+  expectFits(rendered, 76)
+  expect(plain).toContain('Session status · All patches')
+  expect(rendered).toContain('\x1b[34m\x1b[1mSession status')
+  expect(plain).toContain('Focus: t')
+  expect(plain).toContain('Return trail: old')
+  expect(plain).toContain('主題')
+  expect(plain).toContain('Grant permission')
+  expect(plain).toMatch(/│ ID\s+│ Title\s+│ Status\s+│ Next/)
+  expect(plain).toContain('┌')
+  expect(plain).toContain('├')
+  expect(plain).toContain('└')
+  expect(rendered).toContain('\x1b[34m\x1b[1mID')
+  expect(rendered).toContain('\x1b[37m主題')
+  expect(rendered).toContain('\x1b[31mblocked')
+  expect(rendered).toContain('\x1b[90m│')
+})
+test('wide tables add thread ownership without overflowing', () => {
+  const rendered = output(110)
+  expectFits(rendered, 110)
+  expect(stripTerminalSequences(rendered)).toMatch(/│ Thread\s+│ Status/)
+})
+test('full narrow display includes review, authorization and prerequisite details', () => {
+  const rendered = output(35, true)
+  const plain = stripTerminalSequences(rendered)
+  expectFits(rendered, 35)
+  for (
+    const value of [
+      'Batch: authorized · Review: human',
+      'Waiting for human: yes',
+      'Review preparation / Reason: Index\nis protected',
+      'Review preparation / Human action:\nGrant permission',
+      'Prerequisites: old',
+      'Note: A note',
+    ]
+  ) {
+    expect(plain).toContain(value)
+  }
+})
+test('controls in stored data cannot inject terminal commands or extra rows', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 't', title: 'x\x1b[2J\n| injected\u202e', status: 'active' }],
+    patches: [],
+  })
+  const rendered = renderStatusTable(statusReport(input, 'full'), 76, theme, true)
+  const plain = stripTerminalSequences(rendered)
+  expect(plain).toContain('\\u{1B}[2J\\u{A}|')
+  expect(plain).toContain('injected\\u{202E}')
+  expect(rendered).not.toContain('\x1b[2J')
+  expect(plain).toContain('No patches in this view.')
+  expectFits(rendered, 76)
+})
+test('empty reports and very narrow widths remain bounded', () => {
+  const empty = statusReport(
+    parseSnapshot({ version: 1, focus: null, returnTo: [], threads: [], patches: [] }),
+    'batch',
+  )
+  const rendered = renderStatusTable(empty, 12, theme, true)
+  expectFits(rendered, 12)
+  expect(stripTerminalSequences(rendered)).toContain('No threads')
+  expectFits(output(2, true), 2)
+})
+test('status colors distinguish work, review, approval and parked items', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 't', title: 'Work', status: 'active' }],
+    patches: [
+      { id: 'a', thread: 't', title: 'A', status: 'implementing' },
+      { id: 'b', thread: 't', title: 'B', status: 'needs-feedback' },
+      { id: 'c', thread: 't', title: 'C', status: 'agent-reviewed' },
+      { id: 'd', thread: 't', title: 'D', status: 'parked' },
+    ],
+  })
+  const rendered = renderStatusTable(statusReport(input, 'full'), 76, theme, false)
+  expect(rendered).toContain('\x1b[34mimplementing')
+  expect(rendered).toContain('\x1b[33mneeds-feedback')
+  expect(rendered).toContain('\x1b[32magent-reviewed')
+  expect(rendered).toContain('\x1b[90mparked')
+})
+
+test('compact display calls out an open human handoff without printing empty thread details', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 't', title: 'Work', status: 'active' }],
+    patches: [{
+      id: 'p',
+      title: 'Review',
+      thread: 't',
+      status: 'human-review',
+      review: {
+        state: 'open',
+        handoffId: '1b4e28ba-2fa1-4b7a-b38b-82c1f1493321',
+        worktree: '/tmp/work',
+        branch: 'work',
+        revision: 'a'.repeat(40),
+        window: 'review-window',
+        tuicrPath: '/tmp/review',
+        checks: 'passed',
+        next: 'Collect feedback',
+      },
+    }],
+  })
+  const report = statusReport(input, 'full')
+  const compact = stripTerminalSequences(renderStatusTable(report, 76, theme, false))
+  expect(compact).toContain('p review open: review-window; next: Collect feedback')
+  const full = stripTerminalSequences(renderStatusTable(report, 76, theme, true))
+  expect(full).not.toContain('Details: t')
+  expect(full).toContain('Waiting for human: yes')
+  expect(full).toContain('Review preparation / Window: review-window')
+})
+
+test('compact views identify only authorized visible patches and surface relevant notes', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 't', title: 'Work', status: 'blocked', statusNote: 'Awaiting access' }],
+    patches: [
+      {
+        id: '001',
+        thread: 't',
+        title: 'One',
+        status: 'blocked',
+        statusNote: 'Permission required',
+      },
+      {
+        id: '002',
+        thread: 't',
+        title: 'Two',
+        status: 'needs-feedback',
+        statusNote: 'Feedback pending',
+      },
+      { id: '003', thread: 't', title: 'Three', status: 'ready', statusNote: 'Not a blocker' },
+    ],
+    batch: { approved: ['001', '003'] },
+  })
+  const report = statusReport(input, 'full')
+  for (const width of [35, 76, 110]) {
+    const rendered = renderStatusTable(report, width, theme, false)
+    const plain = stripTerminalSequences(rendered)
+    expectFits(rendered, width)
+    expect(plain).toContain('Authorized in view: 001, 003')
+    expect(plain).toContain('t note: Awaiting access')
+    expect(plain).toContain('001 note: Permission required')
+    expect(plain).toContain('002 note: Feedback pending')
+    expect(plain).not.toContain('Not a blocker')
+  }
+  const attention = stripTerminalSequences(
+    renderStatusTable(statusReport(input, 'attention'), 76, theme, false),
+  )
+  expect(attention).toContain('Session status · Human attention')
+  expect(attention).toContain('Authorized in view: none')
+  expect(attention).not.toContain('001 note')
+  const full = stripTerminalSequences(renderStatusTable(report, 76, theme, true))
+  expect(full).not.toContain('Authorized in view:')
+  expect(full).not.toContain('001 note:')
+  expect(full).toContain('Note: Permission required')
+})
+
+test('compact display includes the note for a technically blocked review without human action', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 't', title: 'Work', status: 'active' }],
+    patches: [{
+      id: 'p',
+      thread: 't',
+      title: 'Review',
+      status: 'needs-review',
+      statusNote: 'CI service is offline',
+      review: {
+        state: 'blocked',
+        worktree: '/tmp/work',
+        branch: 'work',
+        checks: 'pending',
+        reason: 'Checks unavailable',
+        next: 'Retry checks',
+      },
+    }],
+  })
+  const report = statusReport(input, 'full')
+  const compact = stripTerminalSequences(renderStatusTable(report, 76, theme, false))
+  expect(compact).toContain('p review blocked: Checks unavailable')
+  expect(compact).toContain('p note: CI service is offline')
+  const full = stripTerminalSequences(renderStatusTable(report, 76, theme, true))
+  expect(full).toContain('Waiting for human: no')
+  expect(full).toContain('Note: CI service is offline')
+  expect(full).not.toContain('p note:')
+})

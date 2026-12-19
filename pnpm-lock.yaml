@@ -62,6 +62,9 @@ importers:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.0.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.0)(zod@4.4.3)
+      '@earendil-works/pi-tui':
+        specifier: '*'
+        version: 1.0.3
       commander:
         specifier: 15.1.0
         version: 15.1.0

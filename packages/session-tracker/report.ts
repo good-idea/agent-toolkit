@@ -2,7 +2,7 @@ import type { Snapshot } from './model.js'
 
 export type StatusView = 'full' | 'batch' | 'actionable' | 'attention'
 
-function waitingForHuman(patch: Snapshot['patches'][number]): boolean {
+export function waitingForHuman(patch: Snapshot['patches'][number]): boolean {
   if (patch.status === 'needs-feedback') return true
   if (patch.review?.state === 'open') return true
   if (patch.review?.state === 'blocked') return Boolean(patch.review.humanAction)
