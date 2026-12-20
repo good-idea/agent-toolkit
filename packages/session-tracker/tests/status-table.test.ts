@@ -68,7 +68,7 @@ test('compact tables fit 76 columns and retain navigation and human blockers', (
   expect(plain).toContain('Return trail: old')
   expect(plain).toContain('主題')
   expect(plain).toContain('Grant permission')
-  expect(plain).toMatch(/│ ID\s+│ Title\s+│ Status\s+│ Next/)
+  expect(plain).toMatch(/│ ID\s+│ Thread\s+│ Title\s+│ Status\s+│ Next/)
   expect(plain).toContain('┌')
   expect(plain).toContain('├')
   expect(plain).toContain('└')
@@ -99,8 +99,8 @@ test('patch IDs show status and ownership in compact and full tables', () => {
     const rendered = output(110, full)
     const plain = stripTerminalSequences(rendered)
     expectFits(rendered, 110)
-    expect(plain).toContain('● 01-t')
-    expect(plain.split('Patches')[1]).not.toMatch(/│ (?:Thread|go)\s+│/)
+    expect(plain).toContain('● 01')
+    expect(plain.split('Patches')[1]).toMatch(/│ Thread\s+│/)
     if (full) expect(plain).toContain('Thread: t')
   }
 })
@@ -115,7 +115,7 @@ test('long patch and thread IDs remain together when the display has room', () =
   for (const width of [44, 76]) {
     const rendered = renderStatusTable(statusReport(input, 'full'), width, theme, false)
     expectFits(rendered, width)
-    expect(stripTerminalSequences(rendered)).toContain('● patch-long-thread-long')
+    expect(stripTerminalSequences(rendered)).toContain('● patch-long')
   }
 })
 test('full narrow display includes review and prerequisite details', () => {
@@ -244,7 +244,7 @@ test('compact views use solid markers and surface relevant notes', () => {
     const rendered = renderStatusTable(report, width, theme, false)
     const plain = stripTerminalSequences(rendered)
     expectFits(rendered, width)
-    expect(plain).toContain('● 001-t')
+    expect(plain).toContain('● 001')
     expect(plain).toContain('t note: Awaiting access')
     expect(plain).toContain('001 note: Permission required')
     expect(plain).toContain('002 note: Feedback pending')
@@ -254,7 +254,7 @@ test('compact views use solid markers and surface relevant notes', () => {
     renderStatusTable(statusReport(input, 'attention'), 76, theme, false),
   )
   expect(attention).toContain('Session status · Human attention')
-  expect(attention).toContain('● 002-t')
+  expect(attention).toContain('● 002')
   expect(attention).not.toContain('001 note')
   const full = stripTerminalSequences(renderStatusTable(report, 76, theme, true))
   expect(full).not.toContain('001 note:')
@@ -314,8 +314,8 @@ test('marker colors reflect readiness and human attention independently of filte
     const rendered = renderStatusTable(report, width, theme, false, colors)
     const plain = stripTerminalSequences(rendered)
     expectFits(rendered, width)
-    expect(plain).toContain('● 001-018')
-    expect(plain.split('Patches')[1]).not.toMatch(/│ Thread\s+│/)
+    expect(plain).toContain('● 001')
+    expect(plain.split('Patches')[1]).toMatch(width < 53 ? /thread: 018/ : /│ Thread\s+│/)
     expect(rendered).toContain('\x1b[32m●\x1b[39m')
     expect(rendered).toContain('\x1b[31m●\x1b[39m')
     expect(rendered).toContain('\x1b[33m●\x1b[39m')
@@ -323,9 +323,9 @@ test('marker colors reflect readiness and human attention independently of filte
   }
   const { report, colors } = statusDisplay(input, 'full')
   const rendered = renderStatusTable(report, 76, theme, false, colors)
-  const dependencyLine = rendered.split('\n').find(line => line.includes('003-018'))!
+  const dependencyLine = rendered.split('\n').find(line => line.includes('003'))!
   expect(dependencyLine).toContain('\x1b[31m●')
-  expect(stripTerminalSequences(rendered)).toContain('004-018')
+  expect(stripTerminalSequences(rendered)).toContain('004')
 })
 
 test('filtered compact and full rows color solid status markers', () => {
@@ -345,9 +345,9 @@ test('filtered compact and full rows color solid status markers', () => {
       for (const width of [35, 44, 110]) {
         const rendered = renderStatusTable(report, width, theme, full, colors)
         expectFits(rendered, width)
-        expect(rendered).toContain('\x1b[32m●\x1b[39m\x1b[37m 001-018')
-        if (view === 'full') expect(rendered).toContain('\x1b[90m●\x1b[39m\x1b[37m 002-018')
-        else expect(stripTerminalSequences(rendered)).not.toContain('002-018')
+        expect(rendered).toContain('\x1b[32m●\x1b[39m\x1b[37m 001')
+        if (view === 'full') expect(rendered).toContain('\x1b[90m●\x1b[39m\x1b[37m 002')
+        else expect(stripTerminalSequences(rendered)).not.toContain('002')
       }
     }
   }
@@ -394,8 +394,8 @@ test('go color shows blocked reviews even when human action is needed', () => {
   const { report, colors } = statusDisplay(input, 'full')
   const rendered = renderStatusTable(report, 76, theme, false, colors)
   const lines = rendered.split('\n')
-  expect(lines.find(line => line.includes('001-018'))).toContain('\x1b[31m●')
-  expect(lines.find(line => line.includes('002-018'))).toContain('\x1b[31m●')
+  expect(lines.find(line => line.includes('001'))).toContain('\x1b[31m●')
+  expect(lines.find(line => line.includes('002'))).toContain('\x1b[31m●')
 })
 
 test('field guide shows themed status markers and remains bounded at narrow widths', () => {
@@ -412,7 +412,7 @@ test('field guide shows themed status markers and remains bounded at narrow widt
   expect(rendered).toContain("\x1b[1mIf you're breaking down")
   expect(plain).toContain('Patch marker and action')
   expect(plain).toContain('Park a thread to defer its patches')
-  expect(plain).toContain('● 001-018')
+  expect(plain).toContain('the Thread field shows its owner')
   expect(plain).toContain('parked: deliberately set aside')
   expect(plain).toContain('waiting: waiting for input, a decision, or an external event')
   for (const code of [32, 34, 33, 31, 90]) {
@@ -470,8 +470,8 @@ test('all status markers and status cells share colors for all patches', () => {
       [90, '●', '012', 'parked'],
     ] as const
   ) {
-    const row = rendered.split('\n').find(line => line.includes(`${id}-018`))!
-    expect(row).toContain(`\x1b[${code}m${marker}\x1b[39m\x1b[37m ${id}-018`)
+    const row = rendered.split('\n').find(line => line.includes(` ${id}`))!
+    expect(row).toContain(`\x1b[${code}m${marker}\x1b[39m\x1b[37m ${id}`)
     expect(row).toContain(`\x1b[${code}m${status}`)
   }
 })
@@ -495,6 +495,36 @@ test('guide status names and marker legend use matching theme colors', () => {
   expect(renderTrackerGuide(110)).toContain('● success: done')
   expect(renderTrackerGuide(110)).toContain('● accent: active')
   expect(renderTrackerGuide(110)).not.toContain('no immediate action')
+})
+
+test('compact associates exact patch and thread IDs without exposing worker references', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: null,
+    returnTo: [],
+    threads: [{ id: 'T-03', title: 'Work', status: 'active' }],
+    patches: [{
+      id: '02',
+      thread: 'T-03',
+      title: 'Patch',
+      status: 'active',
+      worker: { delegationId: 'delegate-42', sessionId: '01234567-89ab-4cde-8fab-0123456789ab' },
+    }],
+  })
+  const report = statusReport(input, 'full')
+  for (const width of [35, 76]) {
+    const compact = renderStatusTable(report, width, theme, false)
+    const plain = stripTerminalSequences(compact)
+    expectFits(compact, width)
+    expect(plain).toContain('● 02')
+    expect(plain).toContain('T-03')
+    expect(plain).not.toContain('02-T-03')
+    expect(plain).not.toContain('delegate-42')
+    expect(plain).not.toContain('01234567-89ab-4cde-8fab-0123456789ab')
+  }
+  const full = stripTerminalSequences(renderStatusTable(report, 110, theme, true))
+  expect(full).toContain('Worker / Delegation Id: delegate-42')
+  expect(full).toContain('Worker / Session Id: 01234567-89ab-4cde-8fab-0123456789ab')
 })
 
 test('spotlight follows parent links, aligns next with child titles, and retains done ancestors', () => {

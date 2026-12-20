@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { parseSnapshot, type Snapshot } from './model.js'
 import { threadCreateSchema } from './schema.js'
 import type { EventInput } from './store.js'
@@ -78,7 +79,7 @@ function changeRecord(
       'status',
       ...(thread
         ? []
-        : ['thread', 'reviewMode', 'standalone', 'companions', 'needsHuman']),
+        : ['thread', 'reviewMode', 'standalone', 'companions', 'needsHuman', 'worker']),
     ])
     for (const key of Object.keys(data)) {
       if (!allowed.has(key)) throw new Error(`Unknown field: ${key}`)
@@ -155,7 +156,7 @@ function reviewChange(
   }
   if (
     Object.keys(data).some(key =>
-      !['handoffId', 'revision', 'tuicrPath', 'outcome', 'next'].includes(key)
+      !['handoffId', 'revision', 'tuicrPath', 'lumiere', 'outcome', 'next'].includes(key)
     )
   ) {
     throw new Error('Unknown review outcome field')
@@ -163,7 +164,10 @@ function reviewChange(
   const previous = patch.review
   if (
     previous?.state !== 'open' || previous.handoffId !== data.handoffId
-    || previous.revision !== data.revision || previous.tuicrPath !== data.tuicrPath
+    || previous.revision !== data.revision
+    || ('tuicrPath' in previous
+      ? previous.tuicrPath !== data.tuicrPath || 'lumiere' in data
+      : 'tuicrPath' in data || !isDeepStrictEqual(previous.lumiere, data.lumiere))
   ) {
     throw new Error('Stale or mismatched review result')
   }

@@ -35,20 +35,36 @@ const revision = text.regex(
   /^(?:[0-9a-f]{40}|[0-9a-f]{64})(?:\.\.(?:[0-9a-f]{40}|[0-9a-f]{64}))?$/,
   'Use a full lowercase SHA or full base..tip',
 )
+const lumiere = z.strictObject({
+  target: text.regex(/^commit:(?:[0-9a-f]{40}|[0-9a-f]{64})$/),
+  windowId: text.regex(/^@[0-9]+$/),
+  paneId: text.regex(/^%[0-9]+$/),
+})
 const reviewDetails = {
   handoffId: z.uuid(),
   worktree: absolutePath,
   branch: text,
   revision,
   window: text,
-  tuicrPath: absolutePath,
   checks: text,
   next: text,
 }
-export const openReview = z.strictObject({ state: z.literal('open'), ...reviewDetails })
+export const openReview = z.strictObject({
+  state: z.literal('open'),
+  ...reviewDetails,
+  tuicrPath: absolutePath,
+})
+const openLumiereReview = z.strictObject({ state: z.literal('open'), ...reviewDetails, lumiere })
 export const completedReview = z.strictObject({
   state: z.literal('completed'),
   ...reviewDetails,
+  tuicrPath: absolutePath,
+  outcome: z.enum(['approved', 'changes-requested', 'commented']),
+})
+const completedLumiereReview = z.strictObject({
+  state: z.literal('completed'),
+  ...reviewDetails,
+  lumiere,
   outcome: z.enum(['approved', 'changes-requested', 'commented']),
 })
 export const blockedReview = z.strictObject({
@@ -62,13 +78,21 @@ export const blockedReview = z.strictObject({
   reason: text,
   humanAction: text.optional(),
 })
-const reviewSchema = z.discriminatedUnion('state', [
+const reviewSchema = z.union([
   blockedReview,
   openReview,
   completedReview,
+  openLumiereReview,
+  completedLumiereReview,
   z.strictObject({
     state: z.literal('superseded'),
-    previous: z.discriminatedUnion('state', [blockedReview, openReview, completedReview]),
+    previous: z.union([
+      blockedReview,
+      openReview,
+      completedReview,
+      openLumiereReview,
+      completedLumiereReview,
+    ]),
     next: text,
   }),
 ])
@@ -76,6 +100,7 @@ const reviewSchema = z.discriminatedUnion('state', [
 export const patchSchema = z.strictObject({
   ...fields,
   thread: id,
+  worker: z.strictObject({ delegationId: id, sessionId: z.uuid() }).optional(),
   reviewMode: z.enum(['agent', 'human']).optional(),
   review: reviewSchema.optional(),
   standalone: z.boolean().optional(),
@@ -152,6 +177,16 @@ function validatePatches(
     const { id, thread, parent, companions, standalone, status, review, reviewMode, needsHuman }
       of snapshot.patches
   ) {
+    const handoff = review?.state === 'superseded' ? review.previous : review
+    if (handoff && 'lumiere' in handoff) {
+      const parts = handoff.revision.split('..')
+      if (
+        parts.length !== 2 || parts[0]!.length !== parts[1]!.length
+        || handoff.lumiere.target !== `commit:${parts[1]}`
+      ) {
+        throw new Error(`${id}: Lumiere requires a full base..tip matching its target`)
+      }
+    }
     if (needsHuman && status !== 'waiting') {
       throw new Error(`${id}: needsHuman requires waiting status`)
     }

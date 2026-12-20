@@ -42,6 +42,7 @@ a reusable skill or workflow only when repeated use warrants it.
 
 ## New Pi packages
 
+For resource placement and project setup, follow the [canonical layout guide](CONTRIBUTING.md#resource-and-project-layout).
 When creating a Pi package under `packages/`, automatically register its exposed
 resources in the root `package.json` → `pi` manifest as part of implementation.
 Follow [CONTRIBUTING.md](CONTRIBUTING.md#pi-package-registration); do not require

@@ -1004,3 +1004,83 @@ describe('installed lifecycle contract with separate buses and worktree cwd', ()
     expect(stderr).not.toHaveBeenCalled()
   })
 })
+
+describe('Squire process handoff', () => {
+  it('snapshots authoritative parent tags for a fresh child without exposing tags in launch fields', async () => {
+    const parent = SessionManager.inMemory()
+    const parentRuntime = runtime(parent, await workspace('squire-parent', ['initial']))
+    await parentRuntime.start()
+    parent.appendCustomEntry('agent-toolkit.session-tags', {
+      version: 1,
+      tags: ['latest-secret-tag'],
+    })
+    const child = SessionManager.inMemory()
+    const parentId = parent.getSessionId()
+    const childId = child.getSessionId()
+    const event = {
+      parent: parentId,
+      args: ['pi', '--session-id', childId],
+      env: { PI_DELEGATE_PARENT: parentId } as Record<string, string>,
+    }
+    parentRuntime.bus.emit('session:launch', event)
+    expect(JSON.stringify(event)).not.toContain('latest-secret-tag')
+    expect(event.env.AGENT_TOOLKIT_TAG_HANDOFF).toMatch(/^[a-f0-9]{64}$/)
+    parent.appendCustomEntry('agent-toolkit.session-tags', { version: 1, tags: ['later'] })
+    vi.stubEnv('PI_DELEGATE_PARENT', parentId)
+    vi.stubEnv('AGENT_TOOLKIT_TAG_HANDOFF', event.env.AGENT_TOOLKIT_TAG_HANDOFF)
+    const childRuntime = runtime(child, await workspace('squire-child', ['local']))
+    await childRuntime.start()
+    expectResult(await childRuntime.call('inspect'), {
+      sessionId: childId,
+      tags: ['local', 'latest-secret-tag'],
+      changed: false,
+    })
+    expect(
+      await import('node:fs/promises').then((fs) =>
+        fs.readdir(join(root, 'personal/session-tags-handoffs'))
+      ),
+    ).toEqual([])
+  })
+
+  it('does not hand off for resumes, forks, or a different direct parent', async () => {
+    const parent = SessionManager.inMemory()
+    const instance = runtime(parent, await workspace('squire-skips', ['tag']))
+    await instance.start()
+    for (
+      const event of [
+        { parent: parent.getSessionId(), args: ['pi', '--session', 'file'] },
+        { parent: parent.getSessionId(), args: ['pi', '--fork', 'file', '--session-id', 'child'] },
+        { parent: 'another-parent', args: ['pi', '--session-id', 'child'] },
+      ]
+    ) {
+      const payload = { ...event, env: { PI_DELEGATE_PARENT: parent.getSessionId() } }
+      instance.bus.emit('session:launch', payload)
+      expect(payload.env).toEqual({ PI_DELEGATE_PARENT: parent.getSessionId() })
+    }
+  })
+
+  it('rejects a handoff when the child environment names another parent', async () => {
+    const parent = SessionManager.inMemory()
+    const child = SessionManager.inMemory()
+    const instance = runtime(parent, await workspace('squire-mismatch-parent', ['secret']))
+    await instance.start()
+    const event = {
+      parent: parent.getSessionId(),
+      args: ['pi', '--session-id', child.getSessionId()],
+      env: { PI_DELEGATE_PARENT: parent.getSessionId() } as Record<string, string>,
+    }
+    instance.bus.emit('session:launch', event)
+    vi.stubEnv('PI_DELEGATE_PARENT', 'wrong')
+    vi.stubEnv('AGENT_TOOLKIT_TAG_HANDOFF', event.env.AGENT_TOOLKIT_TAG_HANDOFF)
+    const stderr = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const target = runtime(child, await workspace('squire-mismatch-child', ['local']))
+    await target.start()
+    expectResult(await target.call('inspect'), {
+      sessionId: child.getSessionId(),
+      tags: ['local'],
+      changed: false,
+    })
+    expect(stderr).toHaveBeenCalledWith(expect.stringContaining('could not be read'))
+    expect(JSON.stringify(stderr.mock.calls)).not.toContain('secret')
+  })
+})

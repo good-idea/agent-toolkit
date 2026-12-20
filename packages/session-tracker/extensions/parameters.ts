@@ -3,7 +3,8 @@ import { completedReview, patchSchema, threadSchema } from '../schema.js'
 
 const id = Type.String({
   pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$',
-  description: 'Stable ID; preserve leading zeros',
+  description:
+    'Stable thread or patch ID; prefer short numeric IDs with an optional short prefix; preserve leading zeros',
 })
 const text = Type.String({ minLength: 1 })
 const list = Type.Array(text)
@@ -24,6 +25,13 @@ const threadFields = {
 const patchFields = {
   ...common,
   thread: id,
+  worker: Type.Object({
+    delegationId: Type.String({ pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$' }),
+    sessionId: Type.String({
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+      description: 'Full Pi session ID',
+    }),
+  }, { additionalProperties: false }),
   reviewMode: Type.Union(
     patchSchema.shape.reviewMode.unwrap().options.map(value => Type.Literal(value)),
   ),
@@ -74,6 +82,14 @@ function records<C extends TSchema, U extends TSchema>(create: C, update: U) {
   ])
 }
 const reviewCommon = { worktree: text, branch: text, checks: text, next: text }
+const lumiere = Type.Object({
+  target: Type.String({
+    pattern: '^commit:([0-9a-f]{40}|[0-9a-f]{64})$',
+    description: 'Must match the tip of the full base..tip revision',
+  }),
+  windowId: Type.String({ pattern: '^@[0-9]+$', description: 'Verified tmux window ID' }),
+  paneId: Type.String({ pattern: '^%[0-9]+$', description: 'Verified tmux pane ID' }),
+}, objectOptions)
 const reviewSet = Type.Union([
   Type.Object({
     state: Type.Literal('blocked'),
@@ -90,16 +106,26 @@ const reviewSet = Type.Union([
     window: text,
     tuicrPath: text,
   }, objectOptions),
+  Type.Object({
+    state: Type.Literal('open'),
+    ...reviewCommon,
+    revision: text,
+    window: text,
+    lumiere,
+  }, objectOptions),
 ])
-const reviewComplete = Type.Object({
+const completionCommon = {
   handoffId: text,
   revision: text,
-  tuicrPath: text,
   outcome: Type.Union(
     completedReview.shape.outcome.options.map(value => Type.Literal(value)),
   ),
   next: text,
-}, objectOptions)
+}
+const reviewComplete = Type.Union([
+  Type.Object({ ...completionCommon, tuicrPath: text }, objectOptions),
+  Type.Object({ ...completionCommon, lumiere }, objectOptions),
+])
 export const parameters = {
   status: Type.Object({
     view: Type.Optional(

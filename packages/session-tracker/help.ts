@@ -2,7 +2,6 @@ import type { z } from 'zod'
 import {
   blockedReview,
   completedReview,
-  openReview,
   patchSchema,
   threadCreateSchema,
   threadSchema,
@@ -56,6 +55,7 @@ Status: ${statuses}
 ${
     kind === 'patch'
       ? `reviewMode: ${patchSchema.shape.reviewMode.unwrap().options.join(', ')}
+worker: {delegationId, sessionId}; sessionId is the full Pi UUID. Set worker to null to clear.
 standalone: boolean; companions: array of patch IDs.
 needsHuman: boolean; only waiting with needsHuman true requests human attention.
 Leaving waiting clears needsHuman. Status is not review approval.
@@ -82,21 +82,14 @@ Example: session-tracker ${example}
  */
 function reviewHelp(complete: boolean): string {
   const blocked = fields(blockedReview.shape)
-  const open = fields(openReview.shape, ['handoffId'])
-  const completion = fields(completedReview.shape, [
-    'state',
-    'worktree',
-    'branch',
-    'window',
-    'checks',
-  ])
   const revision = 'revision is a full lowercase 40- or 64-character SHA, or full base..tip.'
   if (complete) {
     return `
-JSON required: ${completion.required}. No optional fields.
+JSON for completing Tuicr: required handoffId, revision, tuicrPath, outcome, next; no optional fields.
+JSON for completing Lumiere: required handoffId, revision, lumiere, outcome, next; no optional fields.
 handoffId is a UUID; tuicrPath is absolute; next is nonempty.
 outcome: ${completedReview.shape.outcome.options.join(', ')}
-The handoffId, revision and tuicrPath must match the open review.
+The handoffId, revision and tuicrPath (or complete lumiere object) must match the open review.
 Outcomes set status: approved -> done, changes-requested -> ready, commented -> waiting.
 ${revision}
 Example: session-tracker review-complete 02 '{"handoffId":"123e4567-e89b-42d3-a456-426614174000","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tuicrPath":"/tmp/review.json","outcome":"approved","next":"Follow up"}'
@@ -104,7 +97,9 @@ Example: session-tracker review-complete 02 '{"handoffId":"123e4567-e89b-42d3-a4
   }
   return `
 JSON for blocked: required ${blocked.required}; optional ${blocked.optional}.
-JSON for open: required ${open.required}; no optional fields.
+JSON for open Tuicr: required state, worktree, branch, revision, window, tuicrPath, checks, next; no optional fields.
+JSON for open Lumiere: required state, worktree, branch, revision, window, lumiere, checks, next; no optional fields.
+lumiere is {target, windowId, paneId}; target must be commit:<tip> matching a full base..tip revision, and IDs are tmux @window and %pane IDs.
 worktree and tuicrPath are absolute paths; other text fields are nonempty.
 ${revision}
 Open sets status waiting; blocked sets status blocked.

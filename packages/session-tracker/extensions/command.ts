@@ -9,6 +9,7 @@ import { resolveSession } from '../session.js'
 import { createSessionStore } from '../store.js'
 import { refreshFooter, trackerEnv } from './context.js'
 import { showTrackerModal } from './modal.js'
+import { openReview, openWorker } from './navigation.js'
 import { renderStatusTable, renderTrackerGuide } from './status-table.js'
 
 /* Split quoted arguments without invoking a shell or expanding substitutions. */
@@ -111,6 +112,51 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
     handler: async (input, ctx) => {
       try {
         const argv = parseArguments(input)
+        if (argv[0] === 'open') {
+          if (!ctx.hasUI || ctx.mode !== 'tui') {
+            throw new Error('Tracker navigation requires an interactive Pi TUI')
+          }
+          if (
+            argv.length < 2 || argv.length > 3 || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(argv[1]!)
+            || (argv.length === 3 && !['worker', 'review'].includes(argv[2]!))
+          ) {
+            throw new Error('Usage: /tracker open <patch-id> [worker|review]')
+          }
+          const session = await resolveSession(trackerEnv(ctx))
+          const snapshot = await executeTracker({ type: 'show' }, session)
+          const patch = snapshot.patches.find(item => item.id === argv[1])
+          if (!patch) throw new Error('Patch not found; check /tracker full')
+          const worker = patch.worker
+          const review = patch.review?.state === 'open' && 'lumiere' in patch.review
+            ? patch.review
+            : undefined
+          let target: string | undefined = argv[2]
+          if (!target && worker && review) {
+            target = await ctx.ui.select(`Open patch ${patch.id}`, ['worker', 'review'])
+            if (target === undefined) return
+            if (target !== 'worker' && target !== 'review') {
+              throw new Error('Invalid navigation selection')
+            }
+            const current = await resolveSession(trackerEnv(ctx))
+            const fresh = await executeTracker({ type: 'show' }, current)
+            if (
+              current.root !== session.root || current.sessionId !== session.sessionId
+              || JSON.stringify(fresh.patches.find(item => item.id === patch.id))
+                !== JSON.stringify(patch)
+            ) {
+              throw new Error('Patch or session changed; retry navigation')
+            }
+          }
+          target ??= worker ? 'worker' : review ? 'review' : undefined
+          if (target === 'worker' && worker) openWorker(pi, ctx, worker.delegationId)
+          else if (target === 'review' && review) await openReview(review)
+          else {throw new Error(
+              `No ${
+                target ?? 'worker or open Lumiere review'
+              } recorded for this patch; inspect /tracker show`,
+            )}
+          return
+        }
         if (argv[0] === 'guide' || argv[0] === '?') {
           if (argv.length !== 1) throw new Error('The tracker guide takes no arguments')
           if (ctx.mode === 'tui') await showTrackerModal(ctx, renderTrackerGuide)

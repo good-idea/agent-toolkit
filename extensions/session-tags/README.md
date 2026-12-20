@@ -109,9 +109,20 @@ transcripts or maintain an external database.
 
 ## Sub-agent lifecycle
 
-Squire delegates run in separate Pi processes. They do not receive parent
-tags through the in-process adapter below. Do not assume their tags match
-the orchestrator's.
+Squire fresh delegates receive a snapshot of the direct parent's current
+whole-session tags through its synchronous `session:launch` hook. A random
+one-use token (not tags) travels in the child environment; the snapshot lives
+briefly in a private `session-tags-handoffs` directory under the Pi agent
+directory. The child matches its session ID and `PI_DELEGATE_PARENT` against
+the snapshot before consuming it. Old abandoned files are removed on later
+handoff activity. Resumes and forks do not receive a new snapshot; saved child
+metadata, including `[]`, always wins. Missing extensions, failed launches,
+identity mismatches or inaccessible storage can prevent inheritance; diagnostics
+are sanitized. The transport assumes the agent directory is private and shared
+between the two processes, and is not a sandbox against the same OS user.
+Inherited tag values are not placed in launch arguments or environment; ordinary
+`PI_SESSION_TAGS` defaults can still come from the environment. Normal local defaults
+still merge for new sessions.
 
 ### Legacy in-process adapter
 
