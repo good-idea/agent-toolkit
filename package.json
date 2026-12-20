@@ -56,7 +56,8 @@
       "./extensions",
       "./packages/select-model/extensions/index.ts",
       "./packages/session-tracker/extensions/index.ts",
-      "./packages/pi-wakatime/extensions/index.ts"
+      "./packages/pi-wakatime/extensions/index.ts",
+      "./packages/pi-tmux-name/extensions/index.ts"
     ]
   }
 }

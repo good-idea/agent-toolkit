@@ -13,6 +13,7 @@
     "extensions/goal.ts",
     "extensions/tests/goal.test.ts",
     "packages/pi-wakatime/**/*.ts",
+    "packages/pi-tmux-name/**/*.ts",
     "packages/session-tracker/**/*.ts"
   ],
   "exclude": ["node_modules"]
