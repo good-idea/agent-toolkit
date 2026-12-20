@@ -3,7 +3,7 @@ id: "022"
 title: "Name tmux windows once from Pi user intent"
 slug: "name-tmux-windows-once-from-pi-user-intent"
 type: "feature"
-status: "in-progress"
+status: "completed"
 estimate: null
 milestone: null
 created: "2026-12-20"
