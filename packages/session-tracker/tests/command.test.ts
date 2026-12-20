@@ -117,13 +117,13 @@ it('renders filtered TUI status and keeps full detail independent of the view', 
   ], f.env)
 
   await f.run('status --view actionable')
-  expect(f.output[0]?.text).toContain('● p1-t')
+  expect(f.output[0]?.text).toContain('● p1')
   expect(f.output[0]?.text).toContain('Ready patch')
   expect(f.output[0]?.text).not.toContain('Other patch')
   expect(f.output[0]?.text).not.toContain('distinct-source')
 
   await f.run('status --view actionable --full')
-  expect(f.output[0]?.text).toContain('● p1-t')
+  expect(f.output[0]?.text).toContain('● p1')
   expect(f.output[0]?.text).toContain('Ready patch')
   expect(f.output[0]?.text).not.toContain('Other patch')
   expect(f.output[0]?.text).toContain('distinct-source')
@@ -160,7 +160,7 @@ it('shows the field guide without reading or initializing an idle tracker, inclu
   await f.run('guide')
   expect(f.output[0]?.level).toBe('info')
   expect(f.output[0]?.text).toContain('Threads and patches')
-  expect(f.output[0]?.text).toContain('● 001-018')
+  expect(f.output[0]?.text).toContain('the Thread field shows its owner')
   const guide = f.output[0]?.text
   await f.run('?')
   expect(f.output[0]?.text).toBe(guide)
@@ -168,6 +168,7 @@ it('shows the field guide without reading or initializing an idle tracker, inclu
   f.ctx.mode = 'rpc'
   await f.run('guide')
   expect(f.output[0]?.text).toContain('Park a thread to defer its patches')
+  expect(f.output[0]?.text).toContain('/tracker open <patch-id>')
   expect(f.output[0]?.text).not.toContain('\x1b[')
   await f.run('?')
   expect(f.output[0]?.text).toContain('Threads and patches')
@@ -369,4 +370,107 @@ it('default modal hides done records and shows unfinished blockers; full restore
     if (descriptor) Object.defineProperty(process.stdout, 'rows', descriptor)
     else Reflect.deleteProperty(process.stdout, 'rows')
   }
+})
+
+it('opens a recorded worker only through the unambiguous Squire command and never changes state', async () => {
+  const f = await fixture()
+  await runProgram(['init'], f.env)
+  await runProgram(['thread-create', '{"id":"t","title":"Main","status":"active"}'], f.env)
+  await runProgram([
+    'patch-create',
+    '{"id":"p","thread":"t","title":"Work","status":"active","worker":{"delegationId":"safe-01","sessionId":"00000000-0000-4000-8000-000000000001"}}',
+  ], f.env)
+  // The fixture supplies a real command handler; substitute only the host API boundaries.
+  const before = (await runProgram(['show'], f.env)).stdout
+  const messages: unknown[] = []
+  let command = [{
+    name: 'delegate-open',
+    source: 'extension',
+    sourceInfo: { path: '/x/pi-squire/src/index.ts' },
+  }]
+  let idle = true
+  let handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> = async () => {}
+  const pi = {
+    registerCommand(_name: string, options: { handler: typeof handler }) {
+      handler = options.handler
+    },
+    getCommands: () => command,
+    sendUserMessage: (...args: unknown[]) => messages.push(args),
+  } as unknown as ExtensionAPI
+  registerTrackerCommand(pi)
+  f.ctx.isIdle = () => idle
+  await handler('open p worker', f.ctx)
+  expect(messages).toEqual([['/delegate-open safe-01 --switch', { expandPromptTemplates: true }]])
+  command = [{
+    name: 'delegate-open',
+    source: 'prompt',
+    sourceInfo: { path: '/x/pi-squire/src/index.ts' },
+  }]
+  await handler('open p worker', f.ctx)
+  command = [{
+    name: 'delegate-open',
+    source: 'extension',
+    sourceInfo: { path: '/other/index.ts' },
+  }]
+  await handler('open p worker', f.ctx)
+  idle = false
+  await handler('open p worker', f.ctx)
+  f.ctx.mode = 'rpc'
+  await handler('open p worker', f.ctx)
+  expect(messages).toHaveLength(1)
+  expect(f.output.filter(item => item.level === 'error')).toHaveLength(4)
+  expect((await runProgram(['show'], f.env)).stdout).toBe(before)
+})
+
+it('offers the worker/review picker and dispatches only the user-selected worker', async () => {
+  const f = await fixture()
+  await runProgram(['init'], f.env)
+  await runProgram(['thread-create', '{"id":"t","title":"Main","status":"active"}'], f.env)
+  await runProgram([
+    'patch-create',
+    '{"id":"p","thread":"t","title":"Work","status":"active","worker":{"delegationId":"worker1","sessionId":"00000000-0000-4000-8000-000000000001"}}',
+  ], f.env)
+  const base = 'a'.repeat(40), tip = 'b'.repeat(40)
+  const result = await runProgram([
+    'review-set',
+    'p',
+    JSON.stringify({
+      state: 'open',
+      worktree: '/work',
+      branch: 'main',
+      revision: `${base}..${tip}`,
+      window: 'review',
+      checks: 'ok',
+      next: 'review',
+      lumiere: { target: `commit:${tip}`, windowId: '@4', paneId: '%9' },
+    }),
+  ], f.env)
+  expect(result.exitCode).toBe(0)
+  const messages: unknown[] = []
+  let handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> = async () => {}
+  registerTrackerCommand({
+    registerCommand(_name: string, options: { handler: typeof handler }) {
+      handler = options.handler
+    },
+    getCommands: () => [{
+      name: 'delegate-open',
+      source: 'extension',
+      sourceInfo: { path: '/x/pi-squire/src/index.ts' },
+    }],
+    sendUserMessage: (...args: unknown[]) => messages.push(args),
+  } as unknown as ExtensionAPI)
+  f.ctx.isIdle = () => true
+  let options: string[] = []
+  f.setSelect(async (_title, choices) => {
+    options = choices
+    return 'worker'
+  })
+  const before = (await runProgram(['show'], f.env)).stdout
+  await handler('open p', f.ctx)
+  expect(options).toEqual(['worker', 'review'])
+  expect(messages).toEqual([['/delegate-open worker1 --switch', { expandPromptTemplates: true }]])
+  f.setSelect(async () => undefined)
+  await handler('open p', f.ctx)
+  expect(messages).toHaveLength(1)
+  expect((await runProgram(['show'], f.env)).stdout).toBe(before)
 })

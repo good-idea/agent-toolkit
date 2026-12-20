@@ -56,6 +56,13 @@ The worker stays open after reporting its result for follow-ups. It excludes
 `mcp__*` so inherited tool names do not exceed tmux’s command size limit.
 MCP tools remain available to the orchestrator.
 
+For [live reviews](skills/request-user-review/SKILL.md), use Lumiere and
+`sesh` on the same tmux server as Pi and enable `npm:@aduverger/pi-lumiere`
+in Pi before launching workers. A comment goes to the attached agent. Prefix
+it with `@orchestrator` for the parent’s answer or `@both` for both perspectives
+in one reply. The agents consult via Session Mail; Lumiere itself attaches to
+one agent at a time.
+
 ## Pi extensions
 
 - [WakaTime activity](packages/pi-wakatime/README.md): track Pi session activity with human, agent, and unknown heartbeat labels.

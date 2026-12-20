@@ -99,6 +99,8 @@ Examples:
     session-tracker review-set 01 '{"state":"blocked","worktree":"/repo","branch":"feature","checks":"pending","next":"Ask permission","reason":"Index locked","humanAction":"Allow staging"}'
     session-tracker review-set 01 '{"state":"open","worktree":"/repo","branch":"feature","revision":"<full-sha>","window":"session:1 review-name","tuicrPath":"/absolute/review.json","checks":"tests passed","next":"Await feedback"}'
     session-tracker review-complete 01 '{"handoffId":"<handoff-id>","revision":"<full-sha>","tuicrPath":"/absolute/review.json","outcome":"approved","next":"Await integration decision"}'
+    session-tracker patch-update 01 '{"worker":{"delegationId":"worker-1","sessionId":"<full-pi-session-uuid>"}}'
+    session-tracker review-set 01 '{"state":"open","worktree":"/repo","branch":"feature","revision":"<full-base>..<full-tip>","window":"review","lumiere":{"target":"commit:<full-tip>","windowId":"@1","paneId":"%2"},"checks":"tests passed","next":"Await feedback"}'
 Each open generates a handoffId; recover it with show and use the ID for that review.
 Revisions require a full lowercase SHA or full base..tip, not refs or abbreviations.
 JSON fields and relationships follow the snapshot model. IDs are strings, including leading zeros.

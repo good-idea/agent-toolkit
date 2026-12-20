@@ -268,3 +268,105 @@ test('tool marks explicit human waiting and clears the flag on leaving waiting',
   expect(patch.needsHuman).toBeUndefined()
   expect((await tracker.json('status', '--view', 'attention', '--json')).patches).toEqual([])
 })
+
+test('worker and Lumiere handoff survive CLI recovery and require the exact viewer identity', async () => {
+  const tracker = setup('worker-review')
+  await tracker.call('tracker_init', {})
+  await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { id: 't', title: 'Work', status: 'active' },
+  })
+  const worker = { delegationId: 'worker-1', sessionId: '123e4567-e89b-42d3-a456-426614174000' }
+  await tracker.call('tracker_patch', {
+    action: 'create',
+    data: { id: 'p', title: 'Patch', thread: 't', status: 'active', worker },
+  })
+  const revision = `${'a'.repeat(40)}..${'b'.repeat(40)}`
+  const lumiere = { target: `commit:${'b'.repeat(40)}`, windowId: '@12', paneId: '%34' }
+  const data = {
+    state: 'open',
+    worktree: '/repo',
+    branch: 'branch',
+    revision,
+    window: 'review',
+    lumiere,
+    checks: 'passed',
+    next: 'wait',
+  }
+  await tracker.call('tracker_review', { action: 'set', id: 'p', data })
+  const saved = JSON.parse((await runProgram(['show'], tracker.env)).stdout).patches[0]
+  expect(saved).toMatchObject({ worker, review: { ...data, handoffId: expect.any(String) } })
+  const completion = {
+    handoffId: saved.review.handoffId,
+    revision,
+    lumiere,
+    outcome: 'approved',
+    next: 'done',
+  }
+  await expect(
+    tracker.call('tracker_review', {
+      action: 'complete',
+      id: 'p',
+      data: { ...completion, lumiere: { ...lumiere, paneId: '%35' } },
+    }),
+  ).rejects.toThrow(/mismatched/)
+  await tracker.call('tracker_review', { action: 'complete', id: 'p', data: completion })
+  await tracker.call('tracker_patch', {
+    action: 'update',
+    id: 'p',
+    data: { status: 'active', worker: null },
+  })
+  const recovered = JSON.parse((await runProgram(['show'], tracker.env)).stdout).patches[0]
+  expect(recovered.worker).toBeUndefined()
+  expect(recovered.review).toMatchObject({
+    state: 'superseded',
+    previous: { state: 'completed', lumiere },
+  })
+})
+
+test('Lumiere rejects mixed targets and unpinned or mismatched ranges', async () => {
+  const tracker = setup('invalid-lumiere')
+  await tracker.call('tracker_init', {})
+  await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { id: 't', title: 'Work', status: 'active' },
+  })
+  await tracker.call('tracker_patch', {
+    action: 'create',
+    data: { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
+  })
+  const lumiere = { target: `commit:${'b'.repeat(40)}`, windowId: '@1', paneId: '%2' }
+  const data = {
+    state: 'open',
+    worktree: '/repo',
+    branch: 'b',
+    revision: `${'a'.repeat(40)}..${'b'.repeat(40)}`,
+    window: 'review',
+    lumiere,
+    checks: 'ok',
+    next: 'wait',
+  }
+  for (
+    const invalid of [
+      { ...data, revision: 'b'.repeat(40) },
+      { ...data, revision: `${'a'.repeat(64)}..${'b'.repeat(40)}` },
+      { ...data, lumiere: { ...lumiere, target: `commit:${'c'.repeat(40)}` } },
+      { ...data, lumiere: { ...lumiere, paneId: '2' } },
+      { ...data, tuicrPath: '/review' },
+    ]
+  ) {
+    await expect(tracker.call('tracker_review', { action: 'set', id: 'p', data: invalid })).rejects
+      .toThrow()
+  }
+  await expect(
+    tracker.call('tracker_patch', {
+      action: 'update',
+      id: 'p',
+      data: {
+        worker: { delegationId: '../bad', sessionId: '123e4567-e89b-42d3-a456-426614174000' },
+      },
+    }),
+  ).rejects.toThrow()
+  const saved = JSON.parse((await runProgram(['show'], tracker.env)).stdout).patches[0]
+  expect(saved).not.toHaveProperty('review')
+})

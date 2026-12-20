@@ -658,7 +658,12 @@ test('review-set help distinguishes blocked and open payloads and its example re
   await json('patch-create', { id: '02', title: 'Patch', thread: '01', status: 'ready' })
   const { help, result } = await runHelpExample('review-set', run)
   expect(help).toContain('optional revision, window, humanAction')
-  expect(help).toContain('tuicrPath, checks, next; no optional fields')
+  expect(help).toContain(
+    'JSON for open Tuicr: required state, worktree, branch, revision, window, tuicrPath, checks, next; no optional fields.',
+  )
+  expect(help).toContain(
+    'JSON for open Lumiere: required state, worktree, branch, revision, window, lumiere, checks, next; no optional fields.',
+  )
   expect(JSON.parse(result.stdout).patches[0].review.state).toBe('blocked')
 })
 
@@ -682,6 +687,12 @@ test('review-complete help describes matching identity and its example records a
     'review-complete',
     (...args) =>
       run(...args.map(arg => arg.replace('123e4567-e89b-42d3-a456-426614174000', handoffId))),
+  )
+  expect(help).toContain(
+    'JSON for completing Tuicr: required handoffId, revision, tuicrPath, outcome, next; no optional fields.',
+  )
+  expect(help).toContain(
+    'JSON for completing Lumiere: required handoffId, revision, lumiere, outcome, next; no optional fields.',
   )
   expect(help).toContain('must match the open review')
   expect(help).toContain('outcome: approved, changes-requested, commented')

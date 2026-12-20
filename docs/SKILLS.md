@@ -1,6 +1,6 @@
 # Skills
 
-Shared skills live in `skills/` or alongside the package that owns them. Reserve `.agents/skills/` for instructions used only when working on this repository. It can be absent.
+Shared skills live in `skills/` or alongside the package that owns them. Reserve `.agents/skills/` for instructions used only when working on this repository. It can be absent. For placement and setup of skills and other resources, see the [canonical layout guide](../CONTRIBUTING.md#resource-and-project-layout).
 
 ## Available skills
 
@@ -11,7 +11,7 @@ Shared skills live in `skills/` or alongside the package that owns them. Reserve
 - [session-tracker](../packages/session-tracker/skills/session-tracker/SKILL.md): recover tracked patches as primary orchestrator or handle explicit tracker status and commands.
 - [select-model](../packages/select-model/skills/select-model/SKILL.md): choose an approved model for delegated work.
 - [request-agent-review](../skills/request-agent-review/SKILL.md): have the agent inspect code and PR claims without changing the branch.
-- [request-user-review](../skills/request-user-review/SKILL.md): prepare a slice commit for human review in Lumiere or retrieve saved feedback.
+- [request-user-review](../skills/request-user-review/SKILL.md): open a Lumiere review with the implementing worker, discuss threads (`@orchestrator`, `@both`), or retrieve feedback.
 - [writing-for-agents](../skills/writing-for-agents/SKILL.md): write or audit agent instructions.
 - [writing-good-tests](../skills/writing-good-tests/SKILL.md): design tests, assertions, and test doubles.
 - [shareable-pi-config](../skills/shareable-pi-config/SKILL.md): choose where to maintain shared Pi resources.
@@ -32,7 +32,7 @@ Invoke `execute-task` explicitly when starting implementation, including in a ma
 
 For authoring guidance and read-only audits, see [writing-for-agents](WRITING-FOR-AGENTS.md).
 
-Create `skills/<name>/SKILL.md` with a YAML front matter block:
+Create `skills/<name>/SKILL.md` for a standalone shared skill, or `packages/<package>/skills/<name>/SKILL.md` for a package-owned skill, with a YAML front matter block:
 
 ```yaml
 ---

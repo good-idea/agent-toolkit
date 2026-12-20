@@ -57,7 +57,7 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
   add('Patches: a focused, independently reviewable unit within a thread.')
   add("If you're switching what you're working toward, it's probably a thread.", 'accent', true)
   add("If you're breaking down how to accomplish it, it's probably a patch.", 'accent', true)
-  add('In a patch row, ● 001-018 means patch 001 belongs to thread 018.')
+  add('In a patch row, ● marks the patch ID; the Thread field shows its owner.')
   heading('Status (threads and patches)')
   const statuses = [
     ['ready', 'ready to work'],
@@ -91,6 +91,7 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
   add('/tracker guide (alias: /tracker ?) — field guide')
   add('/tracker full — include completed items')
   add('/tracker status --full — full display details')
+  add('/tracker open <patch-id> [worker|review] — navigate to a recorded target')
   add('/tracker --help — command help')
   return lines.join('\n')
 }
@@ -204,14 +205,16 @@ function section(
     return
   }
   const patches = title === 'Patches'
-  const idWidth = patches ? Math.max(9, ...rows.map(row => visibleWidth(row.values.id))) : 4
-  if (width >= Math.max(44, idWidth + 35)) {
-    const fixed = idWidth + 14
-    const count = 4
+  const idWidth = patches ? Math.max(4, ...rows.map(row => visibleWidth(row.values.id))) : 4
+  const threadWidth = patches ? Math.max(6, ...rows.map(row => visibleWidth(row.values.thread))) : 0
+  const count = patches ? 5 : 4
+  if (width >= Math.max(44, idWidth + threadWidth + (patches ? 40 : 35))) {
+    const fixed = idWidth + threadWidth + 14
     const remaining = width - (count * 3 + 1) - fixed
     const titleWidth = Math.floor(remaining / 2)
     const columns: Column[] = [
       { header: 'ID', key: 'id', width: idWidth },
+      ...(patches ? [{ header: 'Thread', key: 'thread', width: threadWidth }] : []),
       { header: 'Title', key: 'title', width: titleWidth },
       { header: 'Status', key: 'status', width: 14 },
       { header: 'Next', key: 'next', width: remaining - titleWidth },
@@ -219,7 +222,11 @@ function section(
     table(lines, columns, rows, theme)
   } else {
     for (const row of rows) {
-      for (const key of ['id', 'title', 'status', 'next']) {
+      for (
+        const key of patches
+          ? ['id', 'thread', 'title', 'status', 'next']
+          : ['id', 'title', 'status', 'next']
+      ) {
         if (key === 'id' && title === 'Patches') {
           lines.push(...wrapped(`${theme.fg('text', 'id: ')}${row.values.id}`, width))
         } else {
@@ -328,8 +335,9 @@ export function renderStatusTable(
             colors.get(record.id) ?? statusColors[record.status],
             '●',
           )
-            + theme.fg('text', ` ${safe(record.id)}-${safe(record.thread)}`)
+            + theme.fg('text', ` ${safe(record.id)}`)
           : safe(record.id),
+        thread: 'thread' in record ? safe(record.thread) : '',
         title: safe(record.title),
         status: safe(
           record.status + (record.status === 'blocked' && options.blockers?.get(record.id)?.length

@@ -54,6 +54,84 @@ our language-neutral workflow runner; do not add mise tasks. pnpm scripts remain
 leaf entrypoints for the JS tooling and task scripts, never wrappers back to
 Just. New projects of every language belong in `packages/<name>/`.
 
+### Resource and project layout
+
+Choose the owner before creating files:
+
+- A standalone shared skill goes in `skills/<name>/SKILL.md`; a skill owned by
+  a package goes in `packages/<name>/skills/<skill>/SKILL.md`. Reserve
+  `.agents/skills/` for repository-only instructions. Use matching lowercase
+  hyphenated skill and directory names and frontmatter with `name` and a
+  description of both the work and when to use it. See
+  [skill authoring](docs/SKILLS.md#adding-a-skill).
+- Shared prompt templates go in `prompts/`, or in the owning package's
+  `prompts/` when bundled with it. Add new independent extensions and their
+  tools under a new `packages/<name>/`; put a tool that extends an existing
+  extension in that extension's package or existing `extensions/` owner. An
+  extension registers tools; a tool is not a separate Pi resource entry.
+- Shared Squire agent definitions live in `agents/` and must be exposed to
+  Squire separately, as described in [background workers](README.md#background-workers). They are not Pi
+  package manifest resources. Personal themes belong in `~/.dotfiles/pi/themes`;
+  personal settings, credentials, and runtime data stay outside this repository.
+- Ordinary non-Pi projects also go in `packages/<name>/`, but need no Pi
+  manifest or resource registration. Do not create empty resource directories
+  or boilerplate for resources a project does not expose.
+
+For example, the existing `session-tracker` package has this abbreviated shape:
+
+```text
+packages/session-tracker/
+  package.json
+  extensions/index.ts
+  skills/session-tracker/SKILL.md
+  tests/*.test.ts
+```
+
+Its nested `package.json` declares its identity, peers and resources (excerpt):
+
+```json
+{
+  "name": "@good-idea/session-tracker",
+  "private": true,
+  "keywords": ["pi-package"],
+  "type": "module",
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "pi": { "extensions": ["./extensions/index.ts"], "skills": ["./skills"] }
+}
+```
+
+The root `package.json` separately exposes those resources (excerpt; retain the
+other entries):
+
+```json
+{
+  "pi": {
+    "extensions": ["./packages/session-tracker/extensions/index.ts"],
+    "skills": ["./packages/session-tracker/skills"]
+  }
+}
+```
+
+Declare each package's imported runtime dependencies in its `dependencies`;
+Pi-provided host packages belong in `peerDependencies` with `"*"`, not runtime
+`dependencies` or bundles. Declare development dependencies where needed for
+repository checks. The `packages/*` pnpm workspace already includes new nested
+packages: run `pnpm install` after adding a workspace package or changing
+dependencies, and commit the resulting
+`pnpm-lock.yaml` changes. Local Pi packages are not installed by Pi, so their
+runtime dependency tree must already be available.
+
+`vitest.config.ts` uses explicit projects and include patterns: add or extend a
+project for new tests or `pnpm test` will not discover them. Include new
+TypeScript sources and tests in `tsconfig.json` or an appropriate dedicated
+config, and ensure the root `type-check` script invokes any new config. Verify
+with the relevant tests and type check, including test discovery rather than
+assuming a successful empty run means coverage.
+
 ### Pi package registration
 
 The repository itself is an installed Pi package. When adding a Pi package under
@@ -70,6 +148,9 @@ manifest automatically, alongside existing package entries:
 - Do not register ordinary libraries or tooling that expose no Pi resources.
 
 Document toolkit loading as the default, with standalone installation optional.
+Install the toolkit from a stable checkout kept on main; a local Pi package follows
+that directory’s files, not a branch name. Test worktree resources separately
+rather than repointing the whole installation; see [agent tool configuration](docs/SKILLS.md#agent-tool-configuration).
 Do not add separate entries to personal Pi settings unless explicitly requested;
 loading both the toolkit and a nested package can duplicate resources. Check that
 registered paths exist and match the nested manifest, and use `/reload` to verify

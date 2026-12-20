@@ -122,8 +122,8 @@ export function statusMarkdown(report: ReturnType<typeof statusReport>): string 
     '',
     '## Patches',
     '',
-    '| ID | Title | Thread | Status | Planned review | Waiting for human | Review preparation | Prerequisites | Note | Next |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| ID | Title | Thread | Status | Planned review | Waiting for human | Review preparation | Prerequisites | Note | Next | Worker |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   )
   for (const patch of report.patches) {
     lines.push(row([
@@ -143,12 +143,17 @@ export function statusMarkdown(report: ReturnType<typeof statusReport>): string 
             ? patch.review.outcome
             : patch.review.state === 'superseded'
             ? `previous ${patch.review.previous.state} review`
-            : patch.review.window
+            : `${patch.review.window}${
+              'lumiere' in patch.review
+                ? `; Lumiere ${patch.review.lumiere.target} ${patch.review.lumiere.windowId} ${patch.review.lumiere.paneId}`
+                : ''
+            }`
         }; next: ${patch.review.next}`
         : '',
       (patch.dependsOn ?? []).join(', '),
       patch.statusNote ?? '',
       patch.next ?? '',
+      patch.worker ? `${patch.worker.delegationId} / ${patch.worker.sessionId}` : '',
     ]))
   }
   if (!report.patches.length) lines.push('', 'No patches in this view.')

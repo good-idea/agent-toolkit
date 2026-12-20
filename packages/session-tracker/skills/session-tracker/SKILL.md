@@ -24,7 +24,7 @@ scope or grant permission for restricted actions.
 ## Native tools and CLI fallback
 
 Prefer the six Pi tools in the `tracker` namespace when the extension is available.
-Discover their current schemas before calling them; do not guess payloads:
+Discover their current schemas before calling them; do not guess payloads. Before a mutation, confirm the native schema supports the needed fields (including `worker` or `lumiere`); if it is stale, ask the user to load a compatible version, then rediscover it before writing; do not assume reload fixes it. Do not silently omit fields or retry a failed mutation via CLI:
 
 - `tracker_status` reads status views or the full snapshot (`show`).
 - `tracker_init` initializes; `tracker_thread` and `tracker_patch` create or update records.
@@ -40,6 +40,19 @@ same current-session tracker when the CLI has the same session ID and agent
 directory as Pi. The native tools use Pi's current session ID; do not change
 identity to make the CLI match. `/tracker` is a human-facing command; the footer
 is a compact indicator, not a substitute for reading and verifying state.
+
+## Organize tracked discussions
+
+Choose short numeric string IDs for new threads and patches, optionally with a
+short prefix, such as `T-01`, `01`, or `C-01`; never slugify titles into IDs.
+IDs share a namespace: preserve leading zeros and existing IDs, and use titles
+for descriptions. Check the current create schema for required fields.
+
+Group topics by subject, not by when they came up. Update an existing thread for
+a refinement; create a child of its conceptual subject or a root for an
+independent topic. Park intentionally deferred topics and add a next action.
+Capturing a point does not switch focus; switch only when discussion moves, and
+reparent if the organization changes.
 
 ## CLI from any project
 
@@ -92,11 +105,14 @@ agreed end condition, permitted work and index, commit and review boundaries
 from the conversation or linked context; ask if uncertain. Readiness is not permission to work outside the user’s scope. Use the next action and parked threads to resume, not to expand
 the scope. The tracker is read on demand, not injected each turn.
 
+Once the tracked plan is approved, immediately record every approved thread, patch and dependency, not just the first dispatch wave. Create referenced records before their dependents, or add edges after creation; verify `show` and actionable views against the entire plan. Do not create records for unapproved work or treat records as permission. On resume, results and handoff reconcile the existing IDs and dependencies before updating; do not duplicate records. If a write fails, stop and resolve it, then verify what was saved before proceeding.
+
 Maintain the tracker at these checkpoints, not on every conversational turn:
 
 - **Before dispatch:** mark each affected patch `active` for investigation,
   implementation or review. Put useful work details in `next`; reconcile it with
   the thread's next action and record boundaries and dependencies.
+- **On verified worker launch:** record the returned `worker: {delegationId, sessionId}` for the assigned implementer on the patch (or discovery worker for a research patch); keep reviewer identities separately after verifying the full session ID, assignment and checkout. Do not overwrite it for a reviewer or fork absent an explicit ownership change. Recover through delegation status before retrying or changing this association; see [orchestrate](../../../../skills/orchestrate/SKILL.md#launch-and-follow-up).
 - **For a direct question:** set the patch to `waiting` with `needsHuman: true` and
   put the question or decision in `next`. Waiting for an external event alone does
   not require human attention; `needsHuman` clears on leaving `waiting`.
@@ -119,10 +135,7 @@ boundaries. A changed diff needs fresh review; an agent review does not
 constitute human approval.
 
 For a human handoff, follow [request-user-review](../../../../skills/request-user-review/SKILL.md)
-only when its prerequisites and permissions are met. Carry the patch ID,
-worktree, branch, exact reviewed revision or range, checks, confirmed review
-window and feedback location, and outcome in the handoff context as available;
-never invent a window, feedback path or approval. The tracker does not manage
+only when its prerequisites and permissions are met. For a verified Lumiere handoff use `review-set` with the patch ID, absolute worktree, branch, full `base..tip` revision, checks, next action, window, and `lumiere: {target, windowId, paneId}` for the verified viewer. The target is `commit:<full-tip-sha>`; window and pane IDs are `@N` and `%N`. Capture the generated handoff ID. Complete only with the exact handoff ID, revision and Lumiere object and an evidenced outcome. For legacy Tuicr use its matching absolute `tuicrPath` instead. Never invent an identity or approval. The tracker does not manage
 branch integration or grant merge permission.
 
 For CLI commands and a reproducible scratch walkthrough, see the
