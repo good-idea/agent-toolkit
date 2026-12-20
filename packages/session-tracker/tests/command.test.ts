@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
+import { visibleWidth } from '@earendil-works/pi-tui'
 import { mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -39,6 +40,20 @@ async function fixture() {
       notify: (text: string, level?: string) => output.push({ text, level }),
       select: (title: string, options: string[]) => select(title, options),
       setStatus: () => {},
+      custom: async (
+        factory: (
+          tui: object,
+          theme: unknown,
+          keys: object,
+          done: () => void,
+        ) => { render: (width: number) => string[] },
+      ) => {
+        const component = factory({ requestRender() {} }, ctx.ui.theme, {}, () => {})
+        output.push({
+          text: component.render(Math.max(5, (process.stdout.columns ?? 80) - 2)).join('\n'),
+          level: 'info',
+        })
+      },
     },
   } as unknown as ExtensionCommandContext
   let handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> = async () => {
@@ -126,7 +141,7 @@ it('fits the TUI notification width even on a narrow terminal', async () => {
     Object.defineProperty(process.stdout, 'columns', { configurable: true, value: 22 })
     await f.run('status')
     expect(f.output[0]?.level).toBe('info')
-    expect(f.output[0]!.text.split('\n').every(line => line.length <= 20)).toBe(true)
+    expect(f.output[0]!.text.split('\n').every(line => visibleWidth(line) <= 20)).toBe(true)
   } finally {
     if (descriptor) Object.defineProperty(process.stdout, 'columns', descriptor)
     else Reflect.deleteProperty(process.stdout, 'columns')
@@ -322,4 +337,36 @@ it('does not delete when session or directory changes during confirmation', asyn
   })
   await f.run('clear')
   expect((await runProgram(['show'], f.env)).exitCode).toBe(0)
+})
+
+it('default modal hides done records and shows unfinished blockers; full restores them', async () => {
+  const f = await fixture()
+  await runProgram(['init'], f.env)
+  await runProgram(['thread-create', '{"id":"t","title":"Main","status":"active"}'], f.env)
+  await runProgram([
+    'patch-create',
+    '{"id":"a","thread":"t","title":"First work","status":"active"}',
+  ], f.env)
+  await runProgram([
+    'patch-create',
+    '{"id":"d","thread":"t","title":"Finished work","status":"done"}',
+  ], f.env)
+  await runProgram([
+    'patch-create',
+    '{"id":"b","thread":"t","title":"Blocked work","status":"blocked","dependsOn":["a","d"]}',
+  ], f.env)
+  const descriptor = Object.getOwnPropertyDescriptor(process.stdout, 'rows')
+  Object.defineProperty(process.stdout, 'rows', { configurable: true, value: 100 })
+  try {
+    await f.run('')
+    const compact = f.output[0]!.text
+    expect(compact).toContain('blocked (a)')
+    expect(compact).not.toContain('Finished work')
+    expect(compact).toContain('1/3 done')
+    await f.run('full')
+    expect(f.output[0]!.text).toContain('Finished work')
+  } finally {
+    if (descriptor) Object.defineProperty(process.stdout, 'rows', descriptor)
+    else Reflect.deleteProperty(process.stdout, 'rows')
+  }
 })

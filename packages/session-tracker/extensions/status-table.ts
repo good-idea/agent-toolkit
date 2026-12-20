@@ -89,6 +89,7 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
   heading('Commands')
   add('/tracker — compact status')
   add('/tracker guide (alias: /tracker ?) — field guide')
+  add('/tracker full — include completed items')
   add('/tracker status --full — full display details')
   add('/tracker --help — command help')
   return lines.join('\n')
@@ -299,6 +300,7 @@ export function renderStatusTable(
   theme: Theme,
   full: boolean,
   colors: ReadonlyMap<string, Color> = new Map(),
+  options: { hideDone?: boolean; blockers?: ReadonlyMap<string, string[]> } = {},
 ): string {
   width = Number.isFinite(width) ? Math.max(1, Math.floor(width)) : 1
   const lines: string[] = []
@@ -329,12 +331,28 @@ export function renderStatusTable(
             + theme.fg('text', ` ${safe(record.id)}-${safe(record.thread)}`)
           : safe(record.id),
         title: safe(record.title),
-        status: safe(record.status),
+        status: safe(
+          record.status + (record.status === 'blocked' && options.blockers?.get(record.id)?.length
+            ? ` (${options.blockers.get(record.id)!.join(', ')})`
+            : ''),
+        ),
         next: safe(record.next ?? ''),
       },
     }))
   }
-  section(lines, 'Threads', toRows(report.threads), report.threads, width, theme, full)
-  section(lines, 'Patches', toRows(report.patches), report.patches, width, theme, full)
+  for (
+    const [title, records] of [['Threads', report.threads], ['Patches', report.patches]] as const
+  ) {
+    const visible = options.hideDone ? records.filter(record => record.status !== 'done') : records
+    section(lines, title, toRows(visible), visible, width, theme, full)
+    if (options.hideDone) {
+      line(
+        lines,
+        `${records.filter(record => record.status === 'done').length}/${records.length} done`,
+        width,
+        theme,
+      )
+    }
+  }
   return lines.join('\n')
 }

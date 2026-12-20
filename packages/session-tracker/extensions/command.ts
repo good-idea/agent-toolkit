@@ -4,10 +4,11 @@ import { open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { executeTracker } from '../app.js'
 import { realHandler, runProgram } from '../program.js'
-import { statusDisplay } from '../report.js'
+import { completedIds, statusDisplay } from '../report.js'
 import { resolveSession } from '../session.js'
 import { createSessionStore } from '../store.js'
 import { refreshFooter, trackerEnv } from './context.js'
+import { showTrackerModal } from './modal.js'
 import { renderStatusTable, renderTrackerGuide } from './status-table.js'
 
 /* Split quoted arguments without invoking a shell or expanding substitutions. */
@@ -112,10 +113,38 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
         const argv = parseArguments(input)
         if (argv[0] === 'guide' || argv[0] === '?') {
           if (argv.length !== 1) throw new Error('The tracker guide takes no arguments')
-          const width = Math.max(1, (process.stdout.columns ?? 80) - 2)
-          ctx.ui.notify(
-            renderTrackerGuide(width, ctx.mode === 'tui' ? ctx.ui.theme : undefined),
-            'info',
+          if (ctx.mode === 'tui') await showTrackerModal(ctx, renderTrackerGuide)
+          else {ctx.ui.notify(
+              renderTrackerGuide(Math.max(1, (process.stdout.columns ?? 80) - 2)),
+              'info',
+            )}
+          return
+        }
+        if (
+          (argv.length === 0 || (argv.length === 1 && (argv[0] === 'full' || argv[0] === 'status')))
+          && ctx.mode === 'tui'
+        ) {
+          const snapshot = await executeTracker(
+            { type: 'show' },
+            await resolveSession(trackerEnv(ctx)),
+          )
+          const { report, colors } = statusDisplay(snapshot, 'full')
+          const records = [...snapshot.threads, ...snapshot.patches]
+          const complete = completedIds(snapshot)
+          const blockers = new Map(
+            records.map(record => [
+              record.id,
+              (record.dependsOn ?? []).filter(id => !complete.has(id)),
+            ]),
+          )
+          await refreshFooter(ctx)
+          await showTrackerModal(
+            ctx,
+            (width, theme) =>
+              renderStatusTable(report, width, theme, false, colors, {
+                hideDone: argv[0] !== 'full',
+                blockers,
+              }),
           )
           return
         }
@@ -123,7 +152,9 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
           await clearTracker(ctx)
           return
         }
-        const status = statusArguments(argv.length ? argv : ['status'])
+        const status = statusArguments(
+          argv.length === 1 && argv[0] === 'full' ? ['status'] : argv.length ? argv : ['status'],
+        )
         const result = await runProgram(status.argv, trackerEnv(ctx), async (command, session) => {
           if (command.type !== 'status' || command.json || ctx.mode !== 'tui') {
             return realHandler(command, session)

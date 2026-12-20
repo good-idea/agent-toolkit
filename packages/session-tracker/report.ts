@@ -18,7 +18,7 @@ export function waitingForHuman(patch: Snapshot['patches'][number]): boolean {
   return false
 }
 
-function completedIds(snapshot: Snapshot): Set<string> {
+export function completedIds(snapshot: Snapshot): Set<string> {
   return new Set([
     ...snapshot.threads.filter(thread => thread.status === 'done').map(thread => thread.id),
     ...snapshot.patches.filter(patch =>
