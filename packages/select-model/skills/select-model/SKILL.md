@@ -7,7 +7,7 @@ description: Choose a scoped model and obtain any required approval for sub-agen
 
 Choose the lowest capability tier comfortably fitting the work. Reuse these instructions while they remain in context; don't reread the skill for subsequent dispatches.
 
-Call `list_available_models` when you first need model selection and don't already have its result from this session. Reuse that result for dispatches, retries, and resumes. Refresh it only if dispatch rejects a previously listed ID as invalid or unavailable. Always pass an exact returned ID. If the list is empty or unavailable, ask the user; never substitute a broader list.
+Call `list_available_models` when you first need model selection and don't already have its result from this session. Reuse that result for dispatches, retries, resumes, and forks. Refresh it only if dispatch rejects a previously listed ID as invalid or unavailable. Pass an exact returned ID as `model` to `delegate`, `delegation_resume` and `delegation_fork`; never rely on defaults or inheritance. If the list is empty or unavailable, ask the user; never substitute a broader list.
 
 Never infer tiers from names. If a tier is unknown, ask the user and offer to save it using `set_model_tier`. Use the confirmed tier without relisting.
 

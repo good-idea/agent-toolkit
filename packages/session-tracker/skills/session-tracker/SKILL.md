@@ -7,7 +7,9 @@ description: Track focused patches, including research or discovery, as primary 
 
 This reference is for the primary orchestrator coordinating individually tracked
 patches. The tracker is a local aid, not a dispatcher or a source of permission.
-Children report their scoped results; the primary maintains the tracker. Use one
+Squire workers have independent Pi session IDs. They report results to the
+primary; they neither initialize a tracker for the assignment nor write to the
+parent's tracker. The primary records results in its own session. Use one
 tracker per session, independent of the conversation branch. Skill advertisement
 or loading alone does not activate tracking. Do not initialize for ordinary chat,
 one-off delegation, children, or a status-only request. An explicit tracker

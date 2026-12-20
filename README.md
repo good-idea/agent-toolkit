@@ -35,6 +35,25 @@ After setup, run `pi install .` from the stable toolkit checkout once to load it
 skills, prompts, and extensions across projects. See [Skills](docs/SKILLS.md)
 for discovery, review workflows, and adding skills.
 
+### Background workers
+
+For [orchestration](skills/orchestrate/SKILL.md), run Pi in tmux with
+[Worktrunk](https://worktrunk.dev/) (`wt`) available for parallel writers. Install
+[Squire](https://github.com/gvanderclay/pi-squire) and its mail transport once:
+
+```sh
+pi install npm:pi-session-mail
+pi install npm:pi-squire
+```
+
+Expose [general-purpose.md](agents/general-purpose.md) in Pi's user agents
+directory (default `~/.pi/agent/agents/`) by copying or linking the file unless
+the directory already points here. Check for existing definitions first;
+a trusted project's `.pi/agents/general-purpose.md` overrides the user file.
+Run `/reload`, then `/delegate-doctor` to check tmux, the roster and mail
+handlers. This preflight doesn't test window creation or result delivery.
+The worker stays open after reporting its result for follow-ups.
+
 ## Pi extensions
 
 - [WakaTime activity](packages/pi-wakatime/README.md): track Pi session activity with human, agent, and unknown heartbeat labels.

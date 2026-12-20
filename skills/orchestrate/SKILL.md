@@ -36,7 +36,7 @@ Read everything needed to plan before dispatching anything:
 - Repository conventions such as `AGENTS.md`, `CONTRIBUTING.md`, and relevant local READMEs
 - The actual code in the areas to be touched — enough to scope the work, not to implement it
 
-Use [`plan-task`](../plan-task/SKILL.md) to agree on direction before deciding to orchestrate. Reuse an already agreed plan and commit timing; do not repeat the planning interview unless a new material issue needs a decision. If context is thin, dispatch a read-only research agent such as `Explore` first and wait for its findings.
+Use [`plan-task`](../plan-task/SKILL.md) to agree on direction before deciding to orchestrate. Reuse an already agreed plan and commit timing; do not repeat the planning interview unless a new material issue needs a decision. If context is thin, use the same model selection, tracker and dispatch steps below for a read-only research assignment before planning implementation.
 
 If you are the primary orchestrator coordinating individually tracked patches,
 load the [session-tracker skill](../../packages/session-tracker/skills/session-tracker/SKILL.md) before
@@ -76,7 +76,7 @@ Final review             → agent D (sequential after all)
 
 ## Step 3 — Write sub-agent prompts
 
-Each sub-agent prompt must be **self-contained**: the sub-agent has no memory of this conversation. Include:
+Use the same `general-purpose` worker for research, implementation and review. Each new session needs a **self-contained** task. Tell workers to report back rather than manage the tracker, dispatch further work or open a human review. Include:
 
 1. The goal and acceptance criteria
 2. File paths to read for context
@@ -95,20 +95,39 @@ For an active tracker, before dispatch mark each affected patch
 next actions; record agreed boundaries and links to existing context. Tracking does not grant
 permission.
 
-Send independent sub-agents in a **single message** with `run_in_background: true` so they run concurrently. Dependent sub-agents must wait for their dependencies to complete.
+### Choose the working directory
 
-```
-Agent(
-  subagent_type: "general-purpose",
-  model: "<model selected by select-model>",
-  description: "Implement unit 001: <short label>",
-  run_in_background: true,
-  isolation: "worktree",   // use when sub-agents modify files in parallel
-  prompt: "..."
-)
+Use the verified absolute checkout path for each assignment. Read-only workers may share a checkout. Give concurrent writers separate worktrees or serialize them. Reuse the assigned worktree when present. For an authorized new slice, use Worktrunk from the source checkout:
+
+```bash
+wt switch --create --base "<agreed-base>" --no-cd "<slice-branch>"
+wt list --format=json
 ```
 
-Use `isolation: "worktree"` when multiple sub-agents will modify source files concurrently and would otherwise conflict. Run relevant checks for each slice before moving to the next; resolve or report failures before proceeding. Independent slices may proceed in parallel.
+Match the branch in `items`, verify its `worktree.path`, checked-out branch, base and working state before dispatch. Don't assume a directory layout or fall back to the parent's checkout on failure. Resolve ambiguous targets or unrelated edits before writing. Pass `cwd` only, not Squire's managed `worktree` option. Identify who will integrate the slices, the destination and the permitted integration method before splitting work. Worktree creation does not authorize commits, merges or cleanup.
+
+### Launch and follow up
+
+Use [Squire](../../README.md#background-workers). Send independent `delegate` calls together; they run in the background. Wait for verified prerequisites before dependent assignments.
+
+```js
+delegate({
+  agent: 'general-purpose',
+  model: '<exact ID from select-model>',
+  label: '01-decoder',
+  cwd: '<verified absolute path>',
+  task: '<self-contained assignment>',
+})
+```
+
+Record each returned delegation ID against its assignment and check the actual model, directory and notices. An accepted launch isn't a result. Squire delivers results automatically; don't poll while waiting. For a launch error or stalled worker, inspect `delegation_status` and verify whether work started before retrying. A missing window isn't proof of failure or success. Report unresolved launches and don't duplicate writes.
+
+For a follow-up, verify the original worker and checkout with `delegation_status({ id })`:
+
+- **Live:** use `session_mail_ask` with the worker's full `sessionId` as `to` when an answer is needed. A background acknowledgment isn't the answer. Use `session_mail_send` for a one-way note.
+- **Exited and resumable:** use `delegation_resume` with the delegation ID, task and explicitly selected model. Keep the new delegation ID. A `delegation_fork` copies context into another session, not an independent reviewer or an isolated checkout.
+
+Apply model selection and approval to each new assignment, including retries, resumes and forks. Keep workers available through review; coordinate before closing a worker someone may be using.
 
 ## Step 5 — Collect and synthesize
 
@@ -126,9 +145,9 @@ documents when possible.
 When the work reaches its end condition or cannot continue:
 
 1. Read each sub-agent's result summary
-2. Verify key claims by inspecting the actual changes; do not trust summaries blindly
+2. Verify each slice in its own checkout; do not trust summaries blindly.
 3. Resolve conflicts or gaps between outputs
-4. Run relevant final tests and checks yourself, or via a dedicated verification sub-agent
+4. After authorized integration, verify the combined tree yourself or via a dedicated verification worker. Name the checkout, revision and checks. If integration is pending, report slice checks separately.
 5. Produce a synthesis report covering:
    - What was completed versus what remains
    - Deviations from the plan and why

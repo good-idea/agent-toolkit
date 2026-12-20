@@ -63,7 +63,7 @@ function guard(): Guard {
 
 function toolCall(
   input: Record<string, unknown>,
-  toolName = 'subagent',
+  toolName: string,
 ): ToolCallEvent {
   return { type: 'tool_call', toolCallId: 'call-1', toolName, input }
 }
@@ -116,52 +116,48 @@ describe('scoped model discovery', () => {
   })
 })
 
-describe('subagent requested-model guard', () => {
+const launchTools = ['delegate', 'delegation_resume', 'delegation_fork']
+
+describe.each(launchTools)('%s requested-model guard', (toolName) => {
+  const task = toolName === 'delegate'
+    ? { agent: 'general-purpose', task: 'Inspect' }
+    : { id: 'existing-child', task: 'Inspect' }
+
   it.each([
     undefined,
     'model',
     'other/model',
     'provider/unscoped',
     'missing/model',
-  ])(
-    'blocks missing, fuzzy, unscoped or unauthenticated model %s, also on resume',
-    async (model) => {
-      const ctx = context(
-        ['provider/model', 'missing/model'],
-        ['provider/model', 'provider/unscoped', 'other/model'],
-      )
-      expect(
-        await guard()(toolCall({ model, resume: 'existing-agent' }), ctx),
-      ).toMatchObject({ block: true })
-    },
-  )
+  ])('blocks missing, fuzzy, unscoped or unauthenticated model %s', async (model) => {
+    const ctx = context(
+      ['provider/model', 'missing/model'],
+      ['provider/model', 'provider/unscoped', 'other/model'],
+    )
+    expect(await guard()(toolCall({ ...task, model }, toolName), ctx)).toMatchObject({
+      block: true,
+    })
+  })
 
-  it('allows exact live IDs on dispatch and resume, but blocks after credential or scope removal', async () => {
+  it('allows an exact live ID only while both credentials and scope remain', async () => {
     const handler = guard()
     const available = ['provider/model', 'other/model']
     const ctx = context(['provider/model'], available)
-    const dispatch = toolCall({ model: 'provider/model' })
-    const resume = toolCall({
-      model: 'provider/model',
-      resume: 'existing-agent',
-    })
-    expect(await handler(dispatch, ctx)).toBeUndefined()
-    expect(await handler(resume, ctx)).toBeUndefined()
+    const call = toolCall({ ...task, model: 'provider/model' }, toolName)
+    expect(await handler(call, ctx)).toBeUndefined()
 
     available.splice(0, 1)
-    expect(await handler(dispatch, ctx)).toMatchObject({ block: true })
-    expect(await handler(resume, ctx)).toMatchObject({ block: true })
-
+    expect(await handler(call, ctx)).toMatchObject({ block: true })
     available.push('provider/model')
-    expect(await handler(resume, ctx)).toBeUndefined()
+    expect(await handler(call, ctx)).toBeUndefined()
     ctx.scopedModels = []
-    expect(await handler(dispatch, ctx)).toMatchObject({ block: true })
-    expect(await handler(resume, ctx)).toMatchObject({ block: true })
-  })
-
-  it('does not constrain unrelated tools', async () => {
-    expect(
-      await guard()(toolCall({}, 'another_tool'), context([], [])),
-    ).toBeUndefined()
+    expect(await handler(call, ctx)).toMatchObject({ block: true })
   })
 })
+
+it.each(['delegation_status', 'session_mail_ask', 'delegate_check', 'another_tool'])(
+  'does not require a model for %s',
+  async (name) => {
+    expect(await guard()(toolCall({}, name), context([], []))).toBeUndefined()
+  },
+)

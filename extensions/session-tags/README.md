@@ -107,7 +107,13 @@ but **no file until a conversation message triggers Pi's delayed flush**; append
 custom metadata alone does not force that flush. The extension does not rewrite
 transcripts or maintain an external database.
 
-## Installed sub-agent lifecycle
+## Sub-agent lifecycle
+
+Squire delegates run in separate Pi processes. They do not receive parent
+tags through the in-process adapter below. Do not assume their tags match
+the orchestrator's.
+
+### Legacy in-process adapter
 
 Verified against Pi 1.0.0 and `@gotgenes/pi-subagents` 21.9.3 source/SDK contracts:
 children run in-process with independent extension event buses. The launcher emits
@@ -124,7 +130,7 @@ callbacks/context remain owner-local and their signal listeners are cleaned up. 
 bypass is involved. Child creation freezes parent tags; subsequent changes do not
 retag existing children, parents, or siblings. Saved child state takes precedence.
 Nested inheritance works when a launcher provides the same lifecycle contract;
-the installed launcher denies its own dispatch tools in children, so ordinary
+that launcher denies its own dispatch tools in children, so ordinary
 recursive dispatch through those tools is not enabled by this integration.
 
 Children inherit loaded extensions by default, subject to resource/trust and
