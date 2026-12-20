@@ -8,6 +8,7 @@ import {
   SessionTagsConfigError,
 } from './config.js'
 import { createInheritanceAdapter, type InheritanceAdapter } from './inheritance.js'
+import { consumeSquireHandoff, writeSquireHandoff } from './squire.js'
 import { createTagSnapshot, reconstructTagState, SESSION_TAGS_CUSTOM_TYPE } from './state.js'
 
 const parameters = Type.Object({
@@ -94,7 +95,21 @@ export default function sessionTags(pi: ExtensionAPI) {
     adapter?.invalidateSession(id)
     return undefined
   }
+  let unsubscribeLaunch: (() => void) | undefined
+  const bindLaunch = () => {
+    unsubscribeLaunch ??= pi.events.on('session:launch', (event) => {
+      if (!active || !activeId) return
+      try {
+        const tags = restore(active, activeId)
+        if (tags !== undefined) writeSquireHandoff(event, activeId, tags)
+      } catch {
+        warn('Session tag inheritance could not be prepared.')
+      }
+    })
+  }
+  bindLaunch()
   pi.on('session_start', async (_event, ctx) => {
+    bindLaunch()
     const previousId = activeId
     if (previousId) adapter?.releaseSession(previousId)
     cache.clear()
@@ -103,7 +118,14 @@ export default function sessionTags(pi: ExtensionAPI) {
     queue = Promise.resolve()
     const id = ctx.sessionManager.getSessionId()
     activeId = id
-    const inheritance = ensureAdapter().inheritedTags(id) // Even saved children must be observed for cleanup.
+    const legacyInheritance = ensureAdapter().inheritedTags(id)
+    let squireInheritance: string[] | undefined
+    try {
+      squireInheritance = consumeSquireHandoff(id)
+    } catch {
+      warn('Session tag inheritance could not be read.')
+    }
+    const inheritance = squireInheritance ?? legacyInheritance // Even saved children must be observed for cleanup.
     ready = (async () => {
       const saved = restore(ctx, id)
       if (saved !== undefined) return
@@ -146,6 +168,8 @@ export default function sessionTags(pi: ExtensionAPI) {
     if (tags === undefined) throw new Error('Session tags are unavailable.')
   })
   pi.on('session_shutdown', async () => {
+    unsubscribeLaunch?.()
+    unsubscribeLaunch = undefined
     ++generation
     if (activeId) adapter?.releaseSession(activeId)
     adapter?.dispose()
