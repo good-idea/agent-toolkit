@@ -14,7 +14,6 @@ Use this skill when asked to implement, run, start, or execute a task. It covers
 - [`task` skill](../task/SKILL.md) — canonical rules for task frontmatter, status values, scripts, estimates
 - [`orchestrate` skill](../orchestrate/SKILL.md) — use instead when the task is large or has multiple independent subtasks
 - [`plan-task` skill](../plan-task/SKILL.md) — agree on scope and commit timing before routing
-- [`close-task` skill](../close-task/SKILL.md) — close the entire task after human approval
 - [`select-model` skill](../../packages/select-model/skills/select-model/SKILL.md) — use when spawning sub-agents to pick the right model
 
 ## Step 1 — Orient
@@ -37,18 +36,7 @@ find docs/tasks/<NNN-name>/subtasks -name "SUBTASK.md" | sort
 
 Use [`plan-task`](../plan-task/SKILL.md) before choosing a route. Reuse an already agreed plan and commit timing; do not repeat the planning interview unless a new material issue needs a decision. Carry the agreed scope, slices, verification, and commit policy into execution or orchestration.
 
-**Escalate to `orchestrate`** if any of these are true:
-
-- A human-set task `estimate` is 8 or greater
-- There are 3 or more independent subtasks that could run in parallel
-- The task involves multiple distinct areas of the codebase with no shared state
-- You cannot hold the full implementation plan in a single agent context safely
-
-**Continue here (execute directly)** if:
-
-- Task is self-contained and does not have a human-set estimate of 8 or higher
-- Subtasks are sequential or tightly coupled
-- One agent can comfortably complete the full scope
+Choose orchestration when parallel independent work or the breadth of the task makes coordination worthwhile; otherwise implement directly. A human-set estimate of 8 or higher requires approved subtask decomposition, but does not by itself require multiple agents.
 
 ## Step 3 — Mark in-progress
 
@@ -70,20 +58,7 @@ Run relevant checks for each slice before moving to the next; resolve or report 
 
 ## Step 5 — Verify
 
-After implementation, run the project's standard checks from the repo root:
-
-```bash
-# Type checking
-pnpm type-check
-
-# Linting
-pnpm lint
-
-# Tests (if applicable)
-pnpm test
-```
-
-Fix any errors before proceeding. Do not skip checks.
+After implementation, run tests and checks relevant to the changes. Resolve or report failures and any checks not run before handoff.
 
 ## Step 6 — Hand off
 
@@ -93,7 +68,7 @@ When implementation is complete and checks pass, summarize:
 - Any deviations from the original plan and why
 - Any open items or follow-up work
 
-When the entire task is ready for closure and the human has approved it, use [`close-task`](../close-task/SKILL.md). It is not for ordinary or intermediate slice commits.
+When the entire task is ready for closure and the human has approved it, follow the completion guidance in the [`task` skill](../task/SKILL.md). Ordinary and intermediate commits do not close a task.
 
 ## Estimate guardrail
 

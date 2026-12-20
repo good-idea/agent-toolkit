@@ -39,7 +39,7 @@ Types: `feat`, `fix`, `refactor`, `style`, `test`, `docs`, `chore`, `agent`
 ## Testing
 
 - Write tests for new functionality
-- Run `pnpm test` before committing
+- Run tests and checks relevant to the changes; use `pnpm test` when the full test suite is appropriate
 
 ## Code Review
 
