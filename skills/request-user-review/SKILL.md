@@ -1,61 +1,64 @@
 ---
 name: request-user-review
-description: Prepare a slice commit for human review in Tuicr or retrieve feedback from a completed Tuicr review. For an agent to review a branch or PR, use request-agent-review.
+description: Open or refresh a slice's local Lumiere review for the user, or retrieve saved feedback when they finish. For an agent review of a branch or PR, use request-agent-review.
 ---
 
 # Request a user review
 
-This is a handoff for human review, not approval to merge. It requires Git, tmux, `sesh`, and `tuicr`.
+This is a local handoff for human review, not approval to merge. It requires Git, tmux, `sesh`, and `lumiere`.
 
-## Tracker handoff (primary orchestrator only)
+## Optional tracker handoff
 
-Use tracking only if this assignment already has an active tracker and a known patch ID, or the primary orchestrator tells you so. If unsure, ask the orchestrator; `show` reads an existing session but does not establish that it belongs to this assignment. Never initialize or activate tracking for a standalone request, and children do not update the primary tracker. The normal standalone handoff below is unchanged.
+Only the primary orchestrator updates an already active tracker for a known patch; a standalone review does not initialize one. If ownership or the patch is uncertain, ask. Load the [session-tracker skill](../../packages/session-tracker/skills/session-tracker/SKILL.md) for the available tools and CLI fallback. Record each patch separately.
 
-For an active tracker, load the [session-tracker skill](../../packages/session-tracker/skills/session-tracker/SKILL.md) and resolve the absolute package directory from its installed `SKILL.md`. Use the existing `PI_SESSION_ID` and `PI_CODING_AGENT_DIR`; run `pnpm --dir "<absolute-package-dir>" exec tsx cli.ts --help` for JSON forms, from any project. Record each patch separately, even on the same branch. Use `review-set ID JSON` for blocked preparation, including the reason and actionable next step; set `humanAction` to the specific decision or action needed from the person when applicable (omit it for technical blockers). A window without a uniquely confirmed Tuicr session is blocked/unconfirmed, not open. Once verified, use `review-set` with state `open`, the absolute worktree, branch, full reviewed SHA or full base..tip, session:index and window name, absolute Tuicr JSON path, checks (including failures/not run), and next action. Resolve abbreviated refs and `^` to full SHAs first; never substitute the current branch tip for the reviewed revision. Keep the SHA used in Tuicr identity checks as well. Each `review-set` open creates a new opaque `handoffId`, even for the same revision and path. Capture the ID from that command’s returned snapshot and associate it with this specific handoff; recover the current ID from `pnpm --dir "<absolute-package-dir>" exec tsx cli.ts show` after resume.
+After verifying the Lumiere handoff below, use `patch-update` to set `status` to `waiting` and `needsHuman` to `true`. Put the requested human action in `next` and the verified worktree, full base..tip range, window and pane identity, Lumiere target, checks and outcome as available in `next` or linked `references`. Record a fresh revision identity for each round; never invent a Tuicr path or use `review-complete` for Lumiere. After matching feedback to that round, update the patch with the actual outcome and next action; do not infer approval from silence or claim the tracker was updated if recording fails. If preparation is blocked, record the blocker and next action without claiming a review is open. Continue other permitted independent work.
 
-After identifying and reading the matching feedback, use `review-complete ID JSON` with that handoff’s captured `handoffId`, exact recorded revision and Tuicr path, the actual outcome (`approved`, `changes-requested`, or `commented`) and next action. Do not infer approval from an empty comment list or a closed window; ask if the outcome is unclear. The ID is a concurrency token, not evidence that feedback belongs to a review. Verify the feedback against the original handoff and Tuicr identity; never relabel old feedback with a newer ID. If the origin is ambiguous, ask rather than record it. The command rejects stale feedback after replacement. An explicit approved outcome sets patch status to `done`; `changes-requested` sets it to `ready`, and `commented` sets it to `waiting`. Status is not approval: the recorded outcome supplies that evidence. None authorizes integration or changes reviewMode. On a revised diff record the new handoff; history preserves the previous review. If tracker recording fails, report it and do not claim it was recorded.
+## Prepare the handoff
 
-For example, after confirming the matching Tuicr session, capture the `handoffId` from the returned patch's `review`, or recover it with `show`. Once the person has supplied an outcome for that same handoff, substitute its captured values (not values from a later handoff):
+1. Identify the slice, absolute worktree path, checked-out slice branch, target feature branch, and intended changes. Leave the feature branch untouched. If the worktree, scope, or permission to commit is unclear, ask before staging.
+2. Load the `sesh` skill. Before staging, confirm that `sesh` and `lumiere` are available and identify the tmux session where the conversation is running. If `TMUX_PANE` names the chat pane, use `tmux display-message -p -t "$TMUX_PANE" '#S'`. If you can't establish the destination, ask rather than picking or creating a session. For each slice, reuse its established `review-<slice-name>` window name; for a new slice include its number when known (e.g. `review-03-decoder`). Keep the name across rounds even if the window was closed. If one fix covers multiple slices and the destination is unclear, ask which existing review should receive it rather than inventing a follow-up window.
+3. If there isn't already a commit for this handoff, run required pre-commit checks in the slice worktree. Stage only the intended changes and inspect the staged diff. If unrelated changes are staged, stop and ask. Make one review commit under repository conventions; use its body to explain the slice's purpose and how this change moves it forward. Verify the intended changes and record the full SHA. Stop on a failed required check, commit, or verification.
+4. Pin the range to `<original-base-sha>..<current-tip-sha>`. The base is the commit immediately before the first commit of the slice or batch; for an initial single-commit review, use that commit's parent. On follow-ups, keep the original base and advance only the tip to the latest review commit, so the reviewer sees the entire updated slice or batch, not just the latest fix. Recover a missing base from the verified original handoff or ask; don't use the latest commit's parent as a substitute. Verify that the range includes all intended commits and no unrelated ones. Reopening a prior round for reference is different: use its recorded range without creating another commit.
 
-```bash
-pnpm --dir "<absolute-package-dir>" exec tsx cli.ts review-complete 01 '{"handoffId":"<captured-handoff-id>","revision":"<full-reviewed-sha>","tuicrPath":"/absolute/review.json","outcome":"approved","next":"Await integration decision"}'
-```
+## Open or refresh the review window
 
-A blocked or open review does not require stopping other independent runnable work within the agreed scope. Stop only the affected handoff when a prerequisite or permission is missing; report the decision needed. Do not stage or commit without permission.
+Run exactly `lumiere diff "<range>" --agent-host none` from the slice worktree. This shows the entire pinned diff without automatically forwarding comments to another agent. Set the directory with `sesh -p` or `cd`, never a Lumiere file filter (`-f` / `--file`).
 
-## Request a review
+Look up the exact name with `sesh window list -t "<chat-session>" -j`. For an existing window, verify the recorded tmux window/pane IDs when available, worktree, and foreground process. If ownership is unclear or there are duplicate names, stop and ask.
 
-1. Identify the slice name, absolute worktree path, slice branch, target feature branch, and intended changes. Verify the slice branch is checked out in that worktree. Leave the feature branch untouched. If the worktree, scope, or permission to commit is unclear, ask before staging.
-2. Run the repository’s required pre-commit checks in the slice worktree. Stage only the intended changes and inspect the staged diff. If unrelated changes are already staged, stop and ask rather than unstaging or committing them. Create one review commit following repository conventions. Use the commit body to reorient a reviewer returning to the work: in two or three sentences, explain the problem this worktree solves and how this slice moves it forward. Leave implementation details to the diff and follow-up questions. Verify its contents against the intended slice and record the full SHA. If a required check, commit, or verification fails, stop this handoff and report it; when tracking is active, record the blocked preparation as above.
-3. Load the `sesh` skill if it is not already in context. Identify the tmux session where the conversation is running. If `TMUX_PANE` names the chat pane, get its session with `tmux display-message -p -t "$TMUX_PANE" '#S'`. If the target cannot be determined reliably, ask rather than choosing or creating another session. Name the review window `review-<slice-name>`. If the worktree is associated with a task, subtask, issue, or other identifying to-do number, prefix the window name with that number and a hyphen (for example, `123-review-<slice-name>`). Use the known identifier as written, including leading zeros; do not invent one when none is known. Open a fresh background window in that session, starting in the slice worktree and showing only the review commit:
+- **Window missing:** Create it in the background and leave an interactive shell after Lumiere exits, including on error:
 
-   ```bash
-   sesh window connect "<review-window-name>" --new -b \
-     -t "<current-tmux-session>" \
-     -p "/absolute/path/to/slice-worktree" \
-     -c 'tuicr -r "<sha>^..<sha>"; exec "$SHELL" -il'
-   ```
+  ```bash
+  sesh window connect "<review-name>" --new -b -t "<chat-session>" \
+    -p "/absolute/path/to/slice-worktree" \
+    -c 'lumiere diff "<range>" --agent-host none; exec "$SHELL" -il'
+  ```
 
-   Substitute the actual values. `--new` ensures a fresh window, `-b` keeps focus on the chat, and the range excludes earlier commits. Keep the semicolon and `exec "$SHELL" -il`: after Tuicr exits (even on error), leave an interactive login shell in the worktree for the reviewer. Capture the returned `session:index` and verify that index and window name with `sesh window list -t "<current-tmux-session>"`. Verify by index, not name alone: `--new` can create duplicate names. If launching or verification fails, report the failure rather than claiming the review is open; record blocked preparation when tracking is active.
-4. While the window is open, run `tuicr review list --repo "<absolute-slice-worktree>"`. Look for an active local session matching the review commit (see below). If uniquely identified, record its JSON `path` alongside the SHA in the handoff context so you can retrieve feedback later. If no matching session appears after a brief retry, report the window as open but the review as unconfirmed. A persistent shell alone does not prove Tuicr started. For an active tracker, record blocked preparation until the session is uniquely confirmed, then record the open handoff.
-5. Tell the user the window name and index, commit SHA, and any checks that have not passed, including checks not run. If this commit depends on another review commit, give the review order. Stop here. Merge into the feature branch only with explicit user approval.
+- **Same review running:** Verify the exact launch arguments and worktree, then keep it. Don't start a second instance.
+- **Old review running:** Ask the reviewer to send any queued comments and exit. Wait for a verified idle shell. Don't type into a live viewer, force-quit, or kill the window.
+- **Verified idle shell:** Reuse the window without `--new`. On reuse `sesh -c` types into the foreground process and `-p` doesn't change directories. Check the prompt first and shell-quote the actual path:
+
+  ```bash
+  sesh window connect "<review-name>" -b -t "<chat-session>" \
+    -c 'cd -- "/absolute/path/to/slice-worktree" && lumiere diff "<range>" --agent-host none'
+  ```
+
+Keep `-b` so focus stays on the chat. Verify the returned `session:index`, exact name, pane, working directory, live viewer, and full range in its process arguments. If verification fails after a brief retry, report the failure rather than announcing readiness.
+
+Record the slice, worktree, window name, window/pane IDs, index, original base SHA, current tip SHA, exact range, and Lumiere target `commit:<full-tip-sha>`. Lumiere keys pinned Git reviews by tip, not base; a stored review alone can't prove the range. On follow-ups, [respond in the original threads](references/follow-up-comments.md) before notifying the reviewer.
+
+Tell the reviewer the window name and index, commits, dependency order, and any checks not passed or not run. Explain that with no agent attached, `Enter` queues comments and `s` asks for confirmation to export the queue to stdout and exit. Ask them to tell you when they're done. They don't need to paste the output.
 
 ## When the user says the review is done
 
-Retrieve the saved feedback without asking the reviewer to paste it. Reuse the recorded JSON path if it still matches the handoff. Otherwise, find it from any directory:
+Retrieve feedback without writing replies or changing review state. Use the recorded worktree and tip for that round. Window numbers can change; confirm the handoff before using one.
 
 ```bash
-tuicr review list --repo "<absolute-slice-worktree>"
+lumiere review list --repo "<absolute-slice-worktree>" --json
+lumiere thread list --repo "<absolute-slice-worktree>" --all --json
+lumiere thread show "<thread-id>" --repo "<absolute-slice-worktree>" --json
 ```
 
-- Use entries with `kind: local`. If the worktree is gone, use `tuicr review list --all` and narrow to the original checkout. Skip missing files.
-- Check the JSON at the listed `path`: match `repo_path` and the single reviewed SHA in `commit_range`. Tuicr 0.31 can also store the exact `-r` expression as `revision_spec` (`<sha>^..<sha>`). Use it to distinguish candidates, not to override a conflicting commit range. Neither recency nor `active` alone identifies a review.
-- If the match is missing or ambiguous, report that and ask which slice or session to use. Tuicr can remove empty sessions on exit; `:clipq` copies without saving.
+Use `--all` because the default branch lookup can miss pinned commits. Match review `target` and thread `review_target` to `commit:<full-tip-sha>` in the intended repository. Inspect matching threads by ID. Worktrees share review storage; if multiple ranges share a tip and attribution is unclear, ask which threads belong to this round. Don't guess by recency.
 
-Read the matching session by path, even if its slug is ambiguous:
-
-```bash
-tuicr review comments --session "<absolute-session-json-path>"
-```
-
-Report an empty comment list separately from a failed lookup. For an active tracker, record the actual outcome as above, using the recorded identity; reject stale results rather than overwriting a newer handoff. A completed review, even one with no comments, is not permission to merge.
+Summarize new reviewer feedback separately from agent replies, resolved discussions, and outdated anchors. The CLI shows sent comments only. Distinguish an empty result from a failed lookup or missing review. If expected feedback is absent, check the round and ask whether the reviewer sent the queue. Never clear review state. Review completion or silence does not approve a merge.

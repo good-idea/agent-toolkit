@@ -19,7 +19,7 @@ The key starting points:
 - **Planning task scope** → `skills/plan-task/SKILL.md`
 - **Starting a task** → `skills/execute-task/SKILL.md`
 - **Large / parallel task** → `skills/orchestrate/SKILL.md`
-- **Closing an approved task** → `skills/close-task/SKILL.md`
+- **Closing an approved task** → `skills/task/SKILL.md`
 - **Full task lifecycle** → `skills/task/SKILL.md`
 
 ## CodeMode and classifiers
@@ -53,16 +53,9 @@ If you are running inside a worktree (`worktrees/<NNN>-<slug>/`), work only with
 
 ## Checks
 
-Before committing, run:
-
-```bash
-pnpm type-check
-pnpm lint
-pnpm test
-```
-
-Also run `mise exec -- just ci` for CI-equivalent format, lint, type-check,
-fixture hook tests, and redacted secret scanning. Use `just format` for formatting;
+Run tests and checks relevant to the changes. For CI-equivalent format, lint,
+type-check, fixture hook tests, and redacted secret scanning, run `mise exec -- just ci`
+when appropriate or required before review. Use `just format` for formatting;
 Biome is lint-only. Do not use Prettier or mise tasks. All new projects, in any
 language, belong under `packages/`. See CONTRIBUTING.md before changing hooks;
 never silently stage partially staged content or reset global `core.hooksPath`.

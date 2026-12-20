@@ -41,7 +41,7 @@ Best practices:
 
 ## Planning and execution
 
-Use [`plan-task`](../plan-task/SKILL.md) to agree on direction, reviewable slices, verification, and commit timing before choosing direct execution or orchestration. An existing TASK can record the agreed direction and broad slices; do not require a separate plan document. Planning approval alone does not authorize commits. Use [`close-task`](../close-task/SKILL.md) only for full task closure after human approval, not ordinary or intermediate commits.
+Use [`plan-task`](../plan-task/SKILL.md) to agree on direction, reviewable slices, verification, and commit timing before choosing direct execution or orchestration. An existing TASK can record the agreed direction and broad slices; do not require a separate plan document. Planning approval alone does not authorize commits. Follow the completion guidance below only when closing the entire task, not for ordinary or intermediate commits.
 
 ## Updating tasks
 
@@ -52,9 +52,11 @@ Use [`plan-task`](../plan-task/SKILL.md) to agree on direction, reviewable slice
 
 ## Completing a task
 
-A task is `completed` when its implementation satisfies the approved requirements, all standard checks pass, its changes are committed, and a human has explicitly approved it as ready for a PR. `completed` means **ready for PR**, not already merged. Never mark a task `completed` without human sign-off.
+A task is `completed` when it meets its approved requirements, its changes are committed, relevant tests and checks have been run, and a human has explicitly approved it as ready for a PR. `completed` means **ready for PR**, not already merged.
 
-The postmortem belongs in the task document body under `## Postmortem`, never in YAML frontmatter. Before recording models there, run `/session` and use its actual model information.
+For full task closure, review the task requirements, implementation changes and commits; run tests and checks relevant to the changes, and report results, failures, and outstanding items. Resolve failures or agree on their disposition with the user. Obtain explicit human approval before marking the task completed. Follow the agreed commit policy and do not include unrelated changes or create an empty implementation commit.
+
+Update the status with `pnpm task:update -- <number> --status=completed` and validate it with `pnpm task:validate -- <number>`. Commit the task-document change when authorized. The postmortem, if included, belongs under `## Postmortem` in the task body, never in YAML frontmatter; use actual model information from `/session` when recording models.
 
 ## Wrap this worktree
 
@@ -62,7 +64,7 @@ When asked to wrap a worktree, work **inside that worktree directory** and use t
 
 ### 1. Review and obtain human approval
 
-- Confirm the implementation is committed and run the standard checks.
+- Confirm the implementation is committed and run relevant tests and checks.
 - Summarize changed files, validation results, and outstanding items for the user.
 - Ask for explicit approval that the implementation is ready for a PR.
 
@@ -81,18 +83,15 @@ Record any postmortem content in the `## Postmortem` body before committing. Do 
 
 ### 3. Run manual preflight
 
-Confirm the task is completed and `git status --short` is empty, then check mergeability and run the standard checks:
+Confirm the task is completed and `git status --short` is empty, then check mergeability. Reuse relevant test and check results unless changes since those runs require rerunning them:
 
 ```bash
 git status --short
 git fetch origin main
 git merge-tree --write-tree origin/main HEAD
-pnpm type-check
-pnpm lint
-pnpm test
 ```
 
-Stop if the worktree is dirty, mergeability fails, or any check fails. Report outstanding issues before proceeding. These checks do not push, create a PR, or merge into the current branch.
+Stop if the worktree is dirty, mergeability fails, or relevant checks fail. Report outstanding issues before proceeding. These checks do not push, create a PR, or merge into the current branch.
 
 ### 4. Write the PR description
 
@@ -103,7 +102,7 @@ Inspect the actual work; do not generate a description from commit logs alone:
 
 Write a concise PR description covering the objective, key changes, reviewer notes, and follow-up work.
 
-### 5. Push and open or update the PR
+### 5. Push and open or update the PR (only if explicitly instructed)
 
 ```bash
 git push -u origin "$(git branch --show-current)"
@@ -116,7 +115,7 @@ gh pr create --base main --head "$(git branch --show-current)" \
   --body-file <your-description.md>
 ```
 
-Report the PR URL. If a PR already exists, report it and update its description if the scope changed.
+Do not push or create or update a PR without explicit instruction. Report the PR URL when applicable. If a PR already exists, report it and update its description if instructed and the scope changed.
 
 ## Quick orientation
 
