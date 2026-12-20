@@ -76,7 +76,7 @@ Final review             → agent D (sequential after all)
 
 ## Step 3 — Write sub-agent prompts
 
-Use the same `general-purpose` worker for research, implementation and review. Each new session needs a **self-contained** task. Tell workers to report back rather than manage the tracker, dispatch further work or open a human review. Include:
+Use `worker` for research, implementation and review. Workers exclude MCP tools; handle MCP requests in the parent and pass along the relevant findings. Each new session needs a **self-contained** task. Tell workers to report back rather than manage the tracker, dispatch further work or open a human review. Include:
 
 1. The goal and acceptance criteria
 2. File paths to read for context
@@ -112,7 +112,7 @@ Use [Squire](../../README.md#background-workers). Send independent `delegate` ca
 
 ```js
 delegate({
-  agent: 'general-purpose',
+  agent: 'worker',
   model: '<exact ID from select-model>',
   label: '01-decoder',
   cwd: '<verified absolute path>',

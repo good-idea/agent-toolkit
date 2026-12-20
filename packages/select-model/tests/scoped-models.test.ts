@@ -120,7 +120,7 @@ const launchTools = ['delegate', 'delegation_resume', 'delegation_fork']
 
 describe.each(launchTools)('%s requested-model guard', (toolName) => {
   const task = toolName === 'delegate'
-    ? { agent: 'general-purpose', task: 'Inspect' }
+    ? { agent: 'worker', task: 'Inspect' }
     : { id: 'existing-child', task: 'Inspect' }
 
   it.each([

@@ -46,13 +46,15 @@ pi install npm:pi-session-mail
 pi install npm:pi-squire
 ```
 
-Expose [general-purpose.md](agents/general-purpose.md) in Pi's user agents
+Expose [worker.md](agents/worker.md) in Pi's user agents
 directory (default `~/.pi/agent/agents/`) by copying or linking the file unless
 the directory already points here. Check for existing definitions first;
-a trusted project's `.pi/agents/general-purpose.md` overrides the user file.
+a trusted project's `.pi/agents/worker.md` overrides the user file.
 Run `/reload`, then `/delegate-doctor` to check tmux, the roster and mail
 handlers. This preflight doesn't test window creation or result delivery.
-The worker stays open after reporting its result for follow-ups.
+The worker stays open after reporting its result for follow-ups. It excludes
+`mcp__*` so inherited tool names do not exceed tmux’s command size limit.
+MCP tools remain available to the orchestrator.
 
 ## Pi extensions
 
