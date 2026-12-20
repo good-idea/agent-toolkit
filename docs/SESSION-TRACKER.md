@@ -4,6 +4,12 @@ MVP workflow using the repository's local CLI. The tracker is session-local and 
 
 A **thread** is an objective worth returning to. A **patch** is one focused, reviewable diff. Several patches can share a branch or worktree. The primary orchestrator uses tracking for individually tracked patches; explicit tracker commands and status requests are also supported. Eligible individually tracked discovery work is included; ordinary chat, one-off delegation, children and status-only requests do not automatically initialize it.
 
+## Thread placement
+
+Create a thread with a title and an explicit conceptual parent. Use `{"title":"Email templates","parent":null}` for a root. Use its returned ID as the parent for a subtopic, e.g. `{"title":"Reset emails","parent":"t1"}`. IDs are generated when omitted; status defaults to `ready`. Capture or update a topic without switching focus. To move a thread to the top level, update its parent to `null`.
+
+Existing snapshots remain readable. Roots are stored without a parent field, and historical `raisedDuring` metadata is read-only and does not affect nesting.
+
 ## CLI and recovery
 
 Load the [session-tracker skill](../packages/session-tracker/skills/session-tracker/SKILL.md) for operating and recovery guidance. From its installed `SKILL.md` path, resolve the absolute package directory two directories up from the skill directory. From any project, run `pnpm --dir "<absolute-package-dir>" exec tsx cli.ts --help` for the current commands; dependencies must be installed. For example, `pnpm --dir "<absolute-package-dir>" exec tsx cli.ts status` reads the current session, while `pnpm --dir "<absolute-package-dir>" exec tsx cli.ts init` creates a tracker only after the checks below. A status request alone never initializes one. The CLI requires `PI_SESSION_ID` and stores private data under `$PI_CODING_AGENT_DIR/session-tracker` (or `~/.pi/agent/session-tracker`); a configured agent directory must be absolute and outside a Git checkout. IDs are strings, so preserve leading zeros. Do not change your real session ID merely to use the tracker.
@@ -16,7 +22,7 @@ Threads and patches both use `ready`, `active`, `waiting`, `blocked`, `parked`, 
 
 For existing Tuicr handoffs, `review-set` maps an open handoff to `waiting` and blocked preparation to `blocked`. `review-complete` maps `approved` to `done`, `changes-requested` to `ready`, and `commented` to `waiting`; the outcome remains separate from status. A `done` dependency releases dependents unless its review is open, blocked, changes-requested or superseded; superseded releases only in explicit agent review mode. Legacy stored `planned` patches and `planning` threads read as `parked`, not `ready`; new writes use the six statuses above.
 
-In Pi, `/tracker guide` shows the field guide even before initialization; `/tracker ?` is an alias. `/tracker` (or `/tracker status`) opens a scrollable compact status overlay, hiding done items and showing completion counts per section. `/tracker full` includes done items. Blocked rows list unfinished prerequisite IDs when recorded. `/tracker status --full` adds detailed fields in the existing status output. Use arrow keys or Page Up/Down to scroll an overlay and Escape, Enter, or q to close it. The patch ID cell shows `● 001-018` for patch `001` in thread `018`: the solid marker is static, and its color follows status: ready and done (success), active (accent), waiting (warning), blocked (error), and parked (muted). Ready patches with incomplete prerequisites or a blocked handoff use error; an open review uses warning. The footer counts patches by actual status, including patches in parked threads but excluding parked patches and zero counts: ready ●, active ●/○ (alternating), waiting ●, blocked ●, and done ✓, in that order. Groups are separated by two spaces, with one space before each count (for example, `● 1  ✓ 2`); it is absent when empty. Colors follow the corresponding status. `show` prints the full snapshot. Use `--reason` and `--reference` on writes to leave concise history; long evidence belongs in linked context. See the [session-tracker skill](../packages/session-tracker/skills/session-tracker/SKILL.md) for recovery guidance.
+In Pi, `/tracker guide` shows the field guide even before initialization; `/tracker ?` is an alias. `/tracker` (or `/tracker status`) opens a scrollable compact status overlay, showing the focused thread in a box with its next action and children. The compact view hides done items except ancestors of unfinished threads, and shows completion counts per section. `/tracker full` includes done items. Blocked rows list unfinished prerequisite IDs when recorded. `/tracker status --full` adds detailed fields in the existing status output. In fullscreen Pi, scroll over the overlay with a trackpad or mouse wheel. In either mode use arrow keys or Page Up/Down to scroll and Escape, Enter, or q to close it. The patch ID cell shows `● 001-018` for patch `001` in thread `018`: the solid marker is static, and its color follows status: ready and done (success), active (accent), waiting (warning), blocked (error), and parked (muted). Ready patches with incomplete prerequisites or a blocked handoff use error; an open review uses warning. The footer counts patches by actual status, including patches in parked threads but excluding parked patches and zero counts: ready ●, active ●/○ (alternating), waiting ●, blocked ●, and done ✓, in that order. Groups are separated by two spaces, with one space before each count (for example, `● 1  ✓ 2`); it is absent when empty. Colors follow the corresponding status. `show` prints the full snapshot. Use `--reason` and `--reference` on writes to leave concise history; long evidence belongs in linked context. See the [session-tracker skill](../packages/session-tracker/skills/session-tracker/SKILL.md) for recovery guidance.
 
 The Commander CLI's root `--help` lists commands, options, views and review examples; `help <command>` shows command-specific usage. For Tuicr handoffs, `review-set` records blocked preparation or an open handoff; an open handoff generates an ID available through `show`. `review-complete` requires the matching handoff ID, revision and Tuicr path. Revisions are full lowercase SHAs or full `base..tip` ranges. Successful commands write results to stdout: snapshots as JSON for `init`, `show` and mutations, Markdown for `status` unless `--json` is set. Help goes to stdout; errors go to stderr with a nonzero exit code.
 
@@ -35,8 +41,8 @@ This disposable example uses separate shell processes for every CLI invocation. 
   trap 'rm -rf "$PI_CODING_AGENT_DIR"' EXIT
   tracker() { pnpm --dir "<absolute-package-dir>" exec tsx cli.ts "$@"; }
   tracker init
-  tracker thread-create '{"id":"A","title":"Main work","status":"active","next":"Continue independent patch"}'
-  tracker thread-create '{"id":"B","title":"Follow-up","status":"parked","raisedDuring":"A","next":"Investigate later"}'
+  tracker thread-create '{"parent":null,"id":"A","title":"Main work","status":"active","next":"Continue independent patch"}'
+  tracker thread-create '{"parent":null,"id":"B","title":"Follow-up","status":"parked","next":"Investigate later"}'
   tracker focus A
   tracker focus B
   tracker focus A
@@ -51,7 +57,7 @@ This disposable example uses separate shell processes for every CLI invocation. 
   # A separate bounded-scope example: 03 is outside the permitted work.
   export PI_SESSION_ID=trace-scope
   tracker init
-  tracker thread-create '{"id":"scope","title":"Bounded scope","status":"active"}'
+  tracker thread-create '{"parent":null,"id":"scope","title":"Bounded scope","status":"active"}'
   tracker patch-create '{"id":"02","title":"Authorized work","thread":"scope","status":"done"}'
   tracker patch-create '{"id":"03","title":"Later work","thread":"scope","status":"ready"}'
   tracker status

@@ -144,7 +144,10 @@ test('settlement reflects external CLI initialization and tracker removal', asyn
   await emit('session_start')
   expect((await runProgram(['init'], env)).exitCode).toBe(0)
   expect(
-    (await runProgram(['thread-create', '{"id":"work","title":"Work","status":"active"}'], env))
+    (await runProgram([
+      'thread-create',
+      '{"parent":null,"id":"work","title":"Work","status":"active"}',
+    ], env))
       .exitCode,
   ).toBe(0)
   expect(

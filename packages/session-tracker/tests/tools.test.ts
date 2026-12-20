@@ -52,7 +52,7 @@ test('tool mutations are visible to CLI and status uses current Pi identity', as
   await tracker.call('tracker_init', { reason: 'begin' })
   await tracker.call('tracker_thread', {
     action: 'create',
-    data: { id: '01', title: 'Work', status: 'active' },
+    data: { parent: null, id: '01', title: 'Work', status: 'active' },
   })
   await tracker.call('tracker_patch', {
     action: 'create',
@@ -89,7 +89,7 @@ test('invalid fields, unknown references and stale reviews do not change state',
   await expect(
     tracker.call('tracker_thread', {
       action: 'create',
-      data: { id: '01', title: 'x', status: 'bad' },
+      data: { parent: null, id: '01', title: 'x', status: 'bad' },
     }),
   ).rejects.toThrow()
   await expect(tracker.call('tracker_init', { sessionId: 'other' })).rejects.toThrow()
@@ -101,7 +101,7 @@ test('invalid fields, unknown references and stale reviews do not change state',
   ).rejects.toThrow()
   await tracker.call('tracker_thread', {
     action: 'create',
-    data: { id: 't', title: 'Thread', status: 'active' },
+    data: { parent: null, id: 't', title: 'Thread', status: 'active' },
   })
   await tracker.call('tracker_patch', {
     action: 'create',
@@ -130,7 +130,7 @@ test('review handoff and completion return the generated identity and persist ap
   await tracker.call('tracker_init', {})
   await tracker.call('tracker_thread', {
     action: 'create',
-    data: { id: 't', title: 'Thread', status: 'active' },
+    data: { parent: null, id: 't', title: 'Thread', status: 'active' },
   })
   await tracker.call('tracker_patch', {
     action: 'create',
@@ -188,11 +188,11 @@ test('updates and return focus change the shared snapshot and footer', async () 
   await tracker.call('tracker_init', {})
   await tracker.call('tracker_thread', {
     action: 'create',
-    data: { id: 'a', title: 'A', status: 'active' },
+    data: { parent: null, id: 'a', title: 'A', status: 'active' },
   })
   await tracker.call('tracker_thread', {
     action: 'create',
-    data: { id: 'b', title: 'B', status: 'ready' },
+    data: { parent: null, id: 'b', title: 'B', status: 'ready' },
   })
   await tracker.call('tracker_thread', {
     action: 'update',
@@ -229,7 +229,7 @@ test('tool parameters accept current statuses and reject legacy statuses for bot
   for (const status of ['ready', 'active', 'waiting', 'blocked', 'parked', 'done']) {
     await tracker.call('tracker_thread', {
       action: 'create',
-      data: { id: `t-${status}`, title: status, status },
+      data: { parent: null, id: `t-${status}`, title: status, status },
     })
     await tracker.call('tracker_patch', {
       action: 'create',
@@ -239,7 +239,7 @@ test('tool parameters accept current statuses and reject legacy statuses for bot
   for (const status of ['planned', 'planning', 'implementing', 'needs-review', 'approved']) {
     await expect(tracker.call('tracker_thread', {
       action: 'create',
-      data: { id: 'bad', title: 'Bad', status },
+      data: { parent: null, id: 'bad', title: 'Bad', status },
     })).rejects.toThrow()
     await expect(tracker.call('tracker_patch', {
       action: 'create',
@@ -253,7 +253,7 @@ test('tool marks explicit human waiting and clears the flag on leaving waiting',
   await tracker.call('tracker_init', {})
   await tracker.call('tracker_thread', {
     action: 'create',
-    data: { id: 't', title: 'Thread', status: 'active' },
+    data: { parent: null, id: 't', title: 'Thread', status: 'active' },
   })
   await tracker.call('tracker_patch', {
     action: 'create',
@@ -267,4 +267,55 @@ test('tool marks explicit human waiting and clears the flag on leaving waiting',
   expect(patch.status).toBe('active')
   expect(patch.needsHuman).toBeUndefined()
   expect((await tracker.json('status', '--view', 'attention', '--json')).patches).toEqual([])
+})
+
+test('capturing a subtopic in another branch returns its generated ID without changing focus', async () => {
+  const tracker = setup()
+  await tracker.call('tracker_init', {})
+  await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { title: 'Authentication', id: 'auth', parent: null },
+  })
+  await tracker.call('tracker_focus', { action: 'set', id: 'auth' })
+  const root = await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { title: 'Templates', parent: null },
+  })
+  const templates = (await tracker.json('show')).threads[1]
+  expect(templates).toEqual({ id: expect.any(String), title: 'Templates', status: 'ready' })
+  expect(root.structuredContent).toMatchObject({ result: { record: templates } })
+  const child = await tracker.call('tracker_thread', {
+    action: 'create',
+    data: { title: 'Reset emails', parent: templates.id },
+  })
+  const saved = await tracker.json('show')
+  expect(saved.threads[2]).toMatchObject({
+    parent: templates.id,
+    title: 'Reset emails',
+    status: 'ready',
+  })
+  expect(child.structuredContent).toMatchObject({
+    result: { focus: 'auth', returnTo: [], record: saved.threads[2] },
+  })
+  await tracker.call('tracker_thread', {
+    action: 'update',
+    id: saved.threads[2].id,
+    data: { parent: null },
+  })
+  expect((await tracker.json('show')).threads[2]).not.toHaveProperty('parent')
+})
+
+test('native tool rejects implicit placement and historical origin fields', async () => {
+  const tracker = setup()
+  await tracker.call('tracker_init', {})
+  for (const data of [{ title: 'A' }, { title: 'B', parent: null, raisedDuring: 'a' }]) {
+    await expect(tracker.call('tracker_thread', { action: 'create', data })).rejects.toThrow(
+      'Invalid tool arguments',
+    )
+  }
+  await expect(tracker.call('tracker_thread', {
+    action: 'update',
+    id: 'a',
+    data: { raisedDuring: null },
+  })).rejects.toThrow('Invalid tool arguments')
 })

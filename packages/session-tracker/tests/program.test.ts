@@ -34,7 +34,7 @@ describe('program adapter', () => {
         '--reason',
         'because',
         'thread-create',
-        '{"id":"01","title":"Work","status":"active"}',
+        '{"parent":null,"id":"01","title":"Work","status":"active"}',
         '--reference',
         'notes.md',
       ],
@@ -52,7 +52,7 @@ describe('program adapter', () => {
     expect(received).toEqual({
       type: 'thread-create',
       id: '01',
-      data: { id: '01', title: 'Work', status: 'active' },
+      data: { parent: null, id: '01', title: 'Work', status: 'active' },
       reason: 'because',
       reference: 'notes.md',
     })
@@ -82,7 +82,7 @@ describe('program adapter', () => {
     expect((await runProgram(['init', '--reason', 'start'], environment)).exitCode).toBe(0)
     expect(
       (await runProgram(
-        ['thread-create', '{"id":"01","title":"Work","status":"active"}'],
+        ['thread-create', '{"parent":null,"id":"01","title":"Work","status":"active"}'],
         environment,
       )).exitCode,
     ).toBe(0)

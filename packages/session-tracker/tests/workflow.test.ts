@@ -87,13 +87,13 @@ test('saved changes-requested agent review is actionable without releasing its d
 async function commandSession() {
   const { json: command } = createTestTracker('workflow')
   await command('init')
-  await command('thread-create', { id: 't', title: 'Work', status: 'active' })
+  await command('thread-create', { parent: null, id: 't', title: 'Work', status: 'active' })
   return command
 }
 
 test('ready patches in parked threads are excluded until the thread resumes', async () => {
   const command = await commandSession()
-  await command('thread-create', { id: 'park', title: 'Parked', status: 'parked' })
+  await command('thread-create', { parent: null, id: 'park', title: 'Parked', status: 'parked' })
   await command('patch-create', { id: 'p', title: 'Patch', thread: 'park', status: 'ready' })
   await command('patch-create', { id: 'q', title: 'Independent', thread: 't', status: 'ready' })
   expect(
