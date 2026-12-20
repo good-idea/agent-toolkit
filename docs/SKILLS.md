@@ -11,7 +11,7 @@ Shared skills live in `skills/` or alongside the package that owns them. Reserve
 - [close-task](../skills/close-task/SKILL.md): verify and close a full task after human approval.
 - [select-model](../packages/select-model/skills/select-model/SKILL.md): choose an approved model for delegated work.
 - [request-agent-review](../skills/request-agent-review/SKILL.md): have the agent inspect code and PR claims without changing the branch.
-- [request-user-review](../skills/request-user-review/SKILL.md): prepare a slice commit for human review in Tuicr or retrieve saved feedback.
+- [request-user-review](../skills/request-user-review/SKILL.md): prepare a slice commit for human review in Lumiere or retrieve saved feedback.
 - [writing-for-agents](../skills/writing-for-agents/SKILL.md): write or audit agent instructions.
 - [writing-good-tests](../skills/writing-good-tests/SKILL.md): design tests, assertions, and test doubles.
 - [shareable-pi-config](../skills/shareable-pi-config/SKILL.md): choose where to maintain shared Pi resources.

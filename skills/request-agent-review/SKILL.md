@@ -1,6 +1,6 @@
 ---
 name: request-agent-review
-description: Perform a read-only agent review of a branch or PR. Inspect the code first, check documentation and PR claims, then report defects. For human review in Tuicr, use request-user-review.
+description: Perform a read-only agent review of a branch or PR. Inspect the code first, check documentation and PR claims, then report defects. For human review in Lumiere, use request-user-review.
 ---
 
 # Request an agent review
