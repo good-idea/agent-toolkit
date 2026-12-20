@@ -23,6 +23,13 @@ export const threadSchema = z.strictObject({
   status: statusSchema,
 })
 
+// Existing snapshots can still contain raisedDuring and omit parent on roots.
+export const threadCreateSchema = threadSchema.omit({ raisedDuring: true }).extend({
+  id: id.optional(),
+  parent: id.nullable(),
+  status: statusSchema.default('ready'),
+})
+
 const absolutePath = text.refine(isAbsolute, 'Must be an absolute path')
 const revision = text.regex(
   /^(?:[0-9a-f]{40}|[0-9a-f]{64})(?:\.\.(?:[0-9a-f]{40}|[0-9a-f]{64}))?$/,

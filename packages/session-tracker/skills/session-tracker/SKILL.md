@@ -48,11 +48,17 @@ short prefix, such as `T-01`, `01`, or `C-01`; never slugify titles into IDs.
 IDs share a namespace: preserve leading zeros and existing IDs, and use titles
 for descriptions. Check the current create schema for required fields.
 
-Group topics by subject, not by when they came up. Update an existing thread for
-a refinement; create a child of its conceptual subject or a root for an
-independent topic. Park intentionally deferred topics and add a next action.
-Capturing a point does not switch focus; switch only when discussion moves, and
-reparent if the organization changes.
+In an active tracker, group topics by subject, not by when they came up.
+Update an existing thread for a refinement. For a distinct question, create a
+child of the subject it belongs to, or a root for an independent topic.
+Creation requires only a title and explicit `parent` (thread ID or `null` for a
+root). Use the returned ID; status defaults to `ready`. Set `parked` for
+intentionally deferred topics. Add a next action when there is one.
+
+Capturing a point does not switch focus. If discussing authentication and asked
+to note a reset email under email templates, add it under the templates thread
+without leaving authentication. Change focus only when the discussion moves.
+Reparent with a thread update if the organization changes.
 
 ## CLI from any project
 
@@ -135,7 +141,7 @@ boundaries. A changed diff needs fresh review; an agent review does not
 constitute human approval.
 
 For a human handoff, follow [request-user-review](../../../../skills/request-user-review/SKILL.md)
-only when its prerequisites and permissions are met. For a verified Lumiere handoff use `review-set` with the patch ID, absolute worktree, branch, full `base..tip` revision, checks, next action, window, and `lumiere: {target, windowId, paneId}` for the verified viewer. The target is `commit:<full-tip-sha>`; window and pane IDs are `@N` and `%N`. Capture the generated handoff ID. Complete only with the exact handoff ID, revision and Lumiere object and an evidenced outcome. For legacy Tuicr use its matching absolute `tuicrPath` instead. Never invent an identity or approval. The tracker does not manage
+only when its prerequisites and permissions are met. For working-tree reviews follow the review skill’s patch-update instructions. For a verified pinned Lumiere handoff use `review-set` with the patch ID, absolute worktree, branch, full `base..tip` revision, checks, next action, window, and `lumiere: {target, windowId, paneId}` for the verified viewer. The target is `commit:<full-tip-sha>`; window and pane IDs are `@N` and `%N`. Capture the generated handoff ID. Complete only with the exact handoff ID, revision and Lumiere object and an evidenced outcome. For legacy Tuicr use its matching absolute `tuicrPath` instead. Never invent an identity or approval. The tracker does not manage
 branch integration or grant merge permission.
 
 For CLI commands and a reproducible scratch walkthrough, see the

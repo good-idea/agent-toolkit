@@ -11,7 +11,7 @@ Shared skills live in `skills/` or alongside the package that owns them. Reserve
 - [session-tracker](../packages/session-tracker/skills/session-tracker/SKILL.md): recover tracked patches as primary orchestrator or handle explicit tracker status and commands.
 - [select-model](../packages/select-model/skills/select-model/SKILL.md): choose an approved model for delegated work.
 - [request-agent-review](../skills/request-agent-review/SKILL.md): have the agent inspect code and PR claims without changing the branch.
-- [request-user-review](../skills/request-user-review/SKILL.md): open a Lumiere review with the implementing worker, discuss threads (`@orchestrator`, `@both`), or retrieve feedback.
+- [request-user-review](../skills/request-user-review/SKILL.md): open a Lumiere review (working tree by default) with the implementing worker, discuss threads (`@orchestrator`, `@both`), or retrieve feedback.
 - [writing-for-agents](../skills/writing-for-agents/SKILL.md): write or audit agent instructions.
 - [writing-good-tests](../skills/writing-good-tests/SKILL.md): design tests, assertions, and test doubles.
 - [shareable-pi-config](../skills/shareable-pi-config/SKILL.md): choose where to maintain shared Pi resources.

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { parseSnapshot, type Snapshot } from './model.js'
+import { threadCreateSchema } from './schema.js'
 import type { EventInput } from './store.js'
 
 export type MutationCommand = {
@@ -77,7 +78,7 @@ function changeRecord(
       'references',
       'status',
       ...(thread
-        ? ['raisedDuring']
+        ? []
         : ['thread', 'reviewMode', 'standalone', 'companions', 'needsHuman', 'worker']),
     ])
     for (const key of Object.keys(data)) {
@@ -250,6 +251,14 @@ function changeFocus(snapshot: Snapshot, type: 'focus' | 'return', id?: string):
   }
 }
 
+// Allocate under the store lock. Patch and thread IDs share one namespace.
+function nextThreadId(snapshot: Snapshot): string {
+  const taken = new Set([...snapshot.threads, ...snapshot.patches].map(record => record.id))
+  let index = snapshot.threads.length + 1
+  while (taken.has(`t${index}`)) index++
+  return `t${index}`
+}
+
 /*
  * Route a mutation to its domain and return a validated snapshot with its event
  * for atomic persistence under the store lock; never modify the caller's input.
@@ -260,10 +269,14 @@ export function applyCommand(
   deps: { createId?: () => string } = {},
 ): { snapshot: Snapshot; event: EventInput } {
   const { type, reason, reference } = command
-  const data = type === 'thread-create' || type === 'thread-update' || type === 'patch-create'
+  let data = type === 'thread-create' || type === 'thread-update' || type === 'patch-create'
       || type === 'patch-update' || type === 'review-set' || type === 'review-complete'
     ? requireData(command.data)
     : undefined
+  if (type === 'thread-create') {
+    const { parent, id, ...fields } = threadCreateSchema.parse(data)
+    data = { ...fields, id: id ?? nextThreadId(snapshot), ...(parent === null ? {} : { parent }) }
+  }
   const id = type === 'thread-create' || type === 'patch-create' ? data?.id : command.id
   let change: Change
   if (type === 'return') {

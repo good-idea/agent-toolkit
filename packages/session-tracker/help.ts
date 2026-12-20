@@ -1,5 +1,11 @@
 import type { z } from 'zod'
-import { blockedReview, completedReview, patchSchema, threadSchema } from './schema.js'
+import {
+  blockedReview,
+  completedReview,
+  patchSchema,
+  threadCreateSchema,
+  threadSchema,
+} from './schema.js'
 
 type Shape = Record<string, z.ZodType>
 
@@ -18,14 +24,21 @@ function fields(shape: Shape, excluded: string[] = []): { required: string; opti
  * Describe create and update payloads using the corresponding record schema.
  */
 function recordHelp(kind: 'thread' | 'patch', create: boolean): string {
-  const shape = kind === 'thread' ? threadSchema.shape : patchSchema.shape
-  const excluded = [...(create ? [] : ['id']), ...(kind === 'patch' ? ['review'] : [])]
+  const shape = kind === 'patch'
+    ? patchSchema.shape
+    : create
+    ? threadCreateSchema.shape
+    : threadSchema.shape
+  const excluded = [
+    ...(create ? [] : ['id']),
+    ...(kind === 'patch' ? ['review'] : ['raisedDuring']),
+  ]
   const selected = fields(shape, excluded)
   const statuses = (kind === 'thread' ? threadSchema.shape.status : patchSchema.shape.status)
     .options.join(', ')
   const example = kind === 'thread'
     ? create
-      ? `thread-create '{"id":"01","title":"Work","status":"active"}'`
+      ? `thread-create '{"title":"Work","parent":null}'`
       : `thread-update 01 '{"status":"parked","next":"Resume later"}'`
     : create
     ? `patch-create '{"id":"02","title":"Patch","thread":"01","status":"ready"}'`
@@ -52,7 +65,8 @@ Approval may require a matched review-complete.\n`
   }Fields: title, source and next are nonempty strings; statusNote is one line,
 at most 240 characters. ${
     kind === 'thread'
-      ? 'parent and raisedDuring are thread IDs'
+      ? 'parent is the conceptual parent thread ID or null for a root'
+        + (create ? '; omitted id is generated and status defaults to ready' : '')
       : 'thread is a thread ID; parent is a patch ID'
   }.
 dependsOn is an array of IDs; references is an array of nonempty strings.

@@ -68,12 +68,12 @@ test('compact tables fit 76 columns and retain navigation and human blockers', (
   expect(plain).toContain('Return trail: old')
   expect(plain).toContain('主題')
   expect(plain).toContain('Grant permission')
-  expect(plain).toMatch(/│ ID\s+│ Title\s+│ Status\s+│ Next/)
+  expect(plain).toMatch(/│ ID\s+│ Thread\s+│ Title\s+│ Status\s+│ Next/)
   expect(plain).toContain('┌')
   expect(plain).toContain('├')
   expect(plain).toContain('└')
   expect(rendered).toContain('\x1b[34m\x1b[1mID')
-  expect(rendered).toContain('\x1b[37m主題')
+  expect(rendered).toContain('\x1b[34m\x1b[1m主題')
   expect(rendered).toContain('\x1b[31mblocked')
   expect(rendered).toContain('\x1b[90m│')
 })
@@ -525,4 +525,56 @@ test('compact associates exact patch and thread IDs without exposing worker refe
   const full = stripTerminalSequences(renderStatusTable(report, 110, theme, true))
   expect(full).toContain('Worker / Delegation Id: delegate-42')
   expect(full).toContain('Worker / Session Id: 01234567-89ab-4cde-8fab-0123456789ab')
+})
+
+test('spotlight follows parent links, aligns next with child titles, and retains done ancestors', () => {
+  const input = parseSnapshot({
+    version: 1,
+    focus: 'focus',
+    returnTo: [],
+    threads: [
+      { id: 'root', title: 'Root', status: 'done' },
+      { id: 'focus', parent: 'root', title: 'Focused', status: 'active', next: 'Continue here' },
+      { id: 'child', parent: 'focus', title: 'Child', status: 'ready' },
+      { id: 'other', raisedDuring: 'focus', title: 'Independent', status: 'parked' },
+      { id: 'hidden', title: 'Finished', status: 'done' },
+    ],
+    patches: [],
+  })
+  const rendered = renderStatusTable(statusReport(input, 'full'), 76, theme, false, new Map(), {
+    hideDone: true,
+  })
+  const lines = stripTerminalSequences(rendered).split('\n')
+  const top = lines.find(line => line.includes('Focused'))!
+  const next = lines.find(line => line.includes('Continue here'))!
+  const child = lines.find(line => line.includes('Child'))!
+  expect(top).toContain('╭ ● Focused')
+  expect(next.indexOf('Continue here')).toBe(child.indexOf('Child'))
+  expect(lines.find(line => line.includes('Root'))).toBeDefined()
+  expect(lines.find(line => line.includes('Independent'))).toMatch(/^◌ Independent/)
+  expect(lines.some(line => line.includes('Finished'))).toBe(false)
+  expect(lines).toContain('2/5 done')
+  expect(rendered).toContain('\x1b[90mContinue here')
+  expectFits(rendered, 76)
+})
+
+test('deep and narrow thread trees stay within width and retain escaped data', () => {
+  const threads = Array.from({ length: 30 }, (_, i) => ({
+    id: `t${i}`,
+    ...(i ? { parent: `t${i - 1}` } : {}),
+    title: i === 29 ? 'last\x1b[2J' : `thread ${i}`,
+    status: 'active' as const,
+    ...(i === 20 ? { next: 'next\nstep' } : {}),
+  }))
+  const input = parseSnapshot({ version: 1, focus: 't20', returnTo: [], threads, patches: [] })
+  for (const width of [1, 2, 8, 12, 20, 40, 76]) {
+    const rendered = renderStatusTable(statusReport(input, 'full'), width, theme, false)
+    expectFits(rendered, width)
+    expect(rendered).not.toContain('\x1b[2J')
+  }
+  const plain = stripTerminalSequences(
+    renderStatusTable(statusReport(input, 'full'), 200, theme, false),
+  )
+  expect(plain).toContain('last\\u{1B}[2J')
+  expect(plain).toContain('next\\u{A}step')
 })

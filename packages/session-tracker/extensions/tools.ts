@@ -42,7 +42,7 @@ async function run(command: TrackerOperation, ctx: ExtensionContext) {
   const dataId = 'data' in command && typeof command.data?.id === 'string'
     ? command.data.id
     : undefined
-  const id = affectedId ?? dataId
+  const id = command.type === 'thread-create' ? result.threads.at(-1)?.id : affectedId ?? dataId
   const output = command.type === 'show' || command.type === 'status' ? result : {
     focus: result.focus,
     returnTo: result.returnTo,
@@ -92,7 +92,8 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
     ...common,
     name: 'tracker_thread',
     label: 'Tracker thread',
-    description: 'Create or update a thread in the current tracker.',
+    description:
+      'Capture a topic under its conceptual parent, not the current focus. Create with title and parent (null for a root); ID is generated and status defaults to ready. Updates do not switch focus.',
     parameters: parameters.thread,
     async execute(_id, args, _signal, _update, ctx) {
       const { action, ...rest } = args

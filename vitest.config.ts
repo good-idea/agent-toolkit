@@ -29,6 +29,12 @@ export default defineConfig({
       },
       {
         test: {
+          name: 'pi-tmux-name',
+          include: ['packages/pi-tmux-name/tests/**/*.test.ts'],
+        },
+      },
+      {
+        test: {
           name: 'session-tracker',
           include: ['packages/session-tracker/tests/**/*.test.ts'],
         },

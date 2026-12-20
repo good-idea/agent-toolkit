@@ -65,6 +65,8 @@ one agent at a time.
 
 ## Pi extensions
 
+- [tmux window naming](packages/pi-tmux-name/README.md): opt in to naming generic tmux windows from Pi user intent.
+
 - [WakaTime activity](packages/pi-wakatime/README.md): track Pi session activity with human, agent, and unknown heartbeat labels.
 
 ## Project layout and Rust readiness

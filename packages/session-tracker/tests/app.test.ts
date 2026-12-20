@@ -12,7 +12,7 @@ test('shared operations persist mutations and return unformatted snapshots and r
     expect(initial).toMatchObject({ focus: null, threads: [], patches: [] })
     await executeTracker({
       type: 'thread-create',
-      data: { id: '01', title: 'Work', status: 'active' },
+      data: { parent: null, id: '01', title: 'Work', status: 'active' },
       reason: 'create',
     }, session)
     expect(await executeTracker({ type: 'show' }, session)).toMatchObject({
