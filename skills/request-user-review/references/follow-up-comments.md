@@ -2,13 +2,13 @@
 
 Use this when presenting an updated slice, not when merely retrieving feedback.
 
-1. Read the [previous round's threads](../SKILL.md#when-the-user-says-the-review-is-done) using its recorded worktree and tip. Include earlier items still awaiting reviewer verification. Keep the original thread ID, reviewed SHA, file, side, and location. Check outdated anchors against the new diff before citing a new location.
-2. A new pinned tip has a separate Lumiere review. Reply in the original thread, not a similarly located thread on the new tip. Recheck the target and latest comments before writing. Skip duplicate responses and resolved threads; replying reopens them. Don't resolve on the reviewer's behalf.
-3. For each open item, identify the new tip, explain the change or answer, and state **Addressed — please verify**, **Answered — please verify**, or **Open**. Pass the response as plain text on stdin:
+1. Read the [previous round's threads](../SKILL.md#when-the-user-says-the-review-is-done) using its recorded worktree, target and round. Include earlier items still awaiting reviewer verification. Keep the original thread ID, reviewed range and round, file, side, and location. Check outdated anchors against the new diff before citing a new location.
+2. Working-tree rounds on the same branch share a target. Switching to a pinned tip or another branch can change it. Reply in the original thread, not a similarly located thread on another target. Recheck the target and latest comments before writing. Skip duplicate responses and resolved threads; replying reopens them. Don't resolve on the reviewer's behalf.
+3. For each open item, identify the new round and range, explain the change or answer, and state **Addressed — please verify**, **Answered — please verify**, or **Open**. Pass the response as plain text on stdin:
 
    ```bash
    lumiere thread reply "<thread-id>" --repo "<absolute-slice-worktree>" --author "<agent-name>" --stdin <<'REPLY'
-   <status, new tip, response, and verified location if relevant>
+   <status, new round and range, response, and verified location if relevant>
    REPLY
    lumiere thread show "<thread-id>" --repo "<absolute-slice-worktree>" --json
    ```

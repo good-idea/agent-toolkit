@@ -48,7 +48,12 @@ async function fixture() {
           done: () => void,
         ) => { render: (width: number) => string[] },
       ) => {
-        const component = factory({ requestRender() {} }, ctx.ui.theme, {}, () => {})
+        const component = factory(
+          { terminal: { rows: 24 }, requestRender() {} },
+          ctx.ui.theme,
+          {},
+          () => {},
+        )
         output.push({
           text: component.render(Math.max(5, (process.stdout.columns ?? 80) - 2)).join('\n'),
           level: 'info',
@@ -88,7 +93,7 @@ it('shares CLI state and preserves quoted JSON and escaped quotes', async () => 
   const f = await fixture()
   expect((await runProgram(['init'], f.env)).exitCode).toBe(0)
   await f.run(
-    `thread-create '{"id":"01","title":"Say \\"hello\\" here","status":"active"}' --reason 'start work'`,
+    `thread-create '{"parent":null,"id":"01","title":"Say \\"hello\\" here","status":"active"}' --reason 'start work'`,
   )
   expect(f.output.some(item => item.level === 'error')).toBe(false)
   const show = await runProgram(['show'], f.env)
@@ -102,13 +107,16 @@ it('shares CLI state and preserves quoted JSON and escaped quotes', async () => 
 it('renders filtered TUI status and keeps full detail independent of the view', async () => {
   const f = await fixture()
   await runProgram(['init'], f.env)
-  await runProgram(['thread-create', '{"id":"t","title":"Main thread","status":"active"}'], f.env)
+  await runProgram([
+    'thread-create',
+    '{"parent":null,"id":"t","title":"Main thread","status":"active"}',
+  ], f.env)
   await runProgram([
     'patch-create',
     '{"id":"p1","thread":"t","title":"Ready patch","status":"ready","source":"distinct-source"}',
   ], f.env)
   await runProgram(
-    ['thread-create', '{"id":"deferred","title":"Deferred","status":"parked"}'],
+    ['thread-create', '{"parent":null,"id":"deferred","title":"Deferred","status":"parked"}'],
     f.env,
   )
   await runProgram([
@@ -269,7 +277,9 @@ it('accepts clear as an ID or reason and shows clear help without prompting', as
   f.setSelect(async () => {
     throw new Error('unexpected confirmation')
   })
-  await f.run(`thread-create '{"id":"clear","title":"Work","status":"active"}' --reason clear`)
+  await f.run(
+    `thread-create '{"parent":null,"id":"clear","title":"Work","status":"active"}' --reason clear`,
+  )
   expect(f.output.some(item => item.level === 'error')).toBe(false)
   await f.run('focus clear')
   expect(f.output.some(item => item.level === 'error')).toBe(false)
@@ -301,7 +311,7 @@ it('preserves a tracker replaced at the same path during confirmation', async ()
     expect((await runProgram(['init'], f.env)).exitCode).toBe(0)
     expect(
       (await runProgram(
-        ['thread-create', '{"id":"new","title":"Replacement","status":"active"}'],
+        ['thread-create', '{"parent":null,"id":"new","title":"Replacement","status":"active"}'],
         f.env,
       )).exitCode,
     ).toBe(0)
@@ -342,7 +352,10 @@ it('does not delete when session or directory changes during confirmation', asyn
 it('default modal hides done records and shows unfinished blockers; full restores them', async () => {
   const f = await fixture()
   await runProgram(['init'], f.env)
-  await runProgram(['thread-create', '{"id":"t","title":"Main","status":"active"}'], f.env)
+  await runProgram(
+    ['thread-create', '{"parent":null,"id":"t","title":"Main","status":"active"}'],
+    f.env,
+  )
   await runProgram([
     'patch-create',
     '{"id":"a","thread":"t","title":"First work","status":"active"}',

@@ -41,6 +41,20 @@ directory as Pi. The native tools use Pi's current session ID; do not change
 identity to make the CLI match. `/tracker` is a human-facing command; the footer
 is a compact indicator, not a substitute for reading and verifying state.
 
+## Organize tracked discussions
+
+In an active tracker, group topics by subject, not by when they came up.
+Update an existing thread for a refinement. For a distinct question, create a
+child of the subject it belongs to, or a root for an independent topic.
+Creation requires only a title and explicit `parent` (thread ID or `null` for a
+root). Use the returned ID; status defaults to `ready`. Set `parked` for
+intentionally deferred topics. Add a next action when there is one.
+
+Capturing a point does not switch focus. If discussing authentication and asked
+to note a reset email under email templates, add it under the templates thread
+without leaving authentication. Change focus only when the discussion moves.
+Reparent with a thread update if the organization changes.
+
 ## CLI from any project
 
 Resolve the absolute path of this installed `SKILL.md` from Pi's advertised skill

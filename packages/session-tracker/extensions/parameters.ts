@@ -19,7 +19,6 @@ const common = {
 }
 const threadFields = {
   ...common,
-  raisedDuring: id,
   status: Type.Union(threadSchema.shape.status.options.map(value => Type.Literal(value))),
 }
 const patchFields = {
@@ -46,10 +45,12 @@ function updateFields<T extends Record<string, TSchema>>(fields: T, required: st
 }
 const objectOptions = { additionalProperties: false }
 const threadCreate = Type.Object({
-  id,
+  ...Type.Partial(Type.Object(threadFields)).properties,
+  id: Type.Optional(id),
   title: text,
-  status: threadFields.status,
-  ...Type.Partial(Type.Omit(Type.Object(threadFields), ['title', 'status'])).properties,
+  parent: Type.Union([id, Type.Null()], {
+    description: 'Conceptual parent thread ID, or null for a root',
+  }),
 }, objectOptions)
 const patchCreate = Type.Object({
   id,

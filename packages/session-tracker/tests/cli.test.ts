@@ -35,7 +35,7 @@ test('the CLI starts without a session for help but requires environment identit
 test('a new CLI process resumes the session and cannot read another session', async () => {
   const { root, env, json } = createTestTracker('session-1')
   await json('init')
-  await json('thread-create', { id: '01', title: 'Main', status: 'active' })
+  await json('thread-create', { parent: null, id: '01', title: 'Main', status: 'active' })
   await json('focus', '01')
   const run = (session: string, ...args: string[]) =>
     spawnSync(process.execPath, [
@@ -55,8 +55,8 @@ test('a new CLI process resumes the session and cannot read another session', as
 test('focus returns to the previous thread and records the transition', async () => {
   const { root, json } = createTestTracker()
   await json('init')
-  await json('thread-create', { id: '01', title: 'Main', status: 'active' })
-  await json('thread-create', { id: '02', title: 'Detour', status: 'parked', raisedDuring: '01' })
+  await json('thread-create', { parent: null, id: '01', title: 'Main', status: 'active' })
+  await json('thread-create', { parent: null, id: '02', title: 'Detour', status: 'parked' })
   await json('focus', '01')
   expect((await json('focus', '02')).returnTo).toEqual(['01'])
   expect((await json('return')).focus).toBe('01')
@@ -72,7 +72,7 @@ test('focus returns to the previous thread and records the transition', async ()
 test('review choice is recorded without changing readiness', async () => {
   const { root, json } = createTestTracker()
   await json('init')
-  await json('thread-create', { id: '01', title: 'Main', status: 'active' })
+  await json('thread-create', { parent: null, id: '01', title: 'Main', status: 'active' })
   await json('patch-create', { id: '001', title: 'Patch', thread: '01', status: 'ready' })
   await json(
     'patch-update',
@@ -112,7 +112,7 @@ test('bad requests and missing identity cannot mutate an existing session', asyn
   ]
   for (
     const args of [
-      ['thread-create', '{"id":"bad/id","title":"X","status":"active"}'],
+      ['thread-create', '{"parent":null,"id":"bad/id","title":"X","status":"active"}'],
       ['patch-create', '{"id":"01","title":"X","thread":"missing","status":"ready"}'],
       ['focus', 'missing'],
       ['return'],
@@ -121,17 +121,22 @@ test('bad requests and missing identity cannot mutate an existing session', asyn
       ['thread-create', 'not-json'],
       ['init'],
       ['show', 'extra'],
-      ['thread-create', '{"id":"x","title":"X","status":"active"}', '--reason', '--unknown'],
       [
         'thread-create',
-        '{"id":"x","title":"X","status":"active"}',
+        '{"parent":null,"id":"x","title":"X","status":"active"}',
+        '--reason',
+        '--unknown',
+      ],
+      [
+        'thread-create',
+        '{"parent":null,"id":"x","title":"X","status":"active"}',
         '--reason',
         '--reference',
         'ref',
       ],
       [
         'thread-create',
-        '{"id":"x","title":"X","status":"active"}',
+        '{"parent":null,"id":"x","title":"X","status":"active"}',
         '--reference',
         '--reason',
         'why',
@@ -151,6 +156,7 @@ test('history captures normalized saved fields and explicit removals', async () 
   const { root, json } = createTestTracker()
   await json('init')
   await json('thread-create', {
+    parent: null,
     id: '01',
     title: '  Initial  ',
     status: 'active',
@@ -246,6 +252,7 @@ test('status reads the stored snapshot without changing it or history and show r
   const { root, env, run, json } = createTestTracker()
   await json('init')
   await json('thread-create', {
+    parent: null,
     id: 't',
     title: 'Main',
     status: 'active',
@@ -326,7 +333,13 @@ test('clear only previews and rejected confirmation cannot delete tracker or ext
   const external = join(root, 'external.md')
   writeFileSync(external, 'external')
   await json('init')
-  await json('thread-create', { id: 't', title: 'Work', status: 'active', references: [external] })
+  await json('thread-create', {
+    parent: null,
+    id: 't',
+    title: 'Work',
+    status: 'active',
+    references: [external],
+  })
   writeFileSync(join(dir, 'context.md'), 'notes', { mode: 0o600 })
   const otherEnv = { ...env, PI_SESSION_ID: 'other' }
   expect((await runProgram(['init'], otherEnv)).exitCode).toBe(0)
@@ -398,7 +411,7 @@ test('an empty session directory is incomplete, not absent, and is not mutated',
 async function reviewSession() {
   const { root, run, json: ok } = createTestTracker('review')
   await ok('init')
-  await ok('thread-create', { id: 't', title: 'Work', status: 'active' })
+  await ok('thread-create', { parent: null, id: 't', title: 'Work', status: 'active' })
   for (const id of ['01', '02']) {
     await ok('patch-create', { id, title: id, thread: 't', status: 'ready' })
   }
@@ -604,20 +617,20 @@ test('thread-create help distinguishes required fields and its example creates a
   const { run } = createTestTracker()
   await run('init')
   const { help, result } = await runHelpExample('thread-create', run)
-  expect(help).toContain('JSON required: id, title, status')
-  expect(help).toContain('raisedDuring')
+  expect(help).toContain('JSON required: title, parent')
+  expect(help).not.toContain('raisedDuring')
   expect(result.exitCode).toBe(0)
 })
 
 test('thread-update help excludes id and its example updates a thread', async () => {
   const { run, json } = createTestTracker()
   await json('init')
-  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  await json('thread-create', { parent: null, id: '01', title: 'Work', status: 'active' })
   const { help, result } = await runHelpExample('thread-update', run)
   expect(help).toContain('ID cannot be updated')
   expect(help).toContain('Fields that cannot be unset: title, status')
   expect(help).toContain(
-    'Fields that can be unset with null: parent, dependsOn, source, statusNote, next, references, raisedDuring',
+    'Fields that can be unset with null: parent, dependsOn, source, statusNote, next, references',
   )
   expect(JSON.parse(result.stdout).threads[0].status).toBe('parked')
   expect((await run('thread-update', '01', { next: null })).exitCode).toBe(0)
@@ -627,7 +640,7 @@ test('thread-update help excludes id and its example updates a thread', async ()
 test('patch-create help requires a thread and its example creates a patch', async () => {
   const { run, json } = createTestTracker()
   await json('init')
-  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  await json('thread-create', { parent: null, id: '01', title: 'Work', status: 'active' })
   const { help, result } = await runHelpExample('patch-create', run)
   expect(help).toContain('JSON required: id, title, thread, status')
   expect(help).toContain('Review handoffs must be changed with review-set or review-complete')
@@ -637,7 +650,7 @@ test('patch-create help requires a thread and its example creates a patch', asyn
 test('patch-update help lists current statuses and its example works', async () => {
   const { run, json } = createTestTracker()
   await json('init')
-  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  await json('thread-create', { parent: null, id: '01', title: 'Work', status: 'active' })
   await json('patch-create', { id: '02', title: 'Patch', thread: '01', status: 'ready' })
   const { help, result } = await runHelpExample('patch-update', run)
   expect(help).toContain(
@@ -654,7 +667,7 @@ test('patch-update help lists current statuses and its example works', async () 
 test('review-set help distinguishes blocked and open payloads and its example records a blocker', async () => {
   const { run, json } = createTestTracker()
   await json('init')
-  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  await json('thread-create', { parent: null, id: '01', title: 'Work', status: 'active' })
   await json('patch-create', { id: '02', title: 'Patch', thread: '01', status: 'ready' })
   const { help, result } = await runHelpExample('review-set', run)
   expect(help).toContain('optional revision, window, humanAction')
@@ -665,7 +678,7 @@ test('review-set help distinguishes blocked and open payloads and its example re
 test('review-complete help describes matching identity and its example records an outcome', async () => {
   const { run, json } = createTestTracker()
   await json('init')
-  await json('thread-create', { id: '01', title: 'Work', status: 'active' })
+  await json('thread-create', { parent: null, id: '01', title: 'Work', status: 'active' })
   await json('patch-create', { id: '02', title: 'Patch', thread: '01', status: 'ready' })
   const opened = await json('review-set', '02', {
     state: 'open',
@@ -686,4 +699,30 @@ test('review-complete help describes matching identity and its example records a
   expect(help).toContain('must match the open review')
   expect(help).toContain('outcome: approved, changes-requested, commented')
   expect(JSON.parse(result.stdout).patches[0].review.outcome).toBe('approved')
+})
+
+test('thread placement is mandatory and generated IDs avoid patches and existing threads', async () => {
+  const { json, run } = createTestTracker()
+  await json('init')
+  await json('thread-create', { id: 't2', title: 'Root', parent: null })
+  await json('patch-create', { id: 't3', title: 'Change', thread: 't2', status: 'ready' })
+  const before = await json('show')
+  for (
+    const data of [
+      { id: 'a', title: 'A', status: 'active' },
+      { title: 'B', parent: 'missing' },
+      { title: 'C', parent: null, raisedDuring: 't2' },
+    ]
+  ) expect((await run('thread-create', data)).exitCode).not.toBe(0)
+  expect((await run('thread-update', 't2', { raisedDuring: null })).exitCode).not.toBe(0)
+  expect(await json('show')).toEqual(before)
+  const { threads } = await json('thread-create', { title: 'Child', parent: 't2' })
+  expect(threads[1]).toMatchObject({
+    id: expect.any(String),
+    title: 'Child',
+    parent: 't2',
+    status: 'ready',
+  })
+  expect(['t2', 't3']).not.toContain(threads[1].id)
+  expect((await run('thread-update', 't2', { parent: threads[1].id })).exitCode).not.toBe(0)
 })

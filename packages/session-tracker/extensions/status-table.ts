@@ -4,6 +4,7 @@ import { statusColors, type statusReport, waitingForHuman } from '../report.js'
 
 type Report = ReturnType<typeof statusReport>
 type Patch = Report['patches'][number]
+type Thread = Report['threads'][number]
 type Color = 'accent' | 'warning' | 'success' | 'error' | 'muted' | 'text'
 
 /* Treat every control character as data, never as terminal instructions. */
@@ -57,6 +58,7 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
   add('Patches: a focused, independently reviewable unit within a thread.')
   add("If you're switching what you're working toward, it's probably a thread.", 'accent', true)
   add("If you're breaking down how to accomplish it, it's probably a patch.", 'accent', true)
+  add('Threads form a tree by parent; the focused thread is outlined and shows its next action.')
   add('In a patch row, ● 001-018 means patch 001 belongs to thread 018.')
   heading('Status (threads and patches)')
   const statuses = [
@@ -183,6 +185,103 @@ function details(
   }
 }
 
+const threadMarks: Record<Thread['status'], string> = {
+  ready: '○',
+  active: '●',
+  waiting: '◷',
+  blocked: '×',
+  parked: '◌',
+  done: '✓',
+}
+
+/* Keep ancestors of visible work, even when those ancestors are completed. */
+function visibleThreads(records: Thread[], hideDone: boolean): Thread[] {
+  if (!hideDone) return records
+  const byId = new Map(records.map(record => [record.id, record]))
+  const keep = new Set(records.filter(record => record.status !== 'done').map(record => record.id))
+  for (const id of [...keep]) {
+    let parent = byId.get(id)?.parent
+    const visited = new Set<string>()
+    while (parent && !visited.has(parent)) {
+      visited.add(parent)
+      const ancestor = byId.get(parent)
+      if (!ancestor) break
+      keep.add(parent)
+      parent = ancestor.parent
+    }
+  }
+  return records.filter(record => keep.has(record.id))
+}
+
+function threadTree(
+  records: Thread[],
+  focus: string | null,
+  width: number,
+  theme: Theme,
+  full: boolean,
+  blockers?: ReadonlyMap<string, string[]>,
+): string[] {
+  const byId = new Map(records.map(record => [record.id, record]))
+  const children = new Map<string, Thread[]>()
+  for (const record of records) {
+    if (record.parent && byId.has(record.parent)) {
+      const siblings = children.get(record.parent) ?? []
+      siblings.push(record)
+      children.set(record.parent, siblings)
+    }
+  }
+  const seen = new Set<string>()
+  const muted = (text: string) => theme.fg('muted', text)
+  const accent = (text: string) => theme.fg('accent', text)
+  function branch(record: Thread, space: number): string[] {
+    if (seen.has(record.id)) return []
+    seen.add(record.id)
+    const descendants = (children.get(record.id) ?? []).filter(child => !seen.has(child.id))
+    const current = record.id === focus
+    const card = current && space > 12
+    const inner = space - (card ? 4 : 0)
+    const marker = theme.fg(statusColors[record.status], threadMarks[record.status])
+    const text = full ? `${safe(record.id)} ${safe(record.title)}` : safe(record.title)
+    const title = current
+      ? accent(theme.bold(text))
+      : record.status === 'done'
+      ? muted(text)
+      : theme.fg('text', text)
+    const blockedBy = record.status === 'blocked' ? blockers?.get(record.id) : undefined
+    const suffix = blockedBy?.length ? ` (${blockedBy.map(safe).join(', ')})` : ''
+    const rows = wrapped(`${marker} ${title}${suffix}`, inner)
+    if (current && record.next) {
+      const indent = descendants.length ? 5 : 2
+      const prefix = inner > indent ? muted(`│${' '.repeat(indent - 1)}`) : ''
+      const available = inner - visibleWidth(prefix)
+      rows.push(...wrapped(safe(record.next), available).map(part => prefix + muted(part)))
+    }
+    descendants.forEach((child, index) => {
+      const last = index === descendants.length - 1
+      // At extreme depths, stop adding indentation rather than exceeding the width.
+      const nested = inner > 6
+      const head = nested ? muted(last ? '└─ ' : '├─ ') : ''
+      const tail = nested ? muted(last ? '   ' : '│  ') : ''
+      branch(child, inner - (nested ? 3 : 0)).forEach((row, i) => {
+        rows.push((i ? tail : head) + row)
+      })
+    })
+    if (!card) return rows
+    const [heading = '', ...body] = rows
+    return [
+      accent('╭ ') + heading
+      + accent(` ${'─'.repeat(Math.max(0, inner - visibleWidth(heading)))}╮`),
+      ...body.map(row =>
+        accent('│ ') + row + ' '.repeat(Math.max(0, inner - visibleWidth(row))) + accent(' │')
+      ),
+      accent(`╰${'─'.repeat(space - 2)}╯`),
+    ]
+  }
+  const roots = records.filter(record => !record.parent || !byId.has(record.parent))
+  // Defensive fallback for malformed cyclic input: display every record once.
+  return [...roots, ...records].flatMap(record => branch(record, width))
+}
+
 function section(
   lines: string[],
   title: string,
@@ -191,6 +290,7 @@ function section(
   width: number,
   theme: Theme,
   full: boolean,
+  threadOptions?: { focus: string | null; blockers?: ReadonlyMap<string, string[]> },
 ): void {
   lines.push('')
   line(lines, title, width, theme, 'accent', true)
@@ -205,7 +305,18 @@ function section(
   }
   const patches = title === 'Patches'
   const idWidth = patches ? Math.max(9, ...rows.map(row => visibleWidth(row.values.id))) : 4
-  if (width >= Math.max(44, idWidth + 35)) {
+  if (threadOptions) {
+    lines.push(
+      ...threadTree(
+        records as Thread[],
+        threadOptions.focus,
+        width,
+        theme,
+        full,
+        threadOptions.blockers,
+      ),
+    )
+  } else if (width >= Math.max(44, idWidth + 35)) {
     const fixed = idWidth + 14
     const count = 4
     const remaining = width - (count * 3 + 1) - fixed
@@ -241,7 +352,7 @@ function section(
       const fields = Object.entries(record).filter(([key]) =>
         !['id', 'title', 'status', 'next', 'reviewMode'].includes(key)
       )
-      if (patch || fields.length) {
+      if (patch || fields.length || record.next !== undefined) {
         line(lines, `Details: ${safe(String(record.id))}`, width, theme, 'accent')
       }
       if (patch) {
@@ -254,6 +365,7 @@ function section(
           theme,
         )
       }
+      if (!patch && record.next !== undefined) details(lines, record.next, 'Next', width, theme)
       for (const [key, value] of fields) details(lines, value, fieldLabel(key), width, theme)
       if (patch && !patch.review) details(lines, 'none', 'Review preparation', width, theme)
       if (patch && !patch.dependsOn) details(lines, [], 'Prerequisites', width, theme)
@@ -343,8 +455,21 @@ export function renderStatusTable(
   for (
     const [title, records] of [['Threads', report.threads], ['Patches', report.patches]] as const
   ) {
-    const visible = options.hideDone ? records.filter(record => record.status !== 'done') : records
-    section(lines, title, toRows(visible), visible, width, theme, full)
+    const visible = title === 'Threads'
+      ? visibleThreads(records as Thread[], !!options.hideDone)
+      : options.hideDone
+      ? records.filter(record => record.status !== 'done')
+      : records
+    section(
+      lines,
+      title,
+      toRows(visible),
+      visible,
+      width,
+      theme,
+      full,
+      title === 'Threads' ? { focus: report.focus, blockers: options.blockers } : undefined,
+    )
     if (options.hideDone) {
       line(
         lines,

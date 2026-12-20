@@ -94,7 +94,7 @@ Status views: full shows all patches; actionable shows ready patches in non-park
     Attention shows waiting patches with needsHuman true, open handoffs, and blocked
     handoffs only when humanAction is present. Review mode alone is not a handoff or approval.
 Examples:
-    session-tracker thread-create '{"id":"01","title":"Work","status":"active"}' --reason 'Start work'
+    session-tracker thread-create '{"id":"01","title":"Work","parent":null,"status":"active"}' --reason 'Start work'
     session-tracker status --view actionable --json
     session-tracker review-set 01 '{"state":"blocked","worktree":"/repo","branch":"feature","checks":"pending","next":"Ask permission","reason":"Index locked","humanAction":"Allow staging"}'
     session-tracker review-set 01 '{"state":"open","worktree":"/repo","branch":"feature","revision":"<full-sha>","window":"session:1 review-name","tuicrPath":"/absolute/review.json","checks":"tests passed","next":"Await feedback"}'
