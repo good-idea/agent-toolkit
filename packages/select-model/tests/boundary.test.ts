@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TSchema } from 'typebox'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import extension from '../extensions/list-available-models.js'
+import extension from '../src/list-available-models.js'
 
 type Tool = ToolDefinition<TSchema, unknown, unknown>
 let dir: string

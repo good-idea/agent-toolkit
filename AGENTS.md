@@ -4,7 +4,7 @@ Before starting work, orient yourself:
 
 1. Read the relevant `TASK.md` in `docs/tasks/<NNN-name>/`
 2. Read `CONTRIBUTING.md` for code style and commit conventions
-3. Use `skills/` for task execution and orchestration, and `packages/select-model/skills/` for model selection
+3. Use package-owned skills for task execution and orchestration, and `packages/select-model/skills/` for model selection
 
 ## Skills
 
@@ -16,11 +16,11 @@ not change the current repository or worktree boundaries for project work.
 
 The key starting points:
 
-- **Planning task scope** → `skills/plan-task/SKILL.md`
-- **Starting a task** → `skills/execute-task/SKILL.md`
-- **Large / parallel task** → `skills/orchestrate/SKILL.md`
-- **Closing an approved task** → `skills/task/SKILL.md`
-- **Full task lifecycle** → `skills/task/SKILL.md`
+- **Planning task scope** → `packages/task/skills/plan-task/SKILL.md`
+- **Starting a task** → `packages/task/skills/execute-task/SKILL.md`
+- **Large / parallel task** → `packages/orchestrate/skills/orchestrate/SKILL.md`
+- **Closing an approved task** → `packages/task/skills/task/SKILL.md`
+- **Full task lifecycle** → `packages/task/skills/task/SKILL.md`
 
 ## CodeMode and classifiers
 

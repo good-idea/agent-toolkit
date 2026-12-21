@@ -2,4 +2,15 @@
 
 Repository-maintenance scripts are grouped by workflow:
 
-- [Task scripts](./tasks/README.md) — task creation, updates, validation, and listing (`pnpm task:*`).
+- [Task scripts](../packages/task/docs/cli.md) — task creation, updates, validation, and listing (`pnpm task:*`).
+- [Task authoring](../packages/task/docs/TASKS.md) — task bodies, subtasks, and postmortems.
+
+Install dependencies with `pnpm install`. Standard checks are `pnpm type-check`,
+`pnpm lint`, and `pnpm test`; see [setup](../README.md#setup) for the pinned
+workflow and CI checks.
+
+Some utilities do not have a pnpm alias. For example:
+
+```bash
+bash scripts/get_service_port.sh dev
+```

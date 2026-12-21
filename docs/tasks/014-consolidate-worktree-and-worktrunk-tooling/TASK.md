@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-11-26"
 updated: "2026-11-26"
+scope: "worktrees"
 ---
 
 # Consolidate worktree and Worktrunk tooling

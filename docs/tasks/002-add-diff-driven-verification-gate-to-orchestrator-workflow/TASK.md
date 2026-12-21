@@ -8,6 +8,7 @@ estimate: null
 milestone: '001-verification-and-decision-tooling'
 created: '2026-09-17'
 updated: '2026-09-17'
+scope: "orchestrate"
 ---
 
 # Add diff-driven verification gate to orchestrator workflow

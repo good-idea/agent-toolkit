@@ -17,8 +17,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Snapshot } from '../model.js'
-import { createSessionStore } from '../store.js'
+import type { Snapshot } from '../src/model.js'
+import { createSessionStore } from '../src/store.js'
 
 const timerGate = vi.hoisted(() => ({ wait: undefined as (() => Promise<void>) | undefined }))
 vi.mock('node:timers/promises', async importOriginal => {

@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent'
-import { isLabel, readGenericWindow, renameIfUnchanged } from './tmux.js'
+import { isLabel, readGenericWindow, renameIfUnchanged } from '../src/tmux.js'
 
 const maxAttempts = 3
 const inferenceTimeout = 10_000

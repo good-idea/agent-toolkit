@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import registerTrackerCommand from '../extensions/command.js'
-import { runProgram } from '../program.js'
+import { runProgram } from '../src/program.js'
 
 const directories: string[] = []
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR

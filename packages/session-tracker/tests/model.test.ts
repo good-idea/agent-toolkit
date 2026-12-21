@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseSnapshot } from '../model.js'
+import { parseSnapshot } from '../src/model.js'
 
 function snapshot() {
   return {

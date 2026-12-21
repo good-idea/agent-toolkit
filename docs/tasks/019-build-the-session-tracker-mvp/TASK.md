@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-12-16"
 updated: "2026-12-20"
+scope: "session-tracker"
 ---
 
 # Build the Session Tracker MVP

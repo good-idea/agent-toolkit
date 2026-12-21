@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-11-02"
 updated: "2026-11-02"
+scope: "context-md"
 ---
 
 # Build and evaluate hierarchical CONTEXT.md guidance and Pi extension

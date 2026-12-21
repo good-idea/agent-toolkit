@@ -1,5 +1,5 @@
 import { type TSchema, Type } from 'typebox'
-import { completedReview, patchSchema, threadSchema } from '../schema.js'
+import { completedReview, patchSchema, threadSchema } from '../src/schema.js'
 
 const id = Type.String({
   pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$',

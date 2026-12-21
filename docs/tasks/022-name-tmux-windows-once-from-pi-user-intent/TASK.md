@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-12-20"
 updated: "2026-12-20"
+scope: "pi-tmux-name"
 ---
 
 # Name tmux windows once from Pi user intent

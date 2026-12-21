@@ -13,7 +13,7 @@ import {
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
-import { runProgram } from '../program.js'
+import { runProgram } from '../src/program.js'
 import { createTestTracker } from './cli-harness.js'
 
 test('the CLI starts without a session for help but requires environment identity for commands', () => {

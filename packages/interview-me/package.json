@@ -1,0 +1,13 @@
+{
+  "name": "@good-idea/interview-me",
+  "private": true,
+  "keywords": [
+    "pi-package"
+  ],
+  "type": "module",
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}

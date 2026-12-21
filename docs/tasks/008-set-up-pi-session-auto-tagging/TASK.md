@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: '2026-09-17'
 updated: '2026-10-05'
+scope: "session-tags"
 ---
 
 # Set up Pi session auto-tagging

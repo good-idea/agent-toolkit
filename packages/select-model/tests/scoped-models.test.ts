@@ -8,8 +8,8 @@ import type {
 } from '@earendil-works/pi-coding-agent'
 import type { TSchema } from 'typebox'
 import { describe, expect, it } from 'vitest'
-import listAvailableModels, { scopedModelIds } from '../extensions/list-available-models.js'
-import subagentModelGuard from '../extensions/subagent-model-guard.js'
+import listAvailableModels, { scopedModelIds } from '../src/list-available-models.js'
+import subagentModelGuard from '../src/subagent-model-guard.js'
 
 // These extensions only read provider/id at the registry boundary. Keep the
 // available array live so credential changes do not require a new context.

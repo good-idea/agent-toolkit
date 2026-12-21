@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-12-16"
 updated: "2026-12-16"
+scope: "sidebar"
 ---
 
 # Create a sidebar conversation Pi extension

@@ -1,6 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent'
-import { createActivity, parseMode } from './activity.js'
-import { createSender, type DeliveryIssue } from './sender.js'
+import { createActivity, parseMode } from '../src/activity.js'
+import { createSender, type DeliveryIssue } from '../src/sender.js'
 
 const messages: Record<DeliveryIssue, string> = {
   'missing-cli': 'wakatime-cli not found. Install it on PATH or in the WakaTime home directory.',

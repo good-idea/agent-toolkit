@@ -1,4 +1,4 @@
-import { runProgram } from './program.js'
+import { runProgram } from './src/program.js'
 
 /* Keep process I/O at the executable boundary. */
 const result = await runProgram(process.argv.slice(2), process.env)

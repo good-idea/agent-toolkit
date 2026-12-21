@@ -1,0 +1,13 @@
+{
+  "name": "@good-idea/how-i-built-it",
+  "private": true,
+  "keywords": [
+    "pi-package"
+  ],
+  "type": "module",
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}

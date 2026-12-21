@@ -6,12 +6,12 @@
   ],
   "type": "module",
   "scripts": {
-    "task:create": "tsx ./scripts/tasks/create-task.ts",
-    "task:list": "tsx ./scripts/tasks/list-tasks.ts",
-    "task:update": "tsx ./scripts/tasks/update-task.ts",
-    "task:validate": "tsx ./scripts/tasks/validate-task.ts",
-    "task:validate-all": "tsx ./scripts/tasks/validate-all.ts",
-    "task:fix-order": "tsx ./scripts/tasks/fix-order.ts",
+    "task:create": "tsx ./packages/task/scripts/create-task.ts",
+    "task:list": "tsx ./packages/task/scripts/list-tasks.ts",
+    "task:update": "tsx ./packages/task/scripts/update-task.ts",
+    "task:validate": "tsx ./packages/task/scripts/validate-task.ts",
+    "task:validate-all": "tsx ./packages/task/scripts/validate-all.ts",
+    "task:fix-order": "tsx ./packages/task/scripts/fix-order.ts",
     "test": "vitest run",
     "test:all": "pnpm test",
     "type-check": "tsc --noEmit && tsc -p tsconfig.session-tags.json && tsc -p tsconfig.scoped-models.json",
@@ -19,7 +19,11 @@
     "format": "dprint fmt && node scripts/tooling/shell.mjs format",
     "format:check": "dprint check && node scripts/tooling/shell.mjs format-check",
     "lint:fix": "biome lint --write .",
-    "hooks:install": "node scripts/tooling/install-hooks.mjs"
+    "hooks:install": "node scripts/tooling/install-hooks.mjs",
+    "pi:generate": "node scripts/tooling/pi-manifest.mjs",
+    "pi:check": "node scripts/tooling/pi-manifest.mjs --check",
+    "task:scopes:generate": "tsx scripts/tooling/task-scopes.ts",
+    "task:scopes:check": "tsx scripts/tooling/task-scopes.ts --check"
   },
   "dependencies": {
     "commander": "15.1.0",
@@ -29,6 +33,7 @@
     "@biomejs/biome": "2.6.4",
     "@commitlint/cli": "21.2.4",
     "@earendil-works/pi-coding-agent": "1.0.0",
+    "@earendil-works/pi-tui": "1.0.0",
     "@types/node": "^22.0.0",
     "@types/proper-lockfile": "4.1.4",
     "lefthook": "2.2.2",
@@ -45,19 +50,30 @@
   "packageManager": "pnpm@10.29.3",
   "pi": {
     "skills": [
-      "./skills",
+      "./packages/how-i-built-it/skills",
+      "./packages/interview-me/skills",
+      "./packages/orchestrate/skills",
+      "./packages/review/skills",
       "./packages/select-model/skills",
-      "./packages/session-tracker/skills"
+      "./packages/session-tracker/skills",
+      "./packages/shareable-pi-config/skills",
+      "./packages/task/skills",
+      "./packages/writing-for-agents/skills",
+      "./packages/writing-good-tests/skills"
     ],
     "prompts": [
-      "./prompts"
+      "./packages/clarify/prompts"
     ],
     "extensions": [
-      "./extensions",
-      "./packages/select-model/extensions/index.ts",
-      "./packages/session-tracker/extensions/index.ts",
+      "./packages/goal/extensions/index.ts",
+      "./packages/pi-tmux-name/extensions/index.ts",
       "./packages/pi-wakatime/extensions/index.ts",
-      "./packages/pi-tmux-name/extensions/index.ts"
+      "./packages/select-model/extensions/index.ts",
+      "./packages/session-info/extensions/index.ts",
+      "./packages/session-tags/extensions/index.ts",
+      "./packages/session-tracker/extensions/index.ts",
+      "./packages/tmux-theme/extensions/index.ts",
+      "./packages/usage/extensions/index.ts"
     ]
   }
 }

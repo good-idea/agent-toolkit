@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { Heartbeat } from '../extensions/activity.js'
-import { createSender, type DeliveryIssue, heartbeatArgs } from '../extensions/sender.js'
+import type { Heartbeat } from '../src/activity.js'
+import { createSender, type DeliveryIssue, heartbeatArgs } from '../src/sender.js'
 
 const cwd = path.resolve('fixture with spaces', 'subdir')
 const human: Heartbeat = { cwd, label: 'human', time: 1_800_000_000_125 }

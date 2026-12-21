@@ -1,0 +1,14 @@
+{
+  "packagesDir": "packages",
+  "planned": [
+    "audit-sessions",
+    "audit-toolkit",
+    "context-md",
+    "postmortem",
+    "sandbox",
+    "session-notepad",
+    "sidebar",
+    "worktrees"
+  ],
+  "retired": []
+}

@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import type { Snapshot } from '../schema.js'
+import type { Snapshot } from '../src/schema.js'
 
 const exec = promisify(execFile)
 type Review = Extract<

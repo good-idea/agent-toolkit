@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { applyCommand } from '../commands.js'
-import type { Snapshot } from '../model.js'
-import { statusReport } from '../report.js'
+import { applyCommand } from '../src/commands.js'
+import type { Snapshot } from '../src/model.js'
+import { statusReport } from '../src/report.js'
 
 const base: Snapshot = {
   version: 1,

@@ -1,0 +1,13 @@
+{
+  "name": "@good-idea/shareable-pi-config",
+  "private": true,
+  "keywords": [
+    "pi-package"
+  ],
+  "type": "module",
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}

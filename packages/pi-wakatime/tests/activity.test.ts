@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createActivity, type Heartbeat, type Mode, parseMode } from '../extensions/activity.js'
+import { createActivity, type Heartbeat, type Mode, parseMode } from '../src/activity.js'
 
 function start(cwd = '/projects/worktree', mode: Mode = 'auto') {
   let elapsed = 0

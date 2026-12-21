@@ -6,7 +6,7 @@ import type {
 import { Value } from 'typebox/value'
 import { afterEach, expect, test, vi } from 'vitest'
 import registerTrackerTools from '../extensions/tools.js'
-import { runProgram } from '../program.js'
+import { runProgram } from '../src/program.js'
 import { createTestTracker } from './cli-harness.js'
 
 afterEach(() => vi.unstubAllEnvs())

@@ -1,0 +1,13 @@
+{
+  "name": "@good-idea/clarify",
+  "private": true,
+  "keywords": [
+    "pi-package"
+  ],
+  "type": "module",
+  "pi": {
+    "prompts": [
+      "./prompts"
+    ]
+  }
+}

@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-09-17"
 updated: "2026-09-17"
+scope: "audit-sessions"
 ---
 
 # Pi skill for auditing session groups for workflow improvements

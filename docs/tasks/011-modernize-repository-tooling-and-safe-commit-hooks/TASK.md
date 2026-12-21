@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-10-31"
 updated: "2026-10-31"
+scope: "repo"
 ---
 
 # Modernize repository tooling and safe commit hooks

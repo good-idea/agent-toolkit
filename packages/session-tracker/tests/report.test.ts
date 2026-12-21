@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { parseSnapshot, type Snapshot } from '../model.js'
-import { statusDisplay, statusMarkdown, statusReport } from '../report.js'
+import { parseSnapshot, type Snapshot } from '../src/model.js'
+import { statusDisplay, statusMarkdown, statusReport } from '../src/report.js'
 
 const snapshot = parseSnapshot({
   version: 1,

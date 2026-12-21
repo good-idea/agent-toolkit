@@ -1,6 +1,6 @@
 import type { Theme } from '@earendil-works/pi-coding-agent'
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui'
-import { statusColors, type statusReport, waitingForHuman } from '../report.js'
+import { statusColors, type statusReport, waitingForHuman } from '../src/report.js'
 
 type Report = ReturnType<typeof statusReport>
 type Patch = Report['patches'][number]

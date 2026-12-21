@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { refreshFooter, stopFooter, trackerEnv } from '../extensions/context.js'
 import registerSessionTracker from '../extensions/index.js'
-import { parseSnapshot } from '../model.js'
-import { runProgram } from '../program.js'
-import { createSessionStore } from '../store.js'
+import { parseSnapshot } from '../src/model.js'
+import { runProgram } from '../src/program.js'
+import { createSessionStore } from '../src/store.js'
 
 const directories: string[] = []
 

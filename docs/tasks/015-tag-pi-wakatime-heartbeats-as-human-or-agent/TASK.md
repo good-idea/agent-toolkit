@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-12-11"
 updated: "2026-12-16"
+scope: "pi-wakatime"
 ---
 
 # Tag Pi WakaTime heartbeats as human or agent

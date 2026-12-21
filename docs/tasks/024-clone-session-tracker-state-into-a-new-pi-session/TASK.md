@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-12-20"
 updated: "2026-12-20"
+scope: "session-tracker"
 ---
 
 # Clone Session Tracker state into a new Pi session

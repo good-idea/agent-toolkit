@@ -5,9 +5,9 @@ import {
 } from '@earendil-works/pi-coding-agent'
 import { Type } from 'typebox'
 import { z } from 'zod'
-import { executeTracker, type TrackerOperation } from '../app.js'
-import { patchSchema, threadSchema } from '../schema.js'
-import { resolveSession } from '../session.js'
+import { executeTracker, type TrackerOperation } from '../src/app.js'
+import { patchSchema, threadSchema } from '../src/schema.js'
+import { resolveSession } from '../src/session.js'
 import { refreshFooter, trackerEnv } from './context.js'
 import { parameters } from './parameters.js'
 

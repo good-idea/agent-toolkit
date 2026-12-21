@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-11-25"
 updated: "2026-11-26"
+scope: "session-notepad"
 ---
 
 # Create a simple session-notepad Pi extension

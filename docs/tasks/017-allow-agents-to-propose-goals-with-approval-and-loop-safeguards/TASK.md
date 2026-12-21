@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-12-16"
 updated: "2026-12-16"
+scope: "goal"
 ---
 
 # Allow agents to propose goals with approval and loop safeguards

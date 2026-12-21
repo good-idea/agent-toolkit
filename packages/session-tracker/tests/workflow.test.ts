@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { parseSnapshot } from '../model.js'
-import { createSessionStore } from '../store.js'
+import { parseSnapshot } from '../src/model.js'
+import { createSessionStore } from '../src/store.js'
 import { createTestTracker } from './cli-harness.js'
 
 async function statusSession(patches: object[]) {

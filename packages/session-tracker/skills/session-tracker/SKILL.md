@@ -5,6 +5,8 @@ description: Track focused patches, including research or discovery, as primary 
 
 # Session tracking and recovery
 
+**Companion skills:** Load each named skill from its Pi-advertised absolute `SKILL.md` location, not from this project or a sibling package. If a required companion is not advertised, ask the user to install or enable it and reload Pi; stop the dependent step rather than guessing a path. Resolve bundled references relative to the loaded skill directory.
+
 This reference is for the primary orchestrator coordinating individually tracked
 patches. The tracker is a local aid, not a dispatcher or a source of permission.
 Squire workers have independent Pi session IDs. They report results to the
@@ -63,7 +65,7 @@ Reparent with a thread update if the organization changes.
 ## CLI from any project
 
 Resolve the absolute path of this installed `SKILL.md` from Pi's advertised skill
-location. Its directory is `.../packages/session-tracker/skills/session-tracker`;
+location. Its directory is the advertised skill directory;
 the package directory is **two directories up** from that skill directory.
 Substitute that absolute package directory below (not the current project, and
 not an assumed `TOOLKIT` variable). Use the existing `PI_SESSION_ID` and
@@ -118,7 +120,7 @@ Maintain the tracker at these checkpoints, not on every conversational turn:
 - **Before dispatch:** mark each affected patch `active` for investigation,
   implementation or review. Put useful work details in `next`; reconcile it with
   the thread's next action and record boundaries and dependencies.
-- **On verified worker launch:** record the returned `worker: {delegationId, sessionId}` for the assigned implementer on the patch (or discovery worker for a research patch); keep reviewer identities separately after verifying the full session ID, assignment and checkout. Do not overwrite it for a reviewer or fork absent an explicit ownership change. Recover through delegation status before retrying or changing this association; see [orchestrate](../../../../skills/orchestrate/SKILL.md#launch-and-follow-up).
+- **On verified worker launch:** record the returned `worker: {delegationId, sessionId}` for the assigned implementer on the patch (or discovery worker for a research patch); keep reviewer identities separately after verifying the full session ID, assignment and checkout. Do not overwrite it for a reviewer or fork absent an explicit ownership change. Recover through delegation status before retrying or changing this association; see orchestrate.
 - **For a direct question:** set the patch to `waiting` with `needsHuman: true` and
   put the question or decision in `next`. Waiting for an external event alone does
   not require human attention; `needsHuman` clears on leaving `waiting`.
@@ -140,10 +142,10 @@ Continue other independent, permitted runnable work within the agreed
 boundaries. A changed diff needs fresh review; an agent review does not
 constitute human approval.
 
-For a human handoff, follow [request-user-review](../../../../skills/request-user-review/SKILL.md)
+For a human handoff, follow request-user-review
 only when its prerequisites and permissions are met. For working-tree reviews follow the review skill’s patch-update instructions. For a verified pinned Lumiere handoff use `review-set` with the patch ID, absolute worktree, branch, full `base..tip` revision, checks, next action, window, and `lumiere: {target, windowId, paneId}` for the verified viewer. The target is `commit:<full-tip-sha>`; window and pane IDs are `@N` and `%N`. Capture the generated handoff ID. Complete only with the exact handoff ID, revision and Lumiere object and an evidenced outcome. For legacy Tuicr use its matching absolute `tuicrPath` instead. Never invent an identity or approval. The tracker does not manage
 branch integration or grant merge permission.
 
 For CLI commands and a reproducible scratch walkthrough, see the
-[session tracker guide](../../../../docs/SESSION-TRACKER.md). The CLI operates on
+[session tracker guide](../../docs/SESSION-TRACKER.md). The CLI operates on
 the current session only; consult `--help` for the current interface.

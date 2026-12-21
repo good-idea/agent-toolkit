@@ -20,6 +20,10 @@ lint:
 type-check:
     pnpm type-check
 
+pi-check:
+    pnpm pi:check
+    pnpm task:scopes:check
+
 test:
     pnpm test
 
@@ -27,4 +31,4 @@ secrets:
     gitleaks git --redact --no-banner
 
 # Same non-mutating checks used in GitHub Actions.
-ci: format-check lint type-check test secrets
+ci: format-check lint type-check pi-check test secrets

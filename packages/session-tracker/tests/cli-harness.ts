@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished } from 'vitest'
-import { runProgram } from '../program.js'
+import { runProgram } from '../src/program.js'
 
 type Arg = string | object
 

@@ -1,4 +1,4 @@
-import { createSessionStore } from '../store.js'
+import { createSessionStore } from '../src/store.js'
 
 const store = createSessionStore(process.argv[2], 's')
 await store.update(async snapshot => {

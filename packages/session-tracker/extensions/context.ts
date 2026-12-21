@@ -2,10 +2,10 @@ import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import { lstat } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { isAbsolute, join } from 'node:path'
-import type { Snapshot } from '../model.js'
-import { statusColors } from '../report.js'
-import { resolveSession } from '../session.js'
-import { createSessionStore } from '../store.js'
+import type { Snapshot } from '../src/model.js'
+import { statusColors } from '../src/report.js'
+import { resolveSession } from '../src/session.js'
+import { createSessionStore } from '../src/store.js'
 
 let latestRefresh = 0
 let timer: ReturnType<typeof setInterval> | undefined

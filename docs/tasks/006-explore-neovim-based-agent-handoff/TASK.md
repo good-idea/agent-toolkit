@@ -8,6 +8,7 @@ estimate: null
 milestone: null
 created: "2026-09-17"
 updated: "2026-11-11"
+scope: "review"
 ---
 
 # Explore Neovim-Based Agent Handoff

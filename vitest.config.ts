@@ -6,7 +6,7 @@ export default defineConfig({
       {
         test: {
           name: 'goal',
-          include: ['extensions/tests/goal.test.ts'],
+          include: ['packages/goal/tests/goal.test.ts'],
         },
       },
       {
@@ -18,7 +18,7 @@ export default defineConfig({
       {
         test: {
           name: 'session-tags',
-          include: ['extensions/session-tags/tests/**/*.test.ts'],
+          include: ['packages/session-tags/tests/**/*.test.ts'],
         },
       },
       {
@@ -42,7 +42,7 @@ export default defineConfig({
       {
         test: {
           name: 'tasks',
-          include: ['scripts/tasks/**/*.test.ts', 'scripts/tooling/**/*.test.ts'],
+          include: ['packages/task/tests/**/*.test.ts', 'scripts/tooling/**/*.test.ts'],
         },
       },
     ],

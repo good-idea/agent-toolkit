@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { executeTracker } from '../app.js'
+import { executeTracker } from '../src/app.js'
 
 test('shared operations persist mutations and return unformatted snapshots and reports', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'tracker-app-'))

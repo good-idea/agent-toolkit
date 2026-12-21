@@ -2,8 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { statusReport } from '../report.js'
-import { createSessionStore } from '../store.js'
+import { statusReport } from '../src/report.js'
+import { createSessionStore } from '../src/store.js'
 
 const roots: string[] = []
 

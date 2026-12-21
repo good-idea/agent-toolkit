@@ -6,15 +6,22 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
   "include": [
     "scripts/**/*.ts",
-    "extensions/goal.ts",
-    "extensions/tests/goal.test.ts",
+    "packages/goal/extensions/index.ts",
+    "packages/goal/tests/goal.test.ts",
     "packages/pi-wakatime/**/*.ts",
     "packages/pi-tmux-name/**/*.ts",
-    "packages/session-tracker/**/*.ts"
+    "packages/session-tracker/**/*.ts",
+    "packages/task/**/*.ts",
+    "packages/session-info/**/*.ts",
+    "packages/tmux-theme/**/*.ts",
+    "packages/usage/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules"
+  ]
 }

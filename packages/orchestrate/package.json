@@ -1,0 +1,13 @@
+{
+  "name": "@good-idea/orchestrate",
+  "private": true,
+  "keywords": [
+    "pi-package"
+  ],
+  "type": "module",
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}
