@@ -3,12 +3,12 @@ id: "023"
 title: "Reorganize toolkit by capability"
 slug: "reorganize-toolkit-by-capability"
 type: "refactor"
-status: "in-progress"
+status: "completed"
 estimate: null
 milestone: null
-created: "2026-12-20"
-updated: "2026-12-20"
 scope: "repo"
+created: "2026-12-20"
+updated: "2026-12-21"
 ---
 
 # Reorganize toolkit by capability
