@@ -3,7 +3,7 @@ id: "025"
 title: "Extract the Session Tracker application"
 slug: "extract-the-session-tracker-application"
 type: "refactor"
-status: "open"
+status: "in-progress"
 estimate: null
 milestone: "002-session-tracker-v1"
 scope: "session-tracker"
