@@ -112,32 +112,32 @@ it('renders filtered TUI status and keeps full detail independent of the view', 
     '{"parent":null,"id":"t","title":"Main thread","status":"active"}',
   ], f.env)
   await runProgram([
-    'patch-create',
-    '{"id":"p1","thread":"t","title":"Ready patch","status":"ready","source":"distinct-source"}',
+    'work-item-create',
+    '{"id":"p1","thread":"t","title":"Ready workItem","status":"ready","source":"distinct-source"}',
   ], f.env)
   await runProgram(
     ['thread-create', '{"parent":null,"id":"deferred","title":"Deferred","status":"parked"}'],
     f.env,
   )
   await runProgram([
-    'patch-create',
-    '{"id":"p2","thread":"deferred","title":"Other patch","status":"ready"}',
+    'work-item-create',
+    '{"id":"p2","thread":"deferred","title":"Other workItem","status":"ready"}',
   ], f.env)
 
   await f.run('status --view actionable')
   expect(f.output[0]?.text).toContain('● p1')
-  expect(f.output[0]?.text).toContain('Ready patch')
-  expect(f.output[0]?.text).not.toContain('Other patch')
+  expect(f.output[0]?.text).toContain('Ready workItem')
+  expect(f.output[0]?.text).not.toContain('Other workItem')
   expect(f.output[0]?.text).not.toContain('distinct-source')
 
   await f.run('status --view actionable --full')
   expect(f.output[0]?.text).toContain('● p1')
-  expect(f.output[0]?.text).toContain('Ready patch')
-  expect(f.output[0]?.text).not.toContain('Other patch')
+  expect(f.output[0]?.text).toContain('Ready workItem')
+  expect(f.output[0]?.text).not.toContain('Other workItem')
   expect(f.output[0]?.text).toContain('distinct-source')
 
   await f.run('status --view full')
-  expect(f.output[0]?.text).toContain('Other patch')
+  expect(f.output[0]?.text).toContain('Other workItem')
   expect(f.output[0]?.text).not.toContain('distinct-source')
 })
 
@@ -167,19 +167,19 @@ it('shows the field guide without reading or initializing an idle tracker, inclu
   const f = await fixture()
   await f.run('guide')
   expect(f.output[0]?.level).toBe('info')
-  expect(f.output[0]?.text).toContain('Threads and patches')
-  expect(f.output[0]?.text).toContain('the Thread field shows its owner')
+  expect(f.output[0]?.text).toContain('Threads and WorkItems')
+  expect(f.output[0]?.text).toContain('the Thread field shows its')
   const guide = f.output[0]?.text
   await f.run('?')
   expect(f.output[0]?.text).toBe(guide)
   expect(await readdir(f.dir)).toEqual([])
   f.ctx.mode = 'rpc'
   await f.run('guide')
-  expect(f.output[0]?.text).toContain('Park a thread to defer its patches')
-  expect(f.output[0]?.text).toContain('/tracker open <patch-id>')
+  expect(f.output[0]?.text).toContain('Park a thread to defer its WorkItems')
+  expect(f.output[0]?.text).toContain('/tracker open <work-item-id>')
   expect(f.output[0]?.text).not.toContain('\x1b[')
   await f.run('?')
-  expect(f.output[0]?.text).toContain('Threads and patches')
+  expect(f.output[0]?.text).toContain('Threads and WorkItems')
   expect(await readdir(f.dir)).toEqual([])
 })
 
@@ -358,15 +358,15 @@ it('default modal hides done records and shows unfinished blockers; full restore
     f.env,
   )
   await runProgram([
-    'patch-create',
+    'work-item-create',
     '{"id":"a","thread":"t","title":"First work","status":"active"}',
   ], f.env)
   await runProgram([
-    'patch-create',
+    'work-item-create',
     '{"id":"d","thread":"t","title":"Finished work","status":"done"}',
   ], f.env)
   await runProgram([
-    'patch-create',
+    'work-item-create',
     '{"id":"b","thread":"t","title":"Blocked work","status":"blocked","dependsOn":["a","d"]}',
   ], f.env)
   const descriptor = Object.getOwnPropertyDescriptor(process.stdout, 'rows')
@@ -393,7 +393,7 @@ it('opens a recorded worker only through the unambiguous Squire command and neve
     f.env,
   )
   await runProgram([
-    'patch-create',
+    'work-item-create',
     '{"id":"p","thread":"t","title":"Work","status":"active","worker":{"delegationId":"safe-01","sessionId":"00000000-0000-4000-8000-000000000001"}}',
   ], f.env)
   // The fixture supplies a real command handler; substitute only the host API boundaries.
@@ -446,7 +446,7 @@ it('offers the worker/review picker and dispatches only the user-selected worker
     f.env,
   )
   await runProgram([
-    'patch-create',
+    'work-item-create',
     '{"id":"p","thread":"t","title":"Work","status":"active","worker":{"delegationId":"worker1","sessionId":"00000000-0000-4000-8000-000000000001"}}',
   ], f.env)
   const base = 'a'.repeat(40), tip = 'b'.repeat(40)

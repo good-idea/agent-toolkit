@@ -24,14 +24,14 @@ const theme = {
 } as Theme
 
 const snapshot = parseSnapshot({
-  version: 1,
+  version: 2,
   focus: 't',
   returnTo: ['old'],
   threads: [
     { id: 't', title: '主題', status: 'active', next: 'Continue work', statusNote: 'A note' },
     { id: 'old', title: 'Previous', status: 'parked' },
   ],
-  patches: [{
+  workItems: [{
     id: '01',
     title: 'Review display',
     thread: 't',
@@ -62,7 +62,7 @@ test('compact tables fit 76 columns and retain navigation and human blockers', (
   const rendered = output(76)
   const plain = stripTerminalSequences(rendered)
   expectFits(rendered, 76)
-  expect(plain).toContain('Session status · All patches')
+  expect(plain).toContain('Session status · All WorkItems')
   expect(rendered).toContain('\x1b[34m\x1b[1mSession status')
   expect(plain).toContain('Focus: t')
   expect(plain).toContain('Return trail: old')
@@ -79,13 +79,13 @@ test('compact tables fit 76 columns and retain navigation and human blockers', (
 })
 test('section headers have exactly one preceding blank line in compact and full reports', () => {
   const empty = statusReport(
-    parseSnapshot({ version: 1, focus: null, returnTo: [], threads: [], patches: [] }),
+    parseSnapshot({ version: 2, focus: null, returnTo: [], threads: [], workItems: [] }),
     'full',
   )
   for (const report of [statusReport(snapshot, 'full'), empty]) {
     for (const full of [false, true]) {
       const lines = stripTerminalSequences(renderStatusTable(report, 76, theme, full)).split('\n')
-      for (const header of ['Threads', 'Patches']) {
+      for (const header of ['Threads', 'WorkItems']) {
         const index = lines.indexOf(header)
         expect(index).toBeGreaterThan(1)
         expect(lines[index - 1]).toBe('')
@@ -94,28 +94,28 @@ test('section headers have exactly one preceding blank line in compact and full 
     }
   }
 })
-test('patch IDs show status and ownership in compact and full tables', () => {
+test('workItem IDs show status and ownership in compact and full tables', () => {
   for (const full of [false, true]) {
     const rendered = output(110, full)
     const plain = stripTerminalSequences(rendered)
     expectFits(rendered, 110)
     expect(plain).toContain('● 01')
-    expect(plain.split('Patches')[1]).toMatch(/│ Thread\s+│/)
+    expect(plain.split('WorkItems').at(-1)).toMatch(/│ Thread\s+│/)
     if (full) expect(plain).toContain('Thread: t')
   }
 })
-test('long patch and thread IDs remain together when the display has room', () => {
+test('long workItem and thread IDs remain together when the display has room', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: 'thread-long', title: 'Thread', status: 'active' }],
-    patches: [{ id: 'patch-long', thread: 'thread-long', title: 'Patch', status: 'ready' }],
+    workItems: [{ id: 'workItem-long', thread: 'thread-long', title: 'WorkItem', status: 'ready' }],
   })
   for (const width of [44, 76]) {
     const rendered = renderStatusTable(statusReport(input, 'full'), width, theme, false)
     expectFits(rendered, width)
-    expect(stripTerminalSequences(rendered)).toContain('● patch-long')
+    expect(stripTerminalSequences(rendered)).toContain('● workItem-long')
   }
 })
 test('full narrow display includes review and prerequisite details', () => {
@@ -137,23 +137,23 @@ test('full narrow display includes review and prerequisite details', () => {
 })
 test('controls in stored data cannot inject terminal commands or extra rows', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: 't', title: 'x\x1b[2J\n| injected\u202e', status: 'active' }],
-    patches: [],
+    workItems: [],
   })
   const rendered = renderStatusTable(statusReport(input, 'full'), 76, theme, true)
   const plain = stripTerminalSequences(rendered)
   expect(plain).toContain('\\u{1B}[2J\\u{A}|')
   expect(plain).toContain('injected\\u{202E}')
   expect(rendered).not.toContain('\x1b[2J')
-  expect(plain).toContain('No patches in this view.')
+  expect(plain).toContain('No WorkItems in this view.')
   expectFits(rendered, 76)
 })
 test('empty reports and very narrow widths remain bounded', () => {
   const empty = statusReport(
-    parseSnapshot({ version: 1, focus: null, returnTo: [], threads: [], patches: [] }),
+    parseSnapshot({ version: 2, focus: null, returnTo: [], threads: [], workItems: [] }),
     'full',
   )
   const rendered = renderStatusTable(empty, 12, theme, true)
@@ -163,11 +163,11 @@ test('empty reports and very narrow widths remain bounded', () => {
 })
 test('status colors distinguish work, review, approval and parked items', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: 't', title: 'Work', status: 'active' }],
-    patches: [
+    workItems: [
       { id: 'a', thread: 't', title: 'A', status: 'active' },
       { id: 'b', thread: 't', title: 'B', status: 'waiting', needsHuman: true },
       { id: 'c', thread: 't', title: 'C', status: 'done' },
@@ -183,11 +183,11 @@ test('status colors distinguish work, review, approval and parked items', () => 
 
 test('compact display calls out an open human handoff without printing empty thread details', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: 't', title: 'Work', status: 'active' }],
-    patches: [{
+    workItems: [{
       id: 'p',
       title: 'Review',
       thread: 't',
@@ -216,11 +216,11 @@ test('compact display calls out an open human handoff without printing empty thr
 
 test('compact views use solid markers and surface relevant notes', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: 't', title: 'Work', status: 'blocked', statusNote: 'Awaiting access' }],
-    patches: [
+    workItems: [
       {
         id: '001',
         thread: 't',
@@ -263,11 +263,11 @@ test('compact views use solid markers and surface relevant notes', () => {
 
 test('compact display includes the note for a technically blocked review without human action', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: 't', title: 'Work', status: 'active' }],
-    patches: [{
+    workItems: [{
       id: 'p',
       thread: 't',
       title: 'Review',
@@ -295,11 +295,11 @@ test('compact display includes the note for a technically blocked review without
 
 test('marker colors reflect readiness and human attention independently of filters', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: '018', title: 'Thread', status: 'active' }],
-    patches: [
+    workItems: [
       { id: '001', thread: '018', title: 'Ready', status: 'ready' },
       { id: '002', thread: '018', title: 'Also ready', status: 'ready' },
       { id: '003', thread: '018', title: 'Dependency', status: 'ready', dependsOn: ['004'] },
@@ -315,7 +315,7 @@ test('marker colors reflect readiness and human attention independently of filte
     const plain = stripTerminalSequences(rendered)
     expectFits(rendered, width)
     expect(plain).toContain('● 001')
-    expect(plain.split('Patches')[1]).toMatch(width < 53 ? /thread: 018/ : /│ Thread\s+│/)
+    expect(plain.split('WorkItems').at(-1)).toMatch(width < 53 ? /thread: 018/ : /│ Thread\s+│/)
     expect(rendered).toContain('\x1b[32m●\x1b[39m')
     expect(rendered).toContain('\x1b[31m●\x1b[39m')
     expect(rendered).toContain('\x1b[33m●\x1b[39m')
@@ -330,11 +330,11 @@ test('marker colors reflect readiness and human attention independently of filte
 
 test('filtered compact and full rows color solid status markers', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: '018', title: 'Thread', status: 'active' }],
-    patches: [
+    workItems: [
       { id: '001', thread: '018', title: 'Ready', status: 'ready' },
       { id: '002', thread: '018', title: 'Parked', status: 'parked' },
     ],
@@ -355,11 +355,11 @@ test('filtered compact and full rows color solid status markers', () => {
 
 test('go color shows blocked reviews even when human action is needed', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: '018', title: 'Work', status: 'active' }],
-    patches: [
+    workItems: [
       {
         id: '001',
         thread: '018',
@@ -406,12 +406,12 @@ test('field guide shows themed status markers and remains bounded at narrow widt
   const rendered = renderTrackerGuide(110, theme)
   const plain = stripTerminalSequences(rendered)
   expect(plain).toContain(
-    "If you're switching what you're working toward, it's probably a thread.\nIf you're breaking down how to accomplish it, it's probably a patch.",
+    "If you're switching what you're working toward, it's probably a thread.\nIf you're breaking down how to accomplish it, it's probably a WorkItem.",
   )
   expect(rendered).toContain("\x1b[1mIf you're switching")
   expect(rendered).toContain("\x1b[1mIf you're breaking down")
-  expect(plain).toContain('Patch marker and action')
-  expect(plain).toContain('Park a thread to defer its patches')
+  expect(plain).toContain('WorkItem marker and action')
+  expect(plain).toContain('Park a thread to defer its WorkItems')
   expect(plain).toContain('the Thread field shows its owner')
   expect(plain).toContain('parked: deliberately set aside')
   expect(plain).toContain('waiting: waiting for input, a decision, or an external event')
@@ -425,20 +425,20 @@ test('plain field guide identifies action colors without a theme and fits narrow
     expectFits(renderTrackerGuide(width), width)
   }
   const plain = renderTrackerGuide(76)
-  expect(plain).toContain('Patch marker and action')
+  expect(plain).toContain('WorkItem marker and action')
   expect(plain).toContain('● success: ready')
   expect(plain).toContain('● warning: waiting')
   expect(plain).toContain('● error: blocked')
   expect(plain).toContain('● muted: parked')
 })
 
-test('all status markers and status cells share colors for all patches', () => {
+test('all status markers and status cells share colors for all workItems', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: '018', title: 'Work', status: 'active' }],
-    patches: [
+    workItems: [
       { id: '001', thread: '018', title: 'Done', status: 'done' },
       { id: '002', thread: '018', title: 'Ready', status: 'ready' },
       { id: '003', thread: '018', title: 'Active', status: 'active' },
@@ -497,16 +497,16 @@ test('guide status names and marker legend use matching theme colors', () => {
   expect(renderTrackerGuide(110)).not.toContain('no immediate action')
 })
 
-test('compact associates exact patch and thread IDs without exposing worker references', () => {
+test('compact associates exact workItem and thread IDs without exposing worker references', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: null,
     returnTo: [],
     threads: [{ id: 'T-03', title: 'Work', status: 'active' }],
-    patches: [{
+    workItems: [{
       id: '02',
       thread: 'T-03',
-      title: 'Patch',
+      title: 'WorkItem',
       status: 'active',
       worker: { delegationId: 'delegate-42', sessionId: '01234567-89ab-4cde-8fab-0123456789ab' },
     }],
@@ -529,7 +529,7 @@ test('compact associates exact patch and thread IDs without exposing worker refe
 
 test('spotlight follows parent links, aligns next with child titles, and retains done ancestors', () => {
   const input = parseSnapshot({
-    version: 1,
+    version: 2,
     focus: 'focus',
     returnTo: [],
     threads: [
@@ -539,7 +539,7 @@ test('spotlight follows parent links, aligns next with child titles, and retains
       { id: 'other', raisedDuring: 'focus', title: 'Independent', status: 'parked' },
       { id: 'hidden', title: 'Finished', status: 'done' },
     ],
-    patches: [],
+    workItems: [],
   })
   const rendered = renderStatusTable(statusReport(input, 'full'), 76, theme, false, new Map(), {
     hideDone: true,
@@ -566,7 +566,7 @@ test('deep and narrow thread trees stay within width and retain escaped data', (
     status: 'active' as const,
     ...(i === 20 ? { next: 'next\nstep' } : {}),
   }))
-  const input = parseSnapshot({ version: 1, focus: 't20', returnTo: [], threads, patches: [] })
+  const input = parseSnapshot({ version: 2, focus: 't20', returnTo: [], threads, workItems: [] })
   for (const width of [1, 2, 8, 12, 20, 40, 76]) {
     const rendered = renderStatusTable(statusReport(input, 'full'), width, theme, false)
     expectFits(rendered, width)

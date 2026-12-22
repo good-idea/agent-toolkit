@@ -3,14 +3,14 @@ import { parseSnapshot } from '../src/model.js'
 
 function snapshot() {
   return {
-    version: 1,
+    version: 2,
     focus: 'B',
     returnTo: ['A'],
     threads: [
       { id: 'A', title: 'Build tracker', status: 'ready', next: 'Review model' },
       { id: 'B', title: 'Review notepad', status: 'active', raisedDuring: 'A' },
     ],
-    patches: [
+    workItems: [
       { id: '03', thread: 'A', title: 'Model', status: 'done' },
       {
         id: '04',
@@ -30,7 +30,7 @@ describe('parseSnapshot', () => {
     const parsed = parseSnapshot(snapshot())
     expect(parsed.focus).toBe('B')
     expect(parsed.returnTo).toEqual(['A'])
-    expect(parsed.patches[1]).toMatchObject({
+    expect(parsed.workItems[1]).toMatchObject({
       id: '04',
       statusNote: 'Storage has no CLI yet.',
       references: ['DISCOVERY.md#storage'],
@@ -40,30 +40,30 @@ describe('parseSnapshot', () => {
 
   it('accepts optional review choice and grouping', () => {
     const base = snapshot()
-    const patches = [
-      { ...base.patches[0], reviewMode: 'agent' as const, standalone: false, companions: ['04'] },
-      { ...base.patches[1], reviewMode: 'human' as const, standalone: true },
+    const workItems = [
+      { ...base.workItems[0], reviewMode: 'agent' as const, standalone: false, companions: ['04'] },
+      { ...base.workItems[1], reviewMode: 'human' as const, standalone: true },
     ]
-    const parsed = parseSnapshot({ ...base, patches })
-    expect(parsed.patches[0]).toMatchObject({ reviewMode: 'agent', companions: ['04'] })
-    expect(parsed.patches[1]).toMatchObject({ reviewMode: 'human', standalone: true })
-    expect(parsed.patches[0]?.status).toBe('done')
+    const parsed = parseSnapshot({ ...base, workItems })
+    expect(parsed.workItems[0]).toMatchObject({ reviewMode: 'agent', companions: ['04'] })
+    expect(parsed.workItems[1]).toMatchObject({ reviewMode: 'human', standalone: true })
+    expect(parsed.workItems[0]?.status).toBe('done')
   })
 
   it('keeps companion grouping separate from dependency cycle detection', () => {
     const base = snapshot()
-    const patches = [
-      { ...base.patches[0], companions: ['04'] },
-      { ...base.patches[1], companions: ['03'] },
+    const workItems = [
+      { ...base.workItems[0], companions: ['04'] },
+      { ...base.workItems[1], companions: ['03'] },
     ]
-    expect(() => parseSnapshot({ ...base, patches })).not.toThrow()
+    expect(() => parseSnapshot({ ...base, workItems })).not.toThrow()
   })
 
   it('rejects legacy statuses at the strict snapshot boundary', () => {
     const base = snapshot()
     for (const status of ['planned', 'planning', 'implementing', 'approved']) {
       expect(() =>
-        parseSnapshot({ ...base, patches: [{ ...base.patches[0], status }, base.patches[1]] })
+        parseSnapshot({ ...base, workItems: [{ ...base.workItems[0], status }, base.workItems[1]] })
       ).toThrow()
       expect(() =>
         parseSnapshot({ ...base, threads: [{ ...base.threads[0], status }, base.threads[1]] })
@@ -71,157 +71,160 @@ describe('parseSnapshot', () => {
     }
   })
 
-  it('accepts the same six statuses for threads and patches', () => {
+  it('accepts the same six statuses for threads and workItems', () => {
     const base = snapshot()
     for (const status of ['ready', 'active', 'waiting', 'blocked', 'parked', 'done']) {
       const parsed = parseSnapshot({
         ...base,
         threads: [{ ...base.threads[0], status }, base.threads[1]],
-        patches: [{ ...base.patches[0], status }, base.patches[1]],
+        workItems: [{ ...base.workItems[0], status }, base.workItems[1]],
       })
       expect(parsed.threads[0].status).toBe(status)
-      expect(parsed.patches[0].status).toBe(status)
+      expect(parsed.workItems[0].status).toBe(status)
     }
   })
 
-  it('requires waiting when a patch needs human attention', () => {
+  it('requires waiting when a workItem needs human attention', () => {
     const base = snapshot()
     expect(() =>
       parseSnapshot({
         ...base,
-        patches: [{ ...base.patches[0], needsHuman: true }, base.patches[1]],
+        workItems: [{ ...base.workItems[0], needsHuman: true }, base.workItems[1]],
       })
     ).toThrow(/needsHuman/)
     expect(
       parseSnapshot({
         ...base,
-        patches: [{ ...base.patches[0], status: 'waiting', needsHuman: true }, base.patches[1]],
-      }).patches[0].needsHuman,
+        workItems: [
+          { ...base.workItems[0], status: 'waiting', needsHuman: true },
+          base.workItems[1],
+        ],
+      }).workItems[0].needsHuman,
     ).toBe(true)
   })
 
   it('accepts a shared dependency without mistaking it for a cycle', () => {
     const base = snapshot()
-    const patches = [
-      base.patches[0],
-      base.patches[1],
+    const workItems = [
+      base.workItems[0],
+      base.workItems[1],
       { id: '05', thread: 'A', title: 'CLI', status: 'ready', dependsOn: ['03', '04'] },
     ]
-    expect(parseSnapshot({ ...base, patches }).patches).toHaveLength(3)
+    expect(parseSnapshot({ ...base, workItems }).workItems).toHaveLength(3)
   })
 
   describe('error handling', () => {
-    it('rejects a patch with a numeric ID', () => {
+    it('rejects a workItem with a numeric ID', () => {
       const base = snapshot()
-      const patches = [base.patches[0], { ...base.patches[1], id: 4 }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/patches\.1\.id/)
+      const workItems = [base.workItems[0], { ...base.workItems[1], id: 4 }]
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/workItems\.1\.id/)
     })
 
-    it('rejects a patch with a duplicate ID', () => {
+    it('rejects a workItem with a duplicate ID', () => {
       const base = snapshot()
-      const patches = [base.patches[0], { ...base.patches[1], id: 'A' }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/duplicate ID/i)
+      const workItems = [base.workItems[0], { ...base.workItems[1], id: 'A' }]
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/duplicate ID/i)
     })
 
-    it('rejects a patch with a missing owner', () => {
+    it('rejects a workItem with a missing owner', () => {
       const base = snapshot()
-      const patches = [base.patches[0], { ...base.patches[1], thread: 'C' }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/unknown thread/i)
+      const workItems = [base.workItems[0], { ...base.workItems[1], thread: 'C' }]
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/unknown thread/i)
     })
 
-    it('rejects a patch with a merge state', () => {
+    it('rejects a workItem with a merge state', () => {
       const base = snapshot()
-      const patches = [base.patches[0], { ...base.patches[1], status: 'merged' }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/patches\.1\.status/)
+      const workItems = [base.workItems[0], { ...base.workItems[1], status: 'merged' }]
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/workItems\.1\.status/)
     })
 
-    it('rejects a patch with a missing prerequisite', () => {
+    it('rejects a workItem with a missing prerequisite', () => {
       const base = snapshot()
-      const patches = [base.patches[0], { ...base.patches[1], dependsOn: ['02'] }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/unknown dependency/i)
+      const workItems = [base.workItems[0], { ...base.workItems[1], dependsOn: ['02'] }]
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/unknown dependency/i)
     })
 
-    it('rejects a patch with a self dependency', () => {
+    it('rejects a workItem with a self dependency', () => {
       const base = snapshot()
-      const patches = [base.patches[0], { ...base.patches[1], dependsOn: ['04'] }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/dependency cycle/i)
+      const workItems = [base.workItems[0], { ...base.workItems[1], dependsOn: ['04'] }]
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/dependency cycle/i)
     })
 
-    it('rejects a patch with a self parent', () => {
+    it('rejects a workItem with a self parent', () => {
       const base = snapshot()
-      const patches = [base.patches[0], { ...base.patches[1], parent: '04' }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/parent cycle/i)
+      const workItems = [base.workItems[0], { ...base.workItems[1], parent: '04' }]
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/parent cycle/i)
     })
 
-    it('rejects a patch with a multiline status note', () => {
+    it('rejects a workItem with a multiline status note', () => {
       const base = snapshot()
-      const patches = [base.patches[0], {
-        ...base.patches[1],
+      const workItems = [base.workItems[0], {
+        ...base.workItems[1],
         statusNote: 'First line\nSecond line',
       }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/statusNote/)
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/statusNote/)
     })
 
     it('rejects an unknown companion', () => {
       const base = snapshot()
-      const patches = [base.patches[0], {
-        ...base.patches[1],
+      const workItems = [base.workItems[0], {
+        ...base.workItems[1],
         companions: ['99'],
         standalone: false,
       }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/invalid companion/i)
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/invalid companion/i)
     })
 
     it('rejects a self companion', () => {
       const base = snapshot()
-      const patches = [base.patches[0], {
-        ...base.patches[1],
+      const workItems = [base.workItems[0], {
+        ...base.workItems[1],
         companions: ['04'],
         standalone: false,
       }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/invalid companion/i)
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/invalid companion/i)
     })
 
     it('rejects a duplicate companion', () => {
       const base = snapshot()
-      const patches = [base.patches[0], {
-        ...base.patches[1],
+      const workItems = [base.workItems[0], {
+        ...base.workItems[1],
         companions: ['03', '03'],
         standalone: false,
       }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/invalid companion/i)
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/invalid companion/i)
     })
 
-    it('rejects companions on a standalone patch', () => {
+    it('rejects companions on a standalone workItem', () => {
       const base = snapshot()
-      const patches = [base.patches[0], {
-        ...base.patches[1],
+      const workItems = [base.workItems[0], {
+        ...base.workItems[1],
         companions: ['03'],
         standalone: true,
       }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/standalone/i)
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/standalone/i)
     })
 
     it('rejects a multi-node dependency cycle', () => {
       const base = snapshot()
-      const patches = [
-        { ...base.patches[0], dependsOn: ['04'] },
-        base.patches[1],
+      const workItems = [
+        { ...base.workItems[0], dependsOn: ['04'] },
+        base.workItems[1],
       ]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/dependency cycle/i)
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/dependency cycle/i)
     })
 
     it('rejects an invalid review mode', () => {
       const base = snapshot()
-      const patches = [base.patches[0], { ...base.patches[1], reviewMode: 'automatic' }]
-      expect(() => parseSnapshot({ ...base, patches })).toThrow(/reviewMode/)
+      const workItems = [base.workItems[0], { ...base.workItems[1], reviewMode: 'automatic' }]
+      expect(() => parseSnapshot({ ...base, workItems })).toThrow(/reviewMode/)
     })
 
-    it('rejects an unknown version rather than interpreting it as v1', () => {
-      expect(() => parseSnapshot({ ...snapshot(), version: 2 })).toThrow(/version/)
+    it('rejects an unknown version rather than interpreting it as v2', () => {
+      expect(() => parseSnapshot({ ...snapshot(), version: 3 })).toThrow(/version/)
     })
 
-    it('rejects a focus pointing to a patch instead of a thread', () => {
+    it('rejects a focus pointing to a workItem instead of a thread', () => {
       expect(() => parseSnapshot({ ...snapshot(), focus: '03' })).toThrow(/focus/)
     })
 
@@ -235,11 +238,11 @@ describe('parseSnapshot', () => {
 
     it('done cannot coexist with an unapproved current review', () => {
       const base = {
-        version: 1,
+        version: 2,
         focus: null,
         returnTo: [],
         threads: [{ id: 't', title: 'Thread', status: 'active' }],
-        patches: [{ id: 'p', title: 'Patch', thread: 't', status: 'done' }],
+        workItems: [{ id: 'p', title: 'WorkItem', thread: 't', status: 'done' }],
       }
       expect(() => parseSnapshot(base)).not.toThrow()
       const review = {
@@ -254,11 +257,12 @@ describe('parseSnapshot', () => {
         next: 'Act',
         outcome: 'changes-requested',
       }
-      expect(() => parseSnapshot({ ...base, patches: [{ ...base.patches[0], review }] })).toThrow()
+      expect(() => parseSnapshot({ ...base, workItems: [{ ...base.workItems[0], review }] }))
+        .toThrow()
       expect(() =>
         parseSnapshot({
           ...base,
-          patches: [{ ...base.patches[0], review: { ...review, outcome: 'approved' } }],
+          workItems: [{ ...base.workItems[0], review: { ...review, outcome: 'approved' } }],
         })
       ).not.toThrow()
     })

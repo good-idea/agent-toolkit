@@ -1,6 +1,6 @@
 ---
 name: session-tracker
-description: Track focused patches, including research or discovery, as primary orchestrator. Load this Pi-advertised skill before planning or dispatching tracked patches; also use for explicit tracker commands or status.
+description: Track focused work items, including research or discovery, as primary orchestrator. Load this Pi-advertised skill before planning or dispatching tracked work items; also use for explicit tracker commands or status.
 ---
 
 # Session tracking and recovery
@@ -8,7 +8,7 @@ description: Track focused patches, including research or discovery, as primary 
 **Companion skills:** Load each named skill from its Pi-advertised absolute `SKILL.md` location, not from this project or a sibling package. If a required companion is not advertised, ask the user to install or enable it and reload Pi; stop the dependent step rather than guessing a path. Resolve bundled references relative to the loaded skill directory.
 
 This reference is for the primary orchestrator coordinating individually tracked
-patches. The tracker is a local aid, not a dispatcher or a source of permission.
+work items. The tracker is a local aid, not a dispatcher or a source of permission.
 Squire workers have independent Pi session IDs. They report results to the
 primary; they neither initialize a tracker for the assignment nor write to the
 parent's tracker. The primary records results in its own session. Use one
@@ -17,8 +17,8 @@ or loading alone does not activate tracking. Do not initialize for ordinary chat
 one-off delegation, children, or a status-only request. An explicit tracker
 command or status request can use this skill without starting tracked work.
 
-For eligible individually tracked patches, including research or
-discovery patches, check for an existing tracker and initialize an absent one.
+For eligible individually tracked work items, including research or
+discovery work items, check for an existing tracker and initialize an absent one.
 A read-only checkout does not itself prohibit session-local tracker writes;
 respect any prohibition on those writes. Tracking does not expand the user’s
 scope or grant permission for restricted actions.
@@ -29,11 +29,11 @@ Prefer the six Pi tools in the `tracker` namespace when the extension is availab
 Discover their current schemas before calling them; do not guess payloads. Before a mutation, confirm the native schema supports the needed fields (including `worker` or `lumiere`); if it is stale, ask the user to load a compatible version, then rediscover it before writing; do not assume reload fixes it. Do not silently omit fields or retry a failed mutation via CLI:
 
 - `tracker_status` reads status views or the full snapshot (`show`).
-- `tracker_init` initializes; `tracker_thread` and `tracker_patch` create or update records.
+- `tracker_init` initializes; `tracker_thread` and `tracker_work_item` create or update records.
 - `tracker_focus` sets focus or returns.
 - `tracker_review` records a review handoff or completes a matching open handoff.
 
-In CodeMode, discover with `await api("tracker")`; read actionable patches with
+In CodeMode, discover with `await api("tracker")`; read actionable work items with
 `(await tools.tracker_status({view:"actionable"})).result`.
 
 Use the CLI below if native tools are inaccessible, not as a retry for a failed
@@ -45,7 +45,7 @@ is a compact indicator, not a substitute for reading and verifying state.
 
 ## Organize tracked discussions
 
-Choose short numeric string IDs for new threads and patches, optionally with a
+Choose short numeric string IDs for new threads and work items, optionally with a
 short prefix, such as `T-01`, `01`, or `C-01`; never slugify titles into IDs.
 IDs share a namespace: preserve leading zeros and existing IDs, and use titles
 for descriptions. Check the current create schema for required fields.
@@ -89,11 +89,13 @@ never overwrite incomplete state. Initialization is a separate write:
 pnpm --dir "<absolute-package-dir>" exec tsx cli.ts init
 ```
 
+Version 2 is a clean break: `tracker_work_item` and `work-item-create`/`work-item-update` have no old aliases. Unsupported snapshots, including v1, are not migrated or reset. Stop on that error; inspect a copy with the prior toolkit revision.
+
 ## Entry and recovery
 
 At entry, check for an existing tracker for the **same** `PI_SESSION_ID`
 and agent directory before initializing. Use `status` and `status --view actionable`
-to recover focus, return trail, patch state and actionable work; use
+to recover focus, return trail, work item state and actionable work; use
 `show` for the full snapshot. Only the diagnostic `Session directory does not
 exist` identifies an absent session: initialize it for eligible tracked work
 or an explicit `init` request, unless tracker writes are prohibited. A missing snapshot or history in an existing
@@ -113,28 +115,28 @@ agreed end condition, permitted work and index, commit and review boundaries
 from the conversation or linked context; ask if uncertain. Readiness is not permission to work outside the user’s scope. Use the next action and parked threads to resume, not to expand
 the scope. The tracker is read on demand, not injected each turn.
 
-Once the tracked plan is approved, immediately record every approved thread, patch and dependency, not just the first dispatch wave. Create referenced records before their dependents, or add edges after creation; verify `show` and actionable views against the entire plan. Do not create records for unapproved work or treat records as permission. On resume, results and handoff reconcile the existing IDs and dependencies before updating; do not duplicate records. If a write fails, stop and resolve it, then verify what was saved before proceeding.
+Once the tracked plan is approved, immediately record every approved thread, work item and dependency, not just the first dispatch wave. Create referenced records before their dependents, or add edges after creation; verify `show` and actionable views against the entire plan. Do not create records for unapproved work or treat records as permission. On resume, results and handoff reconcile the existing IDs and dependencies before updating; do not duplicate records. If a write fails, stop and resolve it, then verify what was saved before proceeding.
 
 Maintain the tracker at these checkpoints, not on every conversational turn:
 
-- **Before dispatch:** mark each affected patch `active` for investigation,
+- **Before dispatch:** mark each affected work item `active` for investigation,
   implementation or review. Put useful work details in `next`; reconcile it with
   the thread's next action and record boundaries and dependencies.
-- **On verified worker launch:** record the returned `worker: {delegationId, sessionId}` for the assigned implementer on the patch (or discovery worker for a research patch); keep reviewer identities separately after verifying the full session ID, assignment and checkout. Do not overwrite it for a reviewer or fork absent an explicit ownership change. Recover through delegation status before retrying or changing this association; see orchestrate.
-- **For a direct question:** set the patch to `waiting` with `needsHuman: true` and
+- **On verified worker launch:** record the returned `worker: {delegationId, sessionId}` for the assigned implementer on the work item (or discovery worker for a research work item); keep reviewer identities separately after verifying the full session ID, assignment and checkout. Do not overwrite it for a reviewer or fork absent an explicit ownership change. Recover through delegation status before retrying or changing this association; see orchestrate.
+- **For a direct question:** set the work item to `waiting` with `needsHuman: true` and
   put the question or decision in `next`. Waiting for an external event alone does
   not require human attention; `needsHuman` clears on leaving `waiting`.
-- **On a result or review:** record the outcome, patch status, evidence, blockers
+- **On a result or review:** record the outcome, work item status, evidence, blockers
   and review decision; reconcile its next action with the thread's next action.
 - **On objective switch or return:** record focus and return points; reconcile
-  next actions for the affected threads and patches.
+  next actions for the affected threads and work items.
 - **Before human handoff or finish:** reconcile next actions, blockers and actual
-  review state on the patch and thread.
+  review state on the work item and thread.
 
 Put worthwhile findings and decisions in existing documents when possible and
-link them from the patch; use linked Markdown for longer context, not a second
-status table. No summary is mandatory. Threads and patches use `ready`, `active`,
-`waiting`, `blocked`, `parked`, or `done`; status is not approval. A `ready` patch is actionable when its owning thread is not parked, its prerequisites
+link them from the work item; use linked Markdown for longer context, not a second
+status table. No summary is mandatory. Threads and work items use `ready`, `active`,
+`waiting`, `blocked`, `parked`, or `done`; status is not approval. A `ready` work item is actionable when its owning thread is not parked, its prerequisites
 are complete, and no handoff is open or blocked. Actionability does not grant permission. Confirm actual review
 and approval separately from plans; a blocked review preparation is not an open
 review.
@@ -143,7 +145,7 @@ boundaries. A changed diff needs fresh review; an agent review does not
 constitute human approval.
 
 For a human handoff, follow request-user-review
-only when its prerequisites and permissions are met. For working-tree reviews follow the review skill’s patch-update instructions. For a verified pinned Lumiere handoff use `review-set` with the patch ID, absolute worktree, branch, full `base..tip` revision, checks, next action, window, and `lumiere: {target, windowId, paneId}` for the verified viewer. The target is `commit:<full-tip-sha>`; window and pane IDs are `@N` and `%N`. Capture the generated handoff ID. Complete only with the exact handoff ID, revision and Lumiere object and an evidenced outcome. For legacy Tuicr use its matching absolute `tuicrPath` instead. Never invent an identity or approval. The tracker does not manage
+only when its prerequisites and permissions are met. For working-tree reviews follow the review skill’s work-item-update instructions. For a verified pinned Lumiere handoff use `review-set` with the work item ID, absolute worktree, branch, full `base..tip` revision, checks, next action, window, and `lumiere: {target, windowId, paneId}` for the verified viewer. The target is `commit:<full-tip-sha>`; window and pane IDs are `@N` and `%N`. Capture the generated handoff ID. Complete only with the exact handoff ID, revision and Lumiere object and an evidenced outcome. For legacy Tuicr use its matching absolute `tuicrPath` instead. Never invent an identity or approval. The tracker does not manage
 branch integration or grant merge permission.
 
 For CLI commands and a reproducible scratch walkthrough, see the

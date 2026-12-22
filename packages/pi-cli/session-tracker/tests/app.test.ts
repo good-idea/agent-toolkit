@@ -9,7 +9,7 @@ test('shared operations persist mutations and return unformatted snapshots and r
   const session = { root: join(dir, 'tracker'), sessionId: 'session' }
   try {
     const initial = await executeTracker({ type: 'init', reason: 'start' }, session)
-    expect(initial).toMatchObject({ focus: null, threads: [], patches: [] })
+    expect(initial).toMatchObject({ focus: null, threads: [], workItems: [] })
     await executeTracker({
       type: 'thread-create',
       data: { parent: null, id: '01', title: 'Work', status: 'active' },

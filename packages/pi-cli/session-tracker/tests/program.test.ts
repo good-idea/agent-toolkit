@@ -68,7 +68,7 @@ describe('program adapter', () => {
     ['focus', '01', '--reason'],
     ['status', '--view', 'full', '--view', 'batch'],
     ['show', '--reason', 'x'],
-    ['patch-create', '[]'],
+    ['work-item-create', '[]'],
     ['focus', '01', 'extra'],
   ])('rejects malformed invocation %j without calling the handler', async (...argv) => {
     const result = await runProgram(argv, await env(), () => {

@@ -120,19 +120,19 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
             argv.length < 2 || argv.length > 3 || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(argv[1]!)
             || (argv.length === 3 && !['worker', 'review'].includes(argv[2]!))
           ) {
-            throw new Error('Usage: /tracker open <patch-id> [worker|review]')
+            throw new Error('Usage: /tracker open <work-item-id> [worker|review]')
           }
           const session = await resolveSession(trackerEnv(ctx))
           const snapshot = await executeTracker({ type: 'show' }, session)
-          const patch = snapshot.patches.find(item => item.id === argv[1])
-          if (!patch) throw new Error('Patch not found; check /tracker full')
-          const worker = patch.worker
-          const review = patch.review?.state === 'open' && 'lumiere' in patch.review
-            ? patch.review
+          const workItem = snapshot.workItems.find(item => item.id === argv[1])
+          if (!workItem) throw new Error('WorkItem not found; check /tracker full')
+          const worker = workItem.worker
+          const review = workItem.review?.state === 'open' && 'lumiere' in workItem.review
+            ? workItem.review
             : undefined
           let target: string | undefined = argv[2]
           if (!target && worker && review) {
-            target = await ctx.ui.select(`Open patch ${patch.id}`, ['worker', 'review'])
+            target = await ctx.ui.select(`Open WorkItem ${workItem.id}`, ['worker', 'review'])
             if (target === undefined) return
             if (target !== 'worker' && target !== 'review') {
               throw new Error('Invalid navigation selection')
@@ -141,10 +141,10 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
             const fresh = await executeTracker({ type: 'show' }, current)
             if (
               current.root !== session.root || current.sessionId !== session.sessionId
-              || JSON.stringify(fresh.patches.find(item => item.id === patch.id))
-                !== JSON.stringify(patch)
+              || JSON.stringify(fresh.workItems.find(item => item.id === workItem.id))
+                !== JSON.stringify(workItem)
             ) {
-              throw new Error('Patch or session changed; retry navigation')
+              throw new Error('WorkItem or session changed; retry navigation')
             }
           }
           target ??= worker ? 'worker' : review ? 'review' : undefined
@@ -153,7 +153,7 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
           else {throw new Error(
               `No ${
                 target ?? 'worker or open Lumiere review'
-              } recorded for this patch; inspect /tracker show`,
+              } recorded for this WorkItem; inspect /tracker show`,
             )}
           return
         }
@@ -175,7 +175,7 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
             await resolveSession(trackerEnv(ctx)),
           )
           const { report, colors } = statusDisplay(snapshot, 'full')
-          const records = [...snapshot.threads, ...snapshot.patches]
+          const records = [...snapshot.threads, ...snapshot.workItems]
           const complete = completedIds(snapshot)
           const blockers = new Map(
             records.map(record => [

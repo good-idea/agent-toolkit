@@ -1,9 +1,9 @@
 ---
 name: orchestrate
 description: >
-  Orchestrate focused patches, including research or discovery patches; load the
+  Orchestrate focused work items, including research or discovery work items; load the
   Pi-advertised session-tracker skill before planning or dispatching tracked
-  patches, not a cwd copy. Use for large or parallel work, not a one-off helper
+  work items, not a cwd copy. Use for large or parallel work, not a one-off helper
   or reviewer. Don't reload while these instructions remain in context.
 ---
 
@@ -40,10 +40,10 @@ Read everything needed to plan before dispatching anything:
 
 Use `plan-task` to agree on direction before deciding to orchestrate. Reuse an already agreed plan and commit timing; do not repeat the planning interview unless a new material issue needs a decision. If context is thin, use the same model selection, tracker and dispatch steps below for a read-only research assignment before planning implementation.
 
-If you are the primary orchestrator coordinating individually tracked patches,
+If you are the primary orchestrator coordinating individually tracked work items,
 load the session-tracker skill before
 planning, including for independently tracked research or discovery
-patches. A read-only checkout does not by itself prohibit session-local tracker
+work items. A read-only checkout does not by itself prohibit session-local tracker
 writes; respect any prohibition on those writes. Reuse an existing local tracker
 for this session after context loss. Do not activate tracking just because a
 skill was advertised or loaded, for one-off delegation, or for children. The
@@ -67,7 +67,7 @@ Break the work into units that are:
 
 Use the agreed reviewable slices and boundaries; agents are not commits. If the breakdown materially changes those boundaries, propose it for **human approval** before dispatching.
 
-Once the tracked plan is approved, immediately record all approved threads, patches and dependency edges in the tracker, before any dispatch; verify the full snapshot and actionable view against the plan. Reconcile existing records rather than duplicating them on resume, result or handoff. Follow the session-tracker skill for IDs, ordering and write failures. This is not permission to expand scope.
+Once the tracked plan is approved, immediately record all approved threads, work items and dependency edges in the tracker, before any dispatch; verify the full snapshot and actionable view against the plan. Reconcile existing records rather than duplicating them on resume, result or handoff. Follow the session-tracker skill for IDs, ordering and write failures. This is not permission to expand scope.
 
 Build a dispatch plan. Apply the `select-model` skill to each assignment without rereading it while its instructions are in context:
 
@@ -94,8 +94,8 @@ Use `worker` for research, implementation and review. Workers exclude MCP tools;
 
 ## Step 4 — Dispatch
 
-For an active tracker, before dispatch mark each affected patch
-`active` for investigation, implementation, or review. Reconcile patch and thread
+For an active tracker, before dispatch mark each affected work item
+`active` for investigation, implementation, or review. Reconcile work item and thread
 next actions; record agreed boundaries and links to existing context. Tracking does not grant
 permission.
 
@@ -124,12 +124,12 @@ delegate({
 })
 ```
 
-Check the actual model, directory and notices. For each verified implementation or discovery launch, record its `worker: {delegationId, sessionId}` (full Pi session ID) on the tracked patch; keep reviewer identities separately rather than overwriting the implementer; verify the association in the snapshot. Discover the native tracker schema before mutation and ask the user to load a compatible version if stale, then rediscover it, as the tracker skill directs. An accepted launch isn't a result. Squire delivers results automatically; don't poll while waiting. For a launch error or stalled worker, inspect `delegation_status` and verify whether work started before retrying. A missing window isn't proof of failure or success. Report unresolved launches and don't duplicate writes.
+Check the actual model, directory and notices. For each verified implementation or discovery launch, record its `worker: {delegationId, sessionId}` (full Pi session ID) on the tracked work item; keep reviewer identities separately rather than overwriting the implementer; verify the association in the snapshot. Discover the native tracker schema before mutation and ask the user to load a compatible version if stale, then rediscover it, as the tracker skill directs. An accepted launch isn't a result. Squire delivers results automatically; don't poll while waiting. For a launch error or stalled worker, inspect `delegation_status` and verify whether work started before retrying. A missing window isn't proof of failure or success. Report unresolved launches and don't duplicate writes.
 
 For a follow-up, verify the original worker and checkout with `delegation_status({ id })`:
 
 - **Live:** use `session_mail_ask` with the worker's full `sessionId` as `to` when an answer is needed. A background acknowledgment isn't the answer. Use `session_mail_send` for a one-way note.
-- **Exited and resumable:** use `delegation_resume` with the delegation ID, task and explicitly selected model. Keep the new delegation ID. A `delegation_fork` copies context into another session, not an independent reviewer or an isolated checkout. On resume of the assigned implementer, verify the new delegation and full session identity and update its patch association; preserve prior identities in history or linked context. A fork must not overwrite the implementer association without an explicit ownership change; record its identity separately. Recover a missing or uncertain association with `delegation_status` before retrying; do not duplicate a potentially running assignment.
+- **Exited and resumable:** use `delegation_resume` with the delegation ID, task and explicitly selected model. Keep the new delegation ID. A `delegation_fork` copies context into another session, not an independent reviewer or an isolated checkout. On resume of the assigned implementer, verify the new delegation and full session identity and update its work item association; preserve prior identities in history or linked context. A fork must not overwrite the implementer association without an explicit ownership change; record its identity separately. Recover a missing or uncertain association with `delegation_status` before retrying; do not duplicate a potentially running assignment.
 
 Apply model selection and approval to each new assignment, including retries, resumes and forks. Keep the implementing delegation ID with the slice through revisions, distinct from any reviewer IDs. For human review, load `request-user-review`; keep the implementer available through review and revision. After verifying results, close finished disposable workers only when safe; coordinate before closing a session someone may be using. Closing a worker does not authorize removing its worktree, committing, merging or other worktree changes. For a review consultation (see `references/discussion.md` relative to the loaded `request-user-review` skill) from a verified worker, answer via `session_mail_reply` only. The attached worker posts the thread reply.
 
@@ -142,7 +142,7 @@ Record scoped blockers and review state as they arise; continue other permitted,
 runnable work rather than stopping all work for a blocked item. Do not turn a
 planned review into a claim that a person acted: record actual human review,
 approval or other action separately, with its evidence. When tracking is active,
-at each result or review checkpoint record the outcome, update the affected patch
+at each result or review checkpoint record the outcome, update the affected work item
 and reconcile its thread's next action; link worthwhile findings and decisions from existing
 documents when possible.
 
@@ -160,10 +160,10 @@ When the work reaches its end condition or cannot continue:
 
 ## Step 6 — Hand off
 
-Before a human handoff or finish, reconcile the active patch and thread next
+Before a human handoff or finish, reconcile the active work item and thread next
 actions, blockers and actual review state in the tracker when active. When
 tracking is active, at an objective switch or return record focus and return
-points and reconcile next actions on both affected threads and patches.
+points and reconcile next actions on both affected threads and work items.
 
 Present the synthesis report to the user. Identify the reason for stopping:
 

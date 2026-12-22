@@ -37,7 +37,7 @@ async function root() {
   return path
 }
 function empty(): Snapshot {
-  return { version: 1, focus: null, returnTo: [], threads: [], patches: [] }
+  return { version: 2, focus: null, returnTo: [], threads: [], workItems: [] }
 }
 afterEach(async () => {
   await Promise.all(roots.splice(0).map(path => rm(path, { recursive: true, force: true })))

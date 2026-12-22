@@ -97,7 +97,7 @@ const reviewSchema = z.union([
   }),
 ])
 
-export const patchSchema = z.strictObject({
+export const workItemSchema = z.strictObject({
   ...fields,
   thread: id,
   worker: z.strictObject({ delegationId: id, sessionId: z.uuid() }).optional(),
@@ -109,19 +109,21 @@ export const patchSchema = z.strictObject({
   status: statusSchema,
 })
 
+export const SNAPSHOT_VERSION = 2
+
 export const snapshotSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(SNAPSHOT_VERSION),
   focus: id.nullable(),
   returnTo: z.array(id),
   threads: z.array(threadSchema),
-  patches: z.array(patchSchema),
+  workItems: z.array(workItemSchema),
 })
 
 export type Snapshot = z.infer<typeof snapshotSchema>
 
 /*
  * Reject loops in parent and dependency relationships.
- * For example, A waits on B and B waits on A is a cycle, but two patches
+ * For example, A waits on B and B waits on A is a cycle, but two workItems
  * waiting on C share a dependency and are valid.
  */
 function checkCycles(
@@ -165,17 +167,17 @@ function validateThreads(
 }
 
 /*
- * Check patch-specific references and constraints, including thread ownership
+ * Check workItem-specific references and constraints, including thread ownership
  * and companion uniqueness; if a review is present, it must support approval.
  */
-function validatePatches(
+function validateWorkItems(
   snapshot: Snapshot,
   threads: Map<string, Snapshot['threads'][number]>,
-  patches: Map<string, Snapshot['patches'][number]>,
+  workItems: Map<string, Snapshot['workItems'][number]>,
 ): void {
   for (
     const { id, thread, parent, companions, standalone, status, review, reviewMode, needsHuman }
-      of snapshot.patches
+      of snapshot.workItems
   ) {
     const handoff = review?.state === 'superseded' ? review.previous : review
     if (handoff && 'lumiere' in handoff) {
@@ -200,16 +202,16 @@ function validatePatches(
       throw new Error(`${id}: done status conflicts with review handoff`)
     }
     if (!threads.has(thread)) throw new Error(`${id}: unknown thread ${thread}`)
-    if (parent && patches.get(parent)?.thread !== thread) {
-      throw new Error(`${id}: parent patch ${parent} must belong to ${thread}`)
+    if (parent && workItems.get(parent)?.thread !== thread) {
+      throw new Error(`${id}: parent WorkItem ${parent} must belong to ${thread}`)
     }
     if (standalone && companions?.length) {
-      throw new Error(`${id}: standalone patches cannot have companions`)
+      throw new Error(`${id}: standalone WorkItems cannot have companions`)
     }
     const seenCompanions = new Set<string>()
     for (const companion of companions ?? []) {
-      if (companion === id || seenCompanions.has(companion) || !patches.has(companion)) {
-        throw new Error(`${id}: invalid companion patch ${companion}`)
+      if (companion === id || seenCompanions.has(companion) || !workItems.has(companion)) {
+        throw new Error(`${id}: invalid companion WorkItem ${companion}`)
       }
       seenCompanions.add(companion)
     }
@@ -222,8 +224,8 @@ function validatePatches(
  */
 function validateRelationships(snapshot: Snapshot): void {
   const threads = new Map(snapshot.threads.map(thread => [thread.id, thread]))
-  const patches = new Map(snapshot.patches.map(patch => [patch.id, patch]))
-  const records = [...snapshot.threads, ...snapshot.patches]
+  const workItems = new Map(snapshot.workItems.map(workItem => [workItem.id, workItem]))
+  const records = [...snapshot.threads, ...snapshot.workItems]
   const ids = new Set<string>()
 
   for (const record of records) {
@@ -232,7 +234,7 @@ function validateRelationships(snapshot: Snapshot): void {
   }
 
   validateThreads(snapshot, threads)
-  validatePatches(snapshot, threads, patches)
+  validateWorkItems(snapshot, threads, workItems)
 
   for (const { id, dependsOn } of records) {
     for (const dependency of dependsOn ?? []) {

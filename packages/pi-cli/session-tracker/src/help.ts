@@ -2,9 +2,9 @@ import type { z } from 'zod'
 import {
   blockedReview,
   completedReview,
-  patchSchema,
   threadCreateSchema,
   threadSchema,
+  workItemSchema,
 } from './schema.js'
 
 type Shape = Record<string, z.ZodType>
@@ -23,26 +23,26 @@ function fields(shape: Shape, excluded: string[] = []): { required: string; opti
 /*
  * Describe create and update payloads using the corresponding record schema.
  */
-function recordHelp(kind: 'thread' | 'patch', create: boolean): string {
-  const shape = kind === 'patch'
-    ? patchSchema.shape
+function recordHelp(kind: 'thread' | 'workItem', create: boolean): string {
+  const shape = kind === 'workItem'
+    ? workItemSchema.shape
     : create
     ? threadCreateSchema.shape
     : threadSchema.shape
   const excluded = [
     ...(create ? [] : ['id']),
-    ...(kind === 'patch' ? ['review'] : ['raisedDuring']),
+    ...(kind === 'workItem' ? ['review'] : ['raisedDuring']),
   ]
   const selected = fields(shape, excluded)
-  const statuses = (kind === 'thread' ? threadSchema.shape.status : patchSchema.shape.status)
+  const statuses = (kind === 'thread' ? threadSchema.shape.status : workItemSchema.shape.status)
     .options.join(', ')
   const example = kind === 'thread'
     ? create
       ? `thread-create '{"title":"Work","parent":null}'`
       : `thread-update 01 '{"status":"parked","next":"Resume later"}'`
     : create
-    ? `patch-create '{"id":"02","title":"Patch","thread":"01","status":"ready"}'`
-    : `patch-update 02 '{"status":"active"}'`
+    ? `work-item-create '{"id":"02","title":"WorkItem","thread":"01","status":"ready"}'`
+    : `work-item-update 02 '{"status":"active"}'`
   return `
 ${create ? 'JSON required' : 'Fields that cannot be unset'}: ${selected.required || 'none'}
 ${create ? 'JSON optional' : 'Fields that can be unset with null'}: ${selected.optional || 'none'}
@@ -53,10 +53,10 @@ ${
   }
 Status: ${statuses}
 ${
-    kind === 'patch'
-      ? `reviewMode: ${patchSchema.shape.reviewMode.unwrap().options.join(', ')}
+    kind === 'workItem'
+      ? `reviewMode: ${workItemSchema.shape.reviewMode.unwrap().options.join(', ')}
 worker: {delegationId, sessionId}; sessionId is the full Pi UUID. Set worker to null to clear.
-standalone: boolean; companions: array of patch IDs.
+standalone: boolean; companions: array of workItem IDs.
 needsHuman: boolean; only waiting with needsHuman true requests human attention.
 Leaving waiting clears needsHuman. Status is not review approval.
 Review handoffs must be changed with review-set or review-complete.
@@ -67,7 +67,7 @@ at most 240 characters. ${
     kind === 'thread'
       ? 'parent is the conceptual parent thread ID or null for a root'
         + (create ? '; omitted id is generated and status defaults to ready' : '')
-      : 'thread is a thread ID; parent is a patch ID'
+      : 'thread is a thread ID; parent is a WorkItem ID'
   }.
 dependsOn is an array of IDs; references is an array of nonempty strings.
 IDs are strings of letters, digits, underscores or hyphens, starting with a letter or digit.
@@ -117,10 +117,10 @@ export function jsonHelp(type: string): string {
       return recordHelp('thread', true)
     case 'thread-update':
       return recordHelp('thread', false)
-    case 'patch-create':
-      return recordHelp('patch', true)
-    case 'patch-update':
-      return recordHelp('patch', false)
+    case 'work-item-create':
+      return recordHelp('workItem', true)
+    case 'work-item-update':
+      return recordHelp('workItem', false)
     case 'review-set':
       return reviewHelp(false)
     case 'review-complete':

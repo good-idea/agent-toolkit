@@ -54,25 +54,25 @@ test('tool mutations are visible to CLI and status uses current Pi identity', as
     action: 'create',
     data: { parent: null, id: '01', title: 'Work', status: 'active' },
   })
-  await tracker.call('tracker_patch', {
+  await tracker.call('tracker_work_item', {
     action: 'create',
-    data: { id: '01a', title: 'Patch', thread: '01', status: 'ready' },
+    data: { id: '01a', title: 'WorkItem', thread: '01', status: 'ready' },
   })
   await tracker.call('tracker_focus', { action: 'set', id: '01' })
   const status = await tracker.call('tracker_status', { view: 'actionable' })
   expect(status.structuredContent).toMatchObject({
-    result: { focus: '01', patches: [{ id: '01a', status: 'ready' }] },
+    result: { focus: '01', workItems: [{ id: '01a', status: 'ready' }] },
   })
   const cli = await runProgram(['show'], tracker.env)
   expect(JSON.parse(cli.stdout)).toMatchObject({
     focus: '01',
-    patches: [{ id: '01a', status: 'ready' }],
+    workItems: [{ id: '01a', status: 'ready' }],
   })
   tracker.switchSession('session-two')
   await expect(tracker.call('tracker_status', { view: 'show' })).rejects.toThrow()
   await tracker.call('tracker_init', {})
   const other = await tracker.call('tracker_status', { view: 'show' })
-  expect(other.structuredContent).toMatchObject({ result: { threads: [], patches: [] } })
+  expect(other.structuredContent).toMatchObject({ result: { threads: [], workItems: [] } })
 })
 
 test('removed batch tool and view are unavailable at the tool boundary', async () => {
@@ -94,7 +94,7 @@ test('invalid fields, unknown references and stale reviews do not change state',
   ).rejects.toThrow()
   await expect(tracker.call('tracker_init', { sessionId: 'other' })).rejects.toThrow()
   await expect(
-    tracker.call('tracker_patch', {
+    tracker.call('tracker_work_item', {
       action: 'create',
       data: { id: 'p', title: 'x', thread: 'missing', status: 'ready' },
     }),
@@ -103,9 +103,9 @@ test('invalid fields, unknown references and stale reviews do not change state',
     action: 'create',
     data: { parent: null, id: 't', title: 'Thread', status: 'active' },
   })
-  await tracker.call('tracker_patch', {
+  await tracker.call('tracker_work_item', {
     action: 'create',
-    data: { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
+    data: { id: 'p', title: 'WorkItem', thread: 't', status: 'ready' },
   })
   await expect(
     tracker.call('tracker_review', {
@@ -121,8 +121,8 @@ test('invalid fields, unknown references and stale reviews do not change state',
     }),
   ).rejects.toThrow('Stale')
   const snapshot = await tracker.json('show')
-  expect(snapshot.patches[0]).toMatchObject({ id: 'p', status: 'ready' })
-  expect(snapshot.patches[0].review).toBeUndefined()
+  expect(snapshot.workItems[0]).toMatchObject({ id: 'p', status: 'ready' })
+  expect(snapshot.workItems[0].review).toBeUndefined()
 })
 
 test('review handoff and completion return the generated identity and persist approval', async () => {
@@ -132,9 +132,9 @@ test('review handoff and completion return the generated identity and persist ap
     action: 'create',
     data: { parent: null, id: 't', title: 'Thread', status: 'active' },
   })
-  await tracker.call('tracker_patch', {
+  await tracker.call('tracker_work_item', {
     action: 'create',
-    data: { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
+    data: { id: 'p', title: 'WorkItem', thread: 't', status: 'ready' },
   })
   const revision = 'a'.repeat(40)
   const opened = await tracker.call('tracker_review', {
@@ -161,9 +161,9 @@ test('review handoff and completion return the generated identity and persist ap
   expect(Value.Check(schema, invalidReview)).toBe(false)
   const shown = await tracker.call('tracker_status', { view: 'show' })
   const invalidStatus = structuredClone(shown.structuredContent) as {
-    result: { patches: { status: string }[] }
+    result: { workItems: { status: string }[] }
   }
-  invalidStatus.result.patches[0]!.status = 'not-a-status'
+  invalidStatus.result.workItems[0]!.status = 'not-a-status'
   expect(Value.Check(tracker.tools.get('tracker_status')!.outputSchema!, invalidStatus)).toBe(false)
   await tracker.call('tracker_review', {
     action: 'complete',
@@ -177,7 +177,7 @@ test('review handoff and completion return the generated identity and persist ap
     },
   })
   const snapshot = await tracker.json('show')
-  expect(snapshot.patches[0]).toMatchObject({
+  expect(snapshot.workItems[0]).toMatchObject({
     status: 'done',
     review: { state: 'completed', outcome: 'approved' },
   })
@@ -202,11 +202,11 @@ test('updates and return focus change the shared snapshot and footer', async () 
   await tracker.call('tracker_focus', { action: 'set', id: 'a' })
   await tracker.call('tracker_focus', { action: 'set', id: 'b' })
   await tracker.call('tracker_focus', { action: 'return' })
-  await tracker.call('tracker_patch', {
+  await tracker.call('tracker_work_item', {
     action: 'create',
-    data: { id: 'p', title: 'Patch', thread: 'b', status: 'ready' },
+    data: { id: 'p', title: 'WorkItem', thread: 'b', status: 'ready' },
   })
-  await tracker.call('tracker_patch', {
+  await tracker.call('tracker_work_item', {
     action: 'update',
     id: 'p',
     data: { status: 'active' },
@@ -215,7 +215,7 @@ test('updates and return focus change the shared snapshot and footer', async () 
   expect(snapshot).toMatchObject({
     focus: 'a',
     threads: [{ id: 'a' }, { id: 'b', status: 'active', next: 'Continue' }],
-    patches: [{ id: 'p', status: 'active' }],
+    workItems: [{ id: 'p', status: 'active' }],
   })
   expect(tracker.ctx.ui.setStatus).toHaveBeenLastCalledWith(
     'session-tracker',
@@ -231,7 +231,7 @@ test('tool parameters accept current statuses and reject legacy statuses for bot
       action: 'create',
       data: { parent: null, id: `t-${status}`, title: status, status },
     })
-    await tracker.call('tracker_patch', {
+    await tracker.call('tracker_work_item', {
       action: 'create',
       data: { id: `p-${status}`, title: status, thread: `t-${status}`, status },
     })
@@ -241,7 +241,7 @@ test('tool parameters accept current statuses and reject legacy statuses for bot
       action: 'create',
       data: { parent: null, id: 'bad', title: 'Bad', status },
     })).rejects.toThrow()
-    await expect(tracker.call('tracker_patch', {
+    await expect(tracker.call('tracker_work_item', {
       action: 'create',
       data: { id: 'bad', title: 'Bad', thread: 't-ready', status },
     })).rejects.toThrow()
@@ -255,18 +255,18 @@ test('tool marks explicit human waiting and clears the flag on leaving waiting',
     action: 'create',
     data: { parent: null, id: 't', title: 'Thread', status: 'active' },
   })
-  await tracker.call('tracker_patch', {
+  await tracker.call('tracker_work_item', {
     action: 'create',
-    data: { id: 'p', title: 'Patch', thread: 't', status: 'waiting', needsHuman: true },
+    data: { id: 'p', title: 'WorkItem', thread: 't', status: 'waiting', needsHuman: true },
   })
-  expect((await tracker.json('status', '--view', 'attention', '--json')).patches).toMatchObject([{
+  expect((await tracker.json('status', '--view', 'attention', '--json')).workItems).toMatchObject([{
     id: 'p',
   }])
-  await tracker.call('tracker_patch', { action: 'update', id: 'p', data: { status: 'active' } })
-  const patch = (await tracker.json('show')).patches[0]
-  expect(patch.status).toBe('active')
-  expect(patch.needsHuman).toBeUndefined()
-  expect((await tracker.json('status', '--view', 'attention', '--json')).patches).toEqual([])
+  await tracker.call('tracker_work_item', { action: 'update', id: 'p', data: { status: 'active' } })
+  const workItem = (await tracker.json('show')).workItems[0]
+  expect(workItem.status).toBe('active')
+  expect(workItem.needsHuman).toBeUndefined()
+  expect((await tracker.json('status', '--view', 'attention', '--json')).workItems).toEqual([])
 })
 
 test('worker and Lumiere handoff survive CLI recovery and require the exact viewer identity', async () => {
@@ -277,9 +277,9 @@ test('worker and Lumiere handoff survive CLI recovery and require the exact view
     data: { parent: null, id: 't', title: 'Work', status: 'active' },
   })
   const worker = { delegationId: 'worker-1', sessionId: '123e4567-e89b-42d3-a456-426614174000' }
-  await tracker.call('tracker_patch', {
+  await tracker.call('tracker_work_item', {
     action: 'create',
-    data: { id: 'p', title: 'Patch', thread: 't', status: 'active', worker },
+    data: { id: 'p', title: 'WorkItem', thread: 't', status: 'active', worker },
   })
   const revision = `${'a'.repeat(40)}..${'b'.repeat(40)}`
   const lumiere = { target: `commit:${'b'.repeat(40)}`, windowId: '@12', paneId: '%34' }
@@ -294,7 +294,7 @@ test('worker and Lumiere handoff survive CLI recovery and require the exact view
     next: 'wait',
   }
   await tracker.call('tracker_review', { action: 'set', id: 'p', data })
-  const saved = JSON.parse((await runProgram(['show'], tracker.env)).stdout).patches[0]
+  const saved = JSON.parse((await runProgram(['show'], tracker.env)).stdout).workItems[0]
   expect(saved).toMatchObject({ worker, review: { ...data, handoffId: expect.any(String) } })
   const completion = {
     handoffId: saved.review.handoffId,
@@ -311,12 +311,12 @@ test('worker and Lumiere handoff survive CLI recovery and require the exact view
     }),
   ).rejects.toThrow(/mismatched/)
   await tracker.call('tracker_review', { action: 'complete', id: 'p', data: completion })
-  await tracker.call('tracker_patch', {
+  await tracker.call('tracker_work_item', {
     action: 'update',
     id: 'p',
     data: { status: 'active', worker: null },
   })
-  const recovered = JSON.parse((await runProgram(['show'], tracker.env)).stdout).patches[0]
+  const recovered = JSON.parse((await runProgram(['show'], tracker.env)).stdout).workItems[0]
   expect(recovered.worker).toBeUndefined()
   expect(recovered.review).toMatchObject({
     state: 'superseded',
@@ -331,9 +331,9 @@ test('Lumiere rejects mixed targets and unpinned or mismatched ranges', async ()
     action: 'create',
     data: { parent: null, id: 't', title: 'Work', status: 'active' },
   })
-  await tracker.call('tracker_patch', {
+  await tracker.call('tracker_work_item', {
     action: 'create',
-    data: { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
+    data: { id: 'p', title: 'WorkItem', thread: 't', status: 'ready' },
   })
   const lumiere = { target: `commit:${'b'.repeat(40)}`, windowId: '@1', paneId: '%2' }
   const data = {
@@ -359,7 +359,7 @@ test('Lumiere rejects mixed targets and unpinned or mismatched ranges', async ()
       .toThrow()
   }
   await expect(
-    tracker.call('tracker_patch', {
+    tracker.call('tracker_work_item', {
       action: 'update',
       id: 'p',
       data: {
@@ -367,7 +367,7 @@ test('Lumiere rejects mixed targets and unpinned or mismatched ranges', async ()
       },
     }),
   ).rejects.toThrow()
-  const saved = JSON.parse((await runProgram(['show'], tracker.env)).stdout).patches[0]
+  const saved = JSON.parse((await runProgram(['show'], tracker.env)).stdout).workItems[0]
   expect(saved).not.toHaveProperty('review')
 })
 

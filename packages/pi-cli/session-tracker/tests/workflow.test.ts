@@ -4,16 +4,16 @@ import { parseSnapshot } from '../src/model.js'
 import { createSessionStore } from '../src/store.js'
 import { createTestTracker } from './cli-harness.js'
 
-async function statusSession(patches: object[]) {
+async function statusSession(workItems: object[]) {
   const { root, json } = createTestTracker('workflow')
   const store = createSessionStore(join(root, 'session-tracker'), 'workflow')
   await store.init(
     parseSnapshot({
-      version: 1,
+      version: 2,
       focus: null,
       returnTo: [],
       threads: [{ id: 't', title: 'Work', status: 'active' }],
-      patches,
+      workItems,
     }),
     { type: 'init' },
   )
@@ -30,7 +30,7 @@ test('blocked preparation without human action is absent from attention but expl
     reason: 'Tool unavailable',
   }
   const { json } = await statusSession([
-    { id: 'p', title: 'Patch', thread: 't', status: 'blocked', review: blocked },
+    { id: 'p', title: 'WorkItem', thread: 't', status: 'blocked', review: blocked },
     {
       id: 'f',
       title: 'Feedback',
@@ -48,11 +48,11 @@ test('blocked preparation without human action is absent from attention but expl
     },
   ])
   expect(
-    (await json('status', '--view', 'attention', '--json')).patches.map((p: { id: string }) =>
+    (await json('status', '--view', 'attention', '--json')).workItems.map((p: { id: string }) =>
       p.id
     ),
   ).toEqual(['f', 'h'])
-  expect((await json('status', '--json')).patches).toMatchObject([
+  expect((await json('status', '--json')).workItems).toMatchObject([
     { id: 'p', status: 'blocked', review: { state: 'blocked', reason: 'Tool unavailable' } },
     { id: 'f', status: 'waiting', needsHuman: true },
     { id: 'h', status: 'blocked', review: { humanAction: 'Allow staging' } },
@@ -73,12 +73,12 @@ test('saved changes-requested agent review is actionable without releasing its d
     window: 's:1 review',
   }
   const { json } = await statusSession([
-    { id: 'p', title: 'Patch', thread: 't', status: 'ready', review },
+    { id: 'p', title: 'WorkItem', thread: 't', status: 'ready', review },
     { id: 'd', title: 'Dependent', thread: 't', status: 'ready', dependsOn: ['p'] },
   ])
-  expect((await json('status', '--view', 'attention', '--json')).patches).toEqual([])
+  expect((await json('status', '--view', 'attention', '--json')).workItems).toEqual([])
   expect(
-    (await json('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
+    (await json('status', '--view', 'actionable', '--json')).workItems.map((p: { id: string }) =>
       p.id
     ),
   ).toEqual(['p'])
@@ -91,32 +91,32 @@ async function commandSession() {
   return command
 }
 
-test('ready patches in parked threads are excluded until the thread resumes', async () => {
+test('ready workItems in parked threads are excluded until the thread resumes', async () => {
   const command = await commandSession()
   await command('thread-create', { parent: null, id: 'park', title: 'Parked', status: 'parked' })
-  await command('patch-create', { id: 'p', title: 'Patch', thread: 'park', status: 'ready' })
-  await command('patch-create', { id: 'q', title: 'Independent', thread: 't', status: 'ready' })
+  await command('work-item-create', { id: 'p', title: 'WorkItem', thread: 'park', status: 'ready' })
+  await command('work-item-create', { id: 'q', title: 'Independent', thread: 't', status: 'ready' })
   expect(
-    (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
+    (await command('status', '--view', 'actionable', '--json')).workItems.map((p: { id: string }) =>
       p.id
     ),
   ).toEqual(['q'])
   await command('thread-update', 'park', { status: 'active' })
   expect(
-    (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
+    (await command('status', '--view', 'actionable', '--json')).workItems.map((p: { id: string }) =>
       p.id
     ),
   ).toEqual(['p', 'q'])
 })
 
-test('a patch with requested changes is actionable but does not unblock its dependent', async () => {
+test('a workItem with requested changes is actionable but does not unblock its dependent', async () => {
   const command = await commandSession()
   await command(
-    'patch-create',
-    { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
+    'work-item-create',
+    { id: 'p', title: 'WorkItem', thread: 't', status: 'ready' },
   )
   await command(
-    'patch-create',
+    'work-item-create',
     { id: 'd', title: 'Dependent', thread: 't', status: 'ready', dependsOn: ['p'] },
   )
   const revision = 'a'.repeat(40)
@@ -135,12 +135,12 @@ test('a patch with requested changes is actionable but does not unblock its depe
       window: 's:1 review',
     },
   )
-  expect((await command('status', '--view', 'actionable', '--json')).patches).toEqual([])
+  expect((await command('status', '--view', 'actionable', '--json')).workItems).toEqual([])
   await command(
     'review-complete',
     'p',
     {
-      handoffId: opened.patches[0].review.handoffId,
+      handoffId: opened.workItems[0].review.handoffId,
       revision,
       tuicrPath,
       outcome: 'changes-requested',
@@ -148,18 +148,18 @@ test('a patch with requested changes is actionable but does not unblock its depe
     },
   )
   expect(
-    (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
+    (await command('status', '--view', 'actionable', '--json')).workItems.map((p: { id: string }) =>
       p.id
     ),
   ).toEqual(['p'])
-  expect((await command('status', '--view', 'attention', '--json')).patches).toEqual([])
+  expect((await command('status', '--view', 'attention', '--json')).workItems).toEqual([])
 })
 
 test('a technical review preparation blocker does not ask for human attention', async () => {
   const command = await commandSession()
   await command(
-    'patch-create',
-    { id: 'p', title: 'Patch', thread: 't', status: 'ready' },
+    'work-item-create',
+    { id: 'p', title: 'WorkItem', thread: 't', status: 'ready' },
   )
   await command(
     'review-set',
@@ -173,19 +173,19 @@ test('a technical review preparation blocker does not ask for human attention', 
       reason: 'Tool unavailable',
     },
   )
-  expect((await command('status', '--view', 'attention', '--json')).patches).toEqual([])
-  expect((await command('status', '--view', 'actionable', '--json')).patches).toEqual([])
-  expect((await command('show')).patches[0].review).toMatchObject({
+  expect((await command('status', '--view', 'attention', '--json')).workItems).toEqual([])
+  expect((await command('status', '--view', 'actionable', '--json')).workItems).toEqual([])
+  expect((await command('show')).workItems[0].review).toMatchObject({
     state: 'blocked',
     reason: 'Tool unavailable',
   })
 })
 
-test('a human-review patch with changes requested becomes actionable', async () => {
+test('a human-review workItem with changes requested becomes actionable', async () => {
   const command = await commandSession()
-  await command('patch-create', {
+  await command('work-item-create', {
     id: 'p',
-    title: 'Patch',
+    title: 'WorkItem',
     thread: 't',
     status: 'ready',
     reviewMode: 'human',
@@ -203,18 +203,18 @@ test('a human-review patch with changes requested becomes actionable', async () 
     window: 's:1 review',
   })
   const completed = await command('review-complete', 'p', {
-    handoffId: opened.patches[0].review.handoffId,
+    handoffId: opened.workItems[0].review.handoffId,
     revision,
     tuicrPath,
     outcome: 'changes-requested',
     next: 'Fix findings',
   })
-  expect(completed.patches[0].review).toMatchObject({
+  expect(completed.workItems[0].review).toMatchObject({
     state: 'completed',
     outcome: 'changes-requested',
   })
   expect(
-    (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
+    (await command('status', '--view', 'actionable', '--json')).workItems.map((p: { id: string }) =>
       p.id
     ),
   ).toEqual(['p'])
@@ -222,14 +222,14 @@ test('a human-review patch with changes requested becomes actionable', async () 
 
 test('human review mode alone does not prevent a done dependency from releasing work', async () => {
   const command = await commandSession()
-  await command('patch-create', {
+  await command('work-item-create', {
     id: 'p',
-    title: 'Patch',
+    title: 'WorkItem',
     thread: 't',
     status: 'done',
     reviewMode: 'human',
   })
-  await command('patch-create', {
+  await command('work-item-create', {
     id: 'd',
     title: 'Dependent',
     thread: 't',
@@ -237,18 +237,18 @@ test('human review mode alone does not prevent a done dependency from releasing 
     dependsOn: ['p'],
   })
   expect(
-    (await command('status', '--view', 'actionable', '--json')).patches.map((p: { id: string }) =>
+    (await command('status', '--view', 'actionable', '--json')).workItems.map((p: { id: string }) =>
       p.id
     ),
   ).toEqual(['d'])
-  expect((await command('status', '--view', 'attention', '--json')).patches).toEqual([])
-  expect((await command('show')).patches[0].review).toBeUndefined()
+  expect((await command('status', '--view', 'attention', '--json')).workItems).toEqual([])
+  expect((await command('show')).workItems[0].review).toBeUndefined()
 })
 
 test('commented review waits without approving or releasing a dependent', async () => {
   const command = await commandSession()
-  await command('patch-create', { id: 'p', title: 'Patch', thread: 't', status: 'ready' })
-  await command('patch-create', {
+  await command('work-item-create', { id: 'p', title: 'WorkItem', thread: 't', status: 'ready' })
+  await command('work-item-create', {
     id: 'd',
     title: 'Dependent',
     thread: 't',
@@ -267,18 +267,18 @@ test('commented review waits without approving or releasing a dependent', async 
     tuicrPath,
     window: 's:1 review',
   })
-  expect(opened.patches[0].status).toBe('waiting')
+  expect(opened.workItems[0].status).toBe('waiting')
   const completed = await command('review-complete', 'p', {
-    handoffId: opened.patches[0].review.handoffId,
+    handoffId: opened.workItems[0].review.handoffId,
     revision,
     tuicrPath,
     outcome: 'commented',
     next: 'Consider feedback',
   })
-  expect(completed.patches[0]).toMatchObject({
+  expect(completed.workItems[0]).toMatchObject({
     status: 'waiting',
     review: { state: 'completed', outcome: 'commented' },
   })
-  expect((await command('status', '--view', 'actionable', '--json')).patches).toEqual([])
-  expect((await command('status', '--view', 'attention', '--json')).patches).toEqual([])
+  expect((await command('status', '--view', 'actionable', '--json')).workItems).toEqual([])
+  expect((await command('status', '--view', 'attention', '--json')).workItems).toEqual([])
 })

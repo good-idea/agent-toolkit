@@ -3,7 +3,7 @@ import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works
 import { statusColors, type statusReport, waitingForHuman } from '../src/report.js'
 
 type Report = ReturnType<typeof statusReport>
-type Patch = Report['patches'][number]
+type WorkItem = Report['workItems'][number]
 type Thread = Report['threads'][number]
 type Color = 'accent' | 'warning' | 'success' | 'error' | 'muted' | 'text'
 
@@ -53,14 +53,14 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
     add(text, 'accent', true)
   }
   add('Session tracker field guide', 'accent', true)
-  heading('Threads and patches')
+  heading('Threads and WorkItems')
   add('Threads: an objective or line of work worth returning to.')
-  add('Patches: a focused, independently reviewable unit within a thread.')
+  add('WorkItems: a focused, independently reviewable unit within a thread.')
   add("If you're switching what you're working toward, it's probably a thread.", 'accent', true)
-  add("If you're breaking down how to accomplish it, it's probably a patch.", 'accent', true)
+  add("If you're breaking down how to accomplish it, it's probably a WorkItem.", 'accent', true)
   add('Threads form a tree by parent; the focused thread is outlined and shows its next action.')
-  add('In a patch row, ● marks the patch ID; the Thread field shows its owner.')
-  heading('Status (threads and patches)')
+  add('In a WorkItem row, ● marks the WorkItem ID; the Thread field shows its owner.')
+  heading('Status (threads and WorkItems)')
   const statuses = [
     ['ready', 'ready to work'],
     ['active', 'work in progress'],
@@ -73,33 +73,33 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
     add(`${status}: ${description}`, statusColors[status])
   }
   add('Status is not approval. A human review mode alone is not a handoff or approval.')
-  heading('Patch marker and action')
-  add('● marks each patch; its color reflects status and readiness.')
+  heading('WorkItem marker and action')
+  add('● marks each WorkItem; its color reflects status and readiness.')
   for (const [status] of statuses) {
     const color = statusColors[status]
     const marker = theme ? theme.fg(color, '●') : '●'
     lines.push(...wrapped(`${marker} ${theme ? '' : `${color}: `}${status}`, width))
   }
   add(
-    'Ready patches: incomplete prerequisites or a blocked handoff are error; an open review is warning.',
+    'Ready WorkItems: incomplete prerequisites or a blocked handoff are error; an open review is warning.',
   )
   add(
-    'Ready patches are actionable when prerequisites are complete and no handoff is open or blocked.',
+    'Ready WorkItems are actionable when prerequisites are complete and no handoff is open or blocked.',
   )
-  add('Park a thread to defer its patches; ready patches in parked threads are not actionable.')
-  add('The footer counts patches by status; only active blinks, and ✓ marks done.')
+  add('Park a thread to defer its WorkItems; ready WorkItems in parked threads are not actionable.')
+  add('The footer counts WorkItems by status; only active blinks, and ✓ marks done.')
   heading('Commands')
   add('/tracker — compact status')
   add('/tracker guide (alias: /tracker ?) — field guide')
   add('/tracker full — include completed items')
   add('/tracker status --full — full display details')
-  add('/tracker open <patch-id> [worker|review] — navigate to a recorded target')
+  add('/tracker open <work-item-id> [worker|review] — navigate to a recorded target')
   add('/tracker --help — command help')
   return lines.join('\n')
 }
 
 type Column = { header: string; width: number; key: string }
-type Row = { values: Record<string, string>; status: string; patch: boolean }
+type Row = { values: Record<string, string>; status: string; workItem: boolean }
 
 function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): void {
   const border = theme.fg('muted', '│')
@@ -115,7 +115,7 @@ function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): v
     cells: string[],
     colors: (Color | undefined)[],
     header = false,
-    patch = false,
+    workItem = false,
   ): void {
     const parts = columns.map((column, index) => wrapped(cells[index] ?? '', column.width))
     const height = Math.max(...parts.map(part => part.length))
@@ -123,7 +123,7 @@ function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): v
       const rendered = columns.map((column, index) => {
         const text = parts[index][i] ?? ''
         const padded = text + ' '.repeat(Math.max(0, column.width - visibleWidth(text)))
-        const styled = !header && patch && column.key === 'id'
+        const styled = !header && workItem && column.key === 'id'
           ? padded
           : theme.fg(colors[index] ?? 'text', header ? theme.bold(padded) : padded)
         return ` ${styled} `
@@ -139,7 +139,7 @@ function table(lines: string[], columns: Column[], rows: Row[], theme: Theme): v
       columns.map(column => row.values[column.key] ?? ''),
       columns.map(column => column.key === 'status' ? statusColor(row.status) : undefined),
       false,
-      row.patch,
+      row.workItem,
     )
   }
   rule('└', '┴', '┘')
@@ -298,16 +298,18 @@ function section(
   if (!rows.length) {
     line(
       lines,
-      title === 'Threads' ? 'No threads recorded.' : 'No patches in this view.',
+      title === 'Threads' ? 'No threads recorded.' : 'No WorkItems in this view.',
       width,
       theme,
     )
     return
   }
-  const patches = title === 'Patches'
-  const idWidth = patches ? Math.max(4, ...rows.map(row => visibleWidth(row.values.id))) : 4
-  const threadWidth = patches ? Math.max(6, ...rows.map(row => visibleWidth(row.values.thread))) : 0
-  const count = patches ? 5 : 4
+  const workItems = title === 'WorkItems'
+  const idWidth = workItems ? Math.max(4, ...rows.map(row => visibleWidth(row.values.id))) : 4
+  const threadWidth = workItems
+    ? Math.max(6, ...rows.map(row => visibleWidth(row.values.thread)))
+    : 0
+  const count = workItems ? 5 : 4
   if (threadOptions) {
     lines.push(
       ...threadTree(
@@ -319,13 +321,13 @@ function section(
         threadOptions.blockers,
       ),
     )
-  } else if (width >= Math.max(44, idWidth + threadWidth + (patches ? 40 : 35))) {
+  } else if (width >= Math.max(44, idWidth + threadWidth + (workItems ? 40 : 35))) {
     const fixed = idWidth + threadWidth + 14
     const remaining = width - (count * 3 + 1) - fixed
     const titleWidth = Math.floor(remaining / 2)
     const columns: Column[] = [
       { header: 'ID', key: 'id', width: idWidth },
-      ...(patches ? [{ header: 'Thread', key: 'thread', width: threadWidth }] : []),
+      ...(workItems ? [{ header: 'Thread', key: 'thread', width: threadWidth }] : []),
       { header: 'Title', key: 'title', width: titleWidth },
       { header: 'Status', key: 'status', width: 14 },
       { header: 'Next', key: 'next', width: remaining - titleWidth },
@@ -334,11 +336,11 @@ function section(
   } else {
     for (const row of rows) {
       for (
-        const key of patches
+        const key of workItems
           ? ['id', 'thread', 'title', 'status', 'next']
           : ['id', 'title', 'status', 'next']
       ) {
-        if (key === 'id' && title === 'Patches') {
+        if (key === 'id' && title === 'WorkItems') {
           lines.push(...wrapped(`${theme.fg('text', 'id: ')}${row.values.id}`, width))
         } else {
           line(
@@ -354,43 +356,43 @@ function section(
   }
   for (let i = 0; i < records.length; i++) {
     const record = records[i] as Record<string, unknown>
-    const patch = title === 'Patches' ? record as Patch : undefined
+    const workItem = title === 'WorkItems' ? record as WorkItem : undefined
     if (full) {
       const fields = Object.entries(record).filter(([key]) =>
         !['id', 'title', 'status', 'next', 'reviewMode'].includes(key)
       )
-      if (patch || fields.length || record.next !== undefined) {
+      if (workItem || fields.length || record.next !== undefined) {
         line(lines, `Details: ${safe(String(record.id))}`, width, theme, 'accent')
       }
-      if (patch) {
+      if (workItem) {
         line(
           lines,
-          `Review: ${patch.reviewMode ?? 'undecided'} · Waiting for human: ${
-            waitingForHuman(patch) ? 'yes' : 'no'
+          `Review: ${workItem.reviewMode ?? 'undecided'} · Waiting for human: ${
+            waitingForHuman(workItem) ? 'yes' : 'no'
           }`,
           width,
           theme,
         )
       }
-      if (!patch && record.next !== undefined) details(lines, record.next, 'Next', width, theme)
+      if (!workItem && record.next !== undefined) details(lines, record.next, 'Next', width, theme)
       for (const [key, value] of fields) details(lines, value, fieldLabel(key), width, theme)
-      if (patch && !patch.review) details(lines, 'none', 'Review preparation', width, theme)
-      if (patch && !patch.dependsOn) details(lines, [], 'Prerequisites', width, theme)
-    } else if (patch?.review?.state === 'blocked') {
+      if (workItem && !workItem.review) details(lines, 'none', 'Review preparation', width, theme)
+      if (workItem && !workItem.dependsOn) details(lines, [], 'Prerequisites', width, theme)
+    } else if (workItem?.review?.state === 'blocked') {
       line(
         lines,
-        `${safe(patch.id)} review blocked: ${safe(patch.review.reason)}${
-          patch.review.humanAction ? `; human action: ${safe(patch.review.humanAction)}` : ''
+        `${safe(workItem.id)} review blocked: ${safe(workItem.review.reason)}${
+          workItem.review.humanAction ? `; human action: ${safe(workItem.review.humanAction)}` : ''
         }`,
         width,
         theme,
         'warning',
       )
-    } else if (patch?.review?.state === 'open') {
+    } else if (workItem?.review?.state === 'open') {
       line(
         lines,
-        `${safe(patch.id)} review open: ${safe(patch.review.window)}; next: ${
-          safe(patch.review.next)
+        `${safe(workItem.id)} review open: ${safe(workItem.review.window)}; next: ${
+          safe(workItem.review.next)
         }`,
         width,
         theme,
@@ -400,7 +402,7 @@ function section(
     if (
       !full && typeof record.statusNote === 'string'
       && (record.status === 'blocked'
-        || (patch && (waitingForHuman(patch) || patch.review?.state === 'blocked')))
+        || (workItem && (waitingForHuman(workItem) || workItem.review?.state === 'blocked')))
     ) {
       line(
         lines,
@@ -424,7 +426,7 @@ export function renderStatusTable(
   width = Number.isFinite(width) ? Math.max(1, Math.floor(width)) : 1
   const lines: string[] = []
   const views: Record<Report['view'], string> = {
-    full: 'All patches',
+    full: 'All WorkItems',
     actionable: 'Actionable',
     attention: 'Human attention',
   }
@@ -437,10 +439,10 @@ export function renderStatusTable(
     width,
     theme,
   )
-  function toRows(records: (Report['threads'][number] | Patch)[]): Row[] {
+  function toRows(records: (Report['threads'][number] | WorkItem)[]): Row[] {
     return records.map(record => ({
       status: record.status,
-      patch: 'thread' in record,
+      workItem: 'thread' in record,
       values: {
         id: 'thread' in record
           ? theme.fg(
@@ -461,7 +463,10 @@ export function renderStatusTable(
     }))
   }
   for (
-    const [title, records] of [['Threads', report.threads], ['Patches', report.patches]] as const
+    const [title, records] of [['Threads', report.threads], [
+      'WorkItems',
+      report.workItems,
+    ]] as const
   ) {
     const visible = title === 'Threads'
       ? visibleThreads(records as Thread[], !!options.hideDone)

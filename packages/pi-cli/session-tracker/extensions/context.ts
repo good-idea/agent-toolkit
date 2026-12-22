@@ -48,8 +48,8 @@ function footerGroups(snapshot: Snapshot): FooterGroup[] {
     blocked: 0,
     done: 0,
   }
-  for (const patch of snapshot.patches) {
-    if (patch.status !== 'parked') counts[patch.status]++
+  for (const workItem of snapshot.workItems) {
+    if (workItem.status !== 'parked') counts[workItem.status]++
   }
   return statusOrder.flatMap(status => counts[status] ? [{ status, count: counts[status] }] : [])
 }

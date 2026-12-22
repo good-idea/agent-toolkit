@@ -89,9 +89,9 @@ function createProgram(
   program.addHelpText(
     'after',
     `
-Status views: full shows all patches; actionable shows ready patches in non-parked
+Status views: full shows all WorkItems; actionable shows ready WorkItems in non-parked
     threads with completed prerequisites and no open or blocked handoff.
-    Attention shows waiting patches with needsHuman true, open handoffs, and blocked
+    Attention shows waiting WorkItems with needsHuman true, open handoffs, and blocked
     handoffs only when humanAction is present. Review mode alone is not a handoff or approval.
 Examples:
     session-tracker thread-create '{"id":"01","title":"Work","parent":null,"status":"active"}' --reason 'Start work'
@@ -99,7 +99,7 @@ Examples:
     session-tracker review-set 01 '{"state":"blocked","worktree":"/repo","branch":"feature","checks":"pending","next":"Ask permission","reason":"Index locked","humanAction":"Allow staging"}'
     session-tracker review-set 01 '{"state":"open","worktree":"/repo","branch":"feature","revision":"<full-sha>","window":"session:1 review-name","tuicrPath":"/absolute/review.json","checks":"tests passed","next":"Await feedback"}'
     session-tracker review-complete 01 '{"handoffId":"<handoff-id>","revision":"<full-sha>","tuicrPath":"/absolute/review.json","outcome":"approved","next":"Await integration decision"}'
-    session-tracker patch-update 01 '{"worker":{"delegationId":"worker-1","sessionId":"<full-pi-session-uuid>"}}'
+    session-tracker work-item-update 01 '{"worker":{"delegationId":"worker-1","sessionId":"<full-pi-session-uuid>"}}'
     session-tracker review-set 01 '{"state":"open","worktree":"/repo","branch":"feature","revision":"<full-base>..<full-tip>","window":"review","lumiere":{"target":"commit:<full-tip>","windowId":"@1","paneId":"%2"},"checks":"tests passed","next":"Await feedback"}'
 Each open generates a handoffId; recover it with show and use the ID for that review.
 Revisions require a full lowercase SHA or full base..tip, not refs or abbreviations.
@@ -138,7 +138,7 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
         ...(options.reference !== undefined ? { reference: options.reference } : {}),
       }
       if (type === 'init') command = { type, ...metadata }
-      else if (type === 'thread-create' || type === 'patch-create') {
+      else if (type === 'thread-create' || type === 'work-item-create') {
         const data = jsonObject(params[0]!)
         command = {
           type,
@@ -147,7 +147,7 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
           ...metadata,
         }
       } else if (
-        type === 'thread-update' || type === 'patch-update' || type === 'review-set'
+        type === 'thread-update' || type === 'work-item-update' || type === 'review-set'
         || type === 'review-complete'
       ) {
         command = { type, id: params[0]!, data: jsonObject(params[1]!), ...metadata }
@@ -162,8 +162,8 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
     ['status', '', 'Report recorded state'],
     ['thread-create', '<json>', 'Create a thread'],
     ['thread-update', '<id> <json>', 'Update thread fields'],
-    ['patch-create', '<json>', 'Create a patch'],
-    ['patch-update', '<id> <json>', 'Update patch fields'],
+    ['work-item-create', '<json>', 'Create a WorkItem'],
+    ['work-item-update', '<id> <json>', 'Update WorkItem fields'],
     ['review-set', '<id> <json>', 'Record blocked preparation or an open review'],
     ['review-complete', '<id> <json>', 'Record outcome for an exact handoff'],
     ['focus', '<id>', 'Switch focus'],

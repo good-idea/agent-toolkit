@@ -6,7 +6,7 @@ import {
 import { Type } from 'typebox'
 import { z } from 'zod'
 import { executeTracker, type TrackerOperation } from '../src/app.js'
-import { patchSchema, threadSchema } from '../src/schema.js'
+import { threadSchema, workItemSchema } from '../src/schema.js'
 import { resolveSession } from '../src/session.js'
 import { refreshFooter, trackerEnv } from './context.js'
 import { parameters } from './parameters.js'
@@ -17,7 +17,7 @@ const namespace = { name: 'tracker', description: 'Explicit session-local coordi
  * fields stay discoverable without maintaining another copy of the model.
  */
 const threadOutput = Type.Unsafe(z.toJSONSchema(threadSchema))
-const patchOutput = Type.Unsafe(z.toJSONSchema(patchSchema))
+const workItemOutput = Type.Unsafe(z.toJSONSchema(workItemSchema))
 const outputSchema = Type.Object({
   result: Type.Object({
     focus: Type.Union([Type.String(), Type.Null()]),
@@ -25,10 +25,10 @@ const outputSchema = Type.Object({
     version: Type.Optional(Type.Number()),
     view: Type.Optional(Type.String()),
     threads: Type.Optional(Type.Array(threadOutput)),
-    patches: Type.Optional(Type.Array(patchOutput)),
+    workItems: Type.Optional(Type.Array(workItemOutput)),
     record: Type.Optional(
-      Type.Union([threadOutput, patchOutput], {
-        description: 'Affected thread or patch, including review handoff ID when opened',
+      Type.Union([threadOutput, workItemOutput], {
+        description: 'Affected thread or WorkItem, including review handoff ID when opened',
       }),
     ),
   }),
@@ -46,7 +46,7 @@ async function run(command: TrackerOperation, ctx: ExtensionContext) {
   const output = command.type === 'show' || command.type === 'status' ? result : {
     focus: result.focus,
     returnTo: result.returnTo,
-    record: [...result.threads, ...result.patches].find(item => item.id === id),
+    record: [...result.threads, ...result.workItems].find(item => item.id === id),
   }
   const text = JSON.stringify(output)
   const truncated = truncateHead(text)
@@ -102,14 +102,17 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
   })
   pi.registerTool({
     ...common,
-    name: 'tracker_patch',
-    label: 'Tracker patch',
+    name: 'tracker_work_item',
+    label: 'Tracker WorkItem',
     description:
-      'Create or update a patch. Status is not approval; needsHuman marks waiting for a user.',
-    parameters: parameters.patch,
+      'Create or update a WorkItem. Status is not approval; needsHuman marks waiting for a user.',
+    parameters: parameters.workItem,
     async execute(_id, args, _signal, _update, ctx) {
       const { action, ...rest } = args
-      return run({ type: action === 'create' ? 'patch-create' : 'patch-update', ...rest }, ctx)
+      return run(
+        { type: action === 'create' ? 'work-item-create' : 'work-item-update', ...rest },
+        ctx,
+      )
     },
   })
   pi.registerTool({

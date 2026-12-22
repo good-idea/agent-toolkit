@@ -55,16 +55,16 @@ async function fixture(themed = false) {
   return { ctx, dir, env, emit, statuses, store }
 }
 
-async function initPatches(store: ReturnType<typeof createSessionStore>, statuses: string[]) {
+async function initWorkItems(store: ReturnType<typeof createSessionStore>, statuses: string[]) {
   await store.init(
     parseSnapshot({
-      version: 1,
+      version: 2,
       focus: null,
       returnTo: [],
       threads: [{ id: 'main', title: 'Main', status: 'active' }],
-      patches: statuses.map((status, index) => ({
+      workItems: statuses.map((status, index) => ({
         id: `p${index}`,
-        title: `Patch ${index}`,
+        title: `WorkItem ${index}`,
         thread: 'main',
         status,
       })),
@@ -73,9 +73,9 @@ async function initPatches(store: ReturnType<typeof createSessionStore>, statuse
   )
 }
 
-test('footer counts actual patch statuses in order, with theme colors and no parked group', async () => {
+test('footer counts actual workItem statuses in order, with theme colors and no parked group', async () => {
   const { ctx, statuses, store } = await fixture(true)
-  await initPatches(store, ['done', 'ready', 'active', 'waiting', 'blocked', 'parked', 'done'])
+  await initWorkItems(store, ['done', 'ready', 'active', 'waiting', 'blocked', 'parked', 'done'])
   expect(trackerEnv(ctx).PI_SESSION_ID).toBe('actual-session')
   vi.useFakeTimers()
   await refreshFooter(ctx)
@@ -93,7 +93,7 @@ test('footer counts actual patch statuses in order, with theme colors and no par
 test('footer clears for missing, empty, parked-only and deleted trackers', async () => {
   const { ctx, statuses, store } = await fixture()
   await refreshFooter(ctx)
-  await initPatches(store, ['parked'])
+  await initWorkItems(store, ['parked'])
   await refreshFooter(ctx)
   await store.clear('actual-session')
   await refreshFooter(ctx)
@@ -102,7 +102,7 @@ test('footer clears for missing, empty, parked-only and deleted trackers', async
 
 test('refresh and shutdown stop animation, and no UI invalidates in-flight refreshes', async () => {
   const { ctx, emit, statuses, store } = await fixture()
-  await initPatches(store, ['active'])
+  await initWorkItems(store, ['active'])
   vi.useFakeTimers()
   await refreshFooter(ctx)
   vi.advanceTimersByTime(700)
@@ -119,7 +119,7 @@ test('refresh and shutdown stop animation, and no UI invalidates in-flight refre
 
 test('ticks use the last snapshot and deletion refresh stops the timer', async () => {
   const { ctx, statuses, store } = await fixture()
-  await initPatches(store, ['active'])
+  await initWorkItems(store, ['active'])
   vi.useFakeTimers()
   await refreshFooter(ctx)
   await store.clear('actual-session')
@@ -133,7 +133,7 @@ test('ticks use the last snapshot and deletion refresh stops the timer', async (
 
 test('footer does not wait for a held tracker lock', async () => {
   const { ctx, dir, statuses, store } = await fixture()
-  await initPatches(store, ['ready'])
+  await initWorkItems(store, ['ready'])
   await mkdir(join(dir, 'session-tracker', 'actual-session', 'session.lock'), { mode: 0o700 })
   await refreshFooter(ctx)
   expect(statuses).toEqual([undefined])
@@ -152,7 +152,7 @@ test('settlement reflects external CLI initialization and tracker removal', asyn
   ).toBe(0)
   expect(
     (await runProgram([
-      'patch-create',
+      'work-item-create',
       '{"id":"01","title":"Work","thread":"work","status":"ready"}',
     ], env)).exitCode,
   ).toBe(0)
@@ -164,7 +164,7 @@ test('settlement reflects external CLI initialization and tracker removal', asyn
 
 test('settlement restores footer after transient lock contention', async () => {
   const { dir, emit, statuses, store } = await fixture()
-  await initPatches(store, ['done'])
+  await initWorkItems(store, ['done'])
   const lock = join(dir, 'session-tracker', 'actual-session', 'session.lock')
   await mkdir(lock, { mode: 0o700 })
   await emit('session_start')

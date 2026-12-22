@@ -4,11 +4,11 @@ import type { Snapshot } from '../src/model.js'
 import { statusReport } from '../src/report.js'
 
 const base: Snapshot = {
-  version: 1,
+  version: 2,
   focus: null,
   returnTo: [],
   threads: [{ id: 'T', title: 'Thread', status: 'active' }],
-  patches: [{ id: 'P', title: 'Patch', thread: 'T', status: 'ready' }],
+  workItems: [{ id: 'P', title: 'WorkItem', thread: 'T', status: 'ready' }],
 }
 const handoffId = '123e4567-e89b-42d3-a456-426614174000'
 const revision = 'a'.repeat(40)
@@ -40,21 +40,21 @@ function complete(snapshot: Snapshot, outcome: string) {
 describe('mutation commands', () => {
   it('normalizes changes, records removals and leaves the input untouched', () => {
     const result = applyCommand(base, {
-      type: 'patch-update',
+      type: 'work-item-update',
       id: 'P',
       data: { title: ' New ', next: null },
     })
-    expect(result.snapshot.patches[0].title).toBe('New')
-    expect(base.patches[0].title).toBe('Patch')
+    expect(result.snapshot.workItems[0].title).toBe('New')
+    expect(base.workItems[0].title).toBe('WorkItem')
     expect(result.event.transition).toEqual({
-      from: '{"title":"Patch","next":null}',
+      from: '{"title":"WorkItem","next":null}',
       to: '{"title":"New","next":null}',
     })
   })
 
   it('opens a handoff in waiting and checks the identity of its completion', () => {
     const snapshot = opened()
-    expect(snapshot.patches[0]).toMatchObject({
+    expect(snapshot.workItems[0]).toMatchObject({
       status: 'waiting',
       review: { state: 'open', handoffId, branch: 'main' },
     })
@@ -71,7 +71,7 @@ describe('mutation commands', () => {
         },
       })
     ).toThrow(/mismatched/)
-    expect(snapshot.patches[0].status).toBe('waiting')
+    expect(snapshot.workItems[0].status).toBe('waiting')
   })
 
   it.each(
@@ -80,7 +80,7 @@ describe('mutation commands', () => {
     'maps review outcome %s to %s and records the transition',
     (outcome, status) => {
       const result = complete(opened(), outcome)
-      expect(result.snapshot.patches[0]).toMatchObject({
+      expect(result.snapshot.workItems[0]).toMatchObject({
         status,
         review: { state: 'completed', outcome, handoffId },
       })
@@ -100,8 +100,9 @@ describe('mutation commands', () => {
   it('does not treat a comment as approval when work is subsequently completed', () => {
     const commented = complete(opened(), 'commented').snapshot
     const done =
-      applyCommand(commented, { type: 'patch-update', id: 'P', data: { status: 'done' } }).snapshot
-    expect(done.patches[0]).toMatchObject({
+      applyCommand(commented, { type: 'work-item-update', id: 'P', data: { status: 'done' } })
+        .snapshot
+    expect(done.workItems[0]).toMatchObject({
       status: 'done',
       review: { state: 'completed', outcome: 'commented' },
     })
@@ -121,12 +122,12 @@ describe('mutation commands', () => {
         humanAction: 'Grant access',
       },
     })
-    expect(result.snapshot.patches[0]).toMatchObject({
+    expect(result.snapshot.workItems[0]).toMatchObject({
       status: 'blocked',
       review: { state: 'blocked', humanAction: 'Grant access' },
     })
     expect(() =>
-      applyCommand(result.snapshot, { type: 'patch-update', id: 'P', data: { status: 'done' } })
+      applyCommand(result.snapshot, { type: 'work-item-update', id: 'P', data: { status: 'done' } })
     ).toThrow(/done status/)
   })
 
@@ -135,7 +136,7 @@ describe('mutation commands', () => {
     status => {
       const initial: Snapshot = {
         ...base,
-        patches: [...base.patches, {
+        workItems: [...base.workItems, {
           id: 'Q',
           title: 'Dependent',
           thread: 'T',
@@ -158,16 +159,22 @@ describe('mutation commands', () => {
           humanAction: 'Grant access',
         },
       }).snapshot
-      expect(statusReport(blocked, 'attention').patches.map(patch => patch.id)).toEqual(['P'])
+      expect(statusReport(blocked, 'attention').workItems.map(workItem => workItem.id)).toEqual([
+        'P',
+      ])
       expect(() =>
         applyCommand(blocked, {
-          type: 'patch-update',
+          type: 'work-item-update',
           id: 'P',
           data: { status: 'done', reviewMode: 'agent' },
         })
       ).toThrow(/done status/)
-      const restarted = applyCommand(blocked, { type: 'patch-update', id: 'P', data: { status } })
-      expect(restarted.snapshot.patches[0].review).toMatchObject({
+      const restarted = applyCommand(blocked, {
+        type: 'work-item-update',
+        id: 'P',
+        data: { status },
+      })
+      expect(restarted.snapshot.workItems[0].review).toMatchObject({
         state: 'superseded',
         previous: {
           state: 'blocked',
@@ -189,30 +196,33 @@ describe('mutation commands', () => {
         status,
         review: { state: 'superseded', previous: { humanAction: 'Grant access' } },
       })
-      expect(statusReport(restarted.snapshot, 'attention').patches).toEqual([])
-      expect(statusReport(restarted.snapshot, 'actionable').patches.map(patch => patch.id)).toEqual(
-        status === 'ready' ? ['P'] : [],
-      )
+      expect(statusReport(restarted.snapshot, 'attention').workItems).toEqual([])
+      expect(statusReport(restarted.snapshot, 'actionable').workItems.map(workItem => workItem.id))
+        .toEqual(
+          status === 'ready' ? ['P'] : [],
+        )
       expect(() =>
         applyCommand(restarted.snapshot, {
-          type: 'patch-update',
+          type: 'work-item-update',
           id: 'P',
           data: { status: 'done' },
         })
       ).toThrow(/done status/)
       const completed = applyCommand(restarted.snapshot, {
-        type: 'patch-update',
+        type: 'work-item-update',
         id: 'P',
         data: { status: 'done', reviewMode: 'agent' },
       }).snapshot
-      expect(statusReport(completed, 'actionable').patches.map(patch => patch.id)).toEqual(['Q'])
+      expect(statusReport(completed, 'actionable').workItems.map(workItem => workItem.id)).toEqual([
+        'Q',
+      ])
     },
   )
 
   it('releases a dependent only after a fresh matched approval following a restart', () => {
     const initial: Snapshot = {
       ...base,
-      patches: [...base.patches, {
+      workItems: [...base.workItems, {
         id: 'Q',
         title: 'Dependent',
         thread: 'T',
@@ -221,17 +231,20 @@ describe('mutation commands', () => {
       }],
     }
     const approved = complete(opened(initial), 'approved').snapshot
-    expect(statusReport(approved, 'actionable').patches.map(patch => patch.id)).toEqual(['Q'])
+    expect(statusReport(approved, 'actionable').workItems.map(workItem => workItem.id)).toEqual([
+      'Q',
+    ])
     const restarted =
-      applyCommand(approved, { type: 'patch-update', id: 'P', data: { status: 'active' } }).snapshot
-    expect(statusReport(restarted, 'actionable').patches).toEqual([])
+      applyCommand(approved, { type: 'work-item-update', id: 'P', data: { status: 'active' } })
+        .snapshot
+    expect(statusReport(restarted, 'actionable').workItems).toEqual([])
     expect(() => complete(restarted, 'approved')).toThrow(/mismatched/)
     const freshId = '123e4567-e89b-42d3-a456-426614174001'
     const fresh = applyCommand(restarted, { type: 'review-set', id: 'P', data: open }, {
       createId: () => freshId,
     }).snapshot
     expect(() => complete(fresh, 'approved')).toThrow(/mismatched/)
-    expect(statusReport(fresh, 'actionable').patches).toEqual([])
+    expect(statusReport(fresh, 'actionable').workItems).toEqual([])
     const reapproved = applyCommand(fresh, {
       type: 'review-complete',
       id: 'P',
@@ -243,19 +256,25 @@ describe('mutation commands', () => {
         next: 'Done',
       },
     }).snapshot
-    expect(reapproved.patches[0]).toMatchObject({
+    expect(reapproved.workItems[0]).toMatchObject({
       status: 'done',
       review: { state: 'completed', outcome: 'approved', handoffId: freshId },
     })
-    expect(statusReport(reapproved, 'actionable').patches.map(patch => patch.id)).toEqual(['Q'])
+    expect(statusReport(reapproved, 'actionable').workItems.map(workItem => workItem.id)).toEqual([
+      'Q',
+    ])
   })
 
   it.each(['ready', 'active'] as const)(
     'supersedes an approval on restart to %s and prevents stale release',
     status => {
       const approved = complete(opened(), 'approved').snapshot
-      const restarted = applyCommand(approved, { type: 'patch-update', id: 'P', data: { status } })
-      expect(restarted.snapshot.patches[0]).toMatchObject({
+      const restarted = applyCommand(approved, {
+        type: 'work-item-update',
+        id: 'P',
+        data: { status },
+      })
+      expect(restarted.snapshot.workItems[0]).toMatchObject({
         status,
         review: { state: 'superseded', previous: { outcome: 'approved', handoffId } },
       })
@@ -265,7 +284,7 @@ describe('mutation commands', () => {
       })
       expect(() =>
         applyCommand(restarted.snapshot, {
-          type: 'patch-update',
+          type: 'work-item-update',
           id: 'P',
           data: { status: 'done' },
         })
@@ -276,39 +295,44 @@ describe('mutation commands', () => {
 
   it('supersedes an open handoff when work resumes and rejects its late result', () => {
     const restarted = applyCommand(opened(), {
-      type: 'patch-update',
+      type: 'work-item-update',
       id: 'P',
       data: { status: 'ready' },
     })
-    expect(restarted.snapshot.patches[0].review).toMatchObject({
+    expect(restarted.snapshot.workItems[0].review).toMatchObject({
       state: 'superseded',
       previous: { state: 'open', handoffId },
     })
     expect(() => complete(restarted.snapshot, 'approved')).toThrow(/mismatched/)
     expect(() =>
-      applyCommand(restarted.snapshot, { type: 'patch-update', id: 'P', data: { status: 'done' } })
+      applyCommand(restarted.snapshot, {
+        type: 'work-item-update',
+        id: 'P',
+        data: { status: 'done' },
+      })
     ).toThrow(/done status/)
   })
 
   it('allows completion without a human handoff regardless of review mode', () => {
     const result = applyCommand(base, {
-      type: 'patch-update',
+      type: 'work-item-update',
       id: 'P',
       data: { status: 'done', reviewMode: 'human' },
     })
-    expect(result.snapshot.patches[0]).toMatchObject({ status: 'done', reviewMode: 'human' })
-    expect(result.snapshot.patches[0].review).toBeUndefined()
+    expect(result.snapshot.workItems[0]).toMatchObject({ status: 'done', reviewMode: 'human' })
+    expect(result.snapshot.workItems[0].review).toBeUndefined()
   })
 
   it('permits explicit agent-only completion after superseding a handoff', () => {
     const restarted = applyCommand(opened(), {
-      type: 'patch-update',
+      type: 'work-item-update',
       id: 'P',
       data: { status: 'active', reviewMode: 'agent' },
     }).snapshot
     const done =
-      applyCommand(restarted, { type: 'patch-update', id: 'P', data: { status: 'done' } }).snapshot
-    expect(done.patches[0]).toMatchObject({
+      applyCommand(restarted, { type: 'work-item-update', id: 'P', data: { status: 'done' } })
+        .snapshot
+    expect(done.workItems[0]).toMatchObject({
       status: 'done',
       reviewMode: 'agent',
       review: { state: 'superseded', previous: { handoffId } },
@@ -318,17 +342,19 @@ describe('mutation commands', () => {
   it('clears and audits needsHuman when leaving waiting', () => {
     const waiting: Snapshot = {
       ...base,
-      patches: [{ ...base.patches[0], status: 'waiting', needsHuman: true }],
+      workItems: [{ ...base.workItems[0], status: 'waiting', needsHuman: true }],
     }
     const result = applyCommand(waiting, {
-      type: 'patch-update',
+      type: 'work-item-update',
       id: 'P',
       data: { status: 'active' },
     })
-    expect(result.snapshot.patches[0]).not.toHaveProperty('needsHuman')
+    expect(result.snapshot.workItems[0]).not.toHaveProperty('needsHuman')
     expect(JSON.parse(result.event.transition!.from)).toMatchObject({ needsHuman: true })
     expect(JSON.parse(result.event.transition!.to)).toMatchObject({ needsHuman: null })
-    expect(() => applyCommand(base, { type: 'patch-update', id: 'P', data: { needsHuman: true } }))
+    expect(() =>
+      applyCommand(base, { type: 'work-item-update', id: 'P', data: { needsHuman: true } })
+    )
       .toThrow(/needsHuman/)
   })
 

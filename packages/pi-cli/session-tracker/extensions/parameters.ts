@@ -1,10 +1,10 @@
 import { type TSchema, Type } from 'typebox'
-import { completedReview, patchSchema, threadSchema } from '../src/schema.js'
+import { completedReview, threadSchema, workItemSchema } from '../src/schema.js'
 
 const id = Type.String({
   pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$',
   description:
-    'Stable thread or patch ID; prefer short numeric IDs with an optional short prefix; preserve leading zeros',
+    'Stable thread or WorkItem ID; prefer short numeric IDs with an optional short prefix; preserve leading zeros',
 })
 const text = Type.String({ minLength: 1 })
 const list = Type.Array(text)
@@ -22,7 +22,7 @@ const threadFields = {
   ...common,
   status: Type.Union(threadSchema.shape.status.options.map(value => Type.Literal(value))),
 }
-const patchFields = {
+const workItemFields = {
   ...common,
   thread: id,
   worker: Type.Object({
@@ -33,14 +33,14 @@ const patchFields = {
     }),
   }, { additionalProperties: false }),
   reviewMode: Type.Union(
-    patchSchema.shape.reviewMode.unwrap().options.map(value => Type.Literal(value)),
+    workItemSchema.shape.reviewMode.unwrap().options.map(value => Type.Literal(value)),
   ),
   needsHuman: Type.Boolean({
     description: 'Waiting requires human action; cleared when leaving waiting',
   }),
   standalone: Type.Boolean(),
   companions: Type.Array(id),
-  status: Type.Union(patchSchema.shape.status.options.map(value => Type.Literal(value))),
+  status: Type.Union(workItemSchema.shape.status.options.map(value => Type.Literal(value))),
 }
 
 /* Updates may remove optional fields with null; required fields cannot be removed. */
@@ -60,18 +60,18 @@ const threadCreate = Type.Object({
     description: 'Conceptual parent thread ID, or null for a root',
   }),
 }, objectOptions)
-const patchCreate = Type.Object({
+const workItemCreate = Type.Object({
   id,
   title: text,
   thread: id,
-  status: patchFields.status,
-  ...Type.Partial(Type.Omit(Type.Object(patchFields), ['title', 'thread', 'status'])).properties,
+  status: workItemFields.status,
+  ...Type.Partial(Type.Omit(Type.Object(workItemFields), ['title', 'thread', 'status'])).properties,
 }, objectOptions)
 const threadUpdate = Type.Object(updateFields(threadFields, ['title', 'status']), {
   ...objectOptions,
   minProperties: 1,
 })
-const patchUpdate = Type.Object(updateFields(patchFields, ['title', 'status', 'thread']), {
+const workItemUpdate = Type.Object(updateFields(workItemFields, ['title', 'status', 'thread']), {
   ...objectOptions,
   minProperties: 1,
 })
@@ -136,7 +136,7 @@ export const parameters = {
   }, objectOptions),
   init: Type.Object(metadata, objectOptions),
   thread: records(threadCreate, threadUpdate),
-  patch: records(patchCreate, patchUpdate),
+  workItem: records(workItemCreate, workItemUpdate),
   focus: Type.Union([
     Type.Object({ action: Type.Literal('set'), id, ...metadata }, objectOptions),
     Type.Object({ action: Type.Literal('return'), ...metadata }, objectOptions),

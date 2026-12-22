@@ -5,7 +5,7 @@ import type { Snapshot } from '../src/schema.js'
 
 const exec = promisify(execFile)
 type Review = Extract<
-  NonNullable<Snapshot['patches'][number]['review']>,
+  NonNullable<Snapshot['workItems'][number]['review']>,
   { state: 'open'; lumiere: unknown }
 >
 type Run = (file: string, args: string[]) => Promise<string>

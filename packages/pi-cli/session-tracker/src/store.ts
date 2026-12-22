@@ -17,8 +17,27 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
-import { decodeStoredSnapshot } from './legacy.js'
 import { parseSnapshot, type Snapshot } from './model.js'
+import { SNAPSHOT_VERSION } from './schema.js'
+
+class UnsupportedSnapshotVersion extends Error {
+  constructor(version: unknown) {
+    super(
+      `Unsupported snapshot version ${
+        String(version)
+      }; expected ${SNAPSHOT_VERSION}; no changes made`,
+    )
+  }
+}
+
+function checkSnapshotVersion(snapshot: unknown): void {
+  if (
+    typeof snapshot === 'object' && snapshot !== null && 'version' in snapshot
+    && snapshot.version !== SNAPSHOT_VERSION
+  ) {
+    throw new UnsupportedSnapshotVersion(snapshot.version)
+  }
+}
 
 const text = z.string().trim().min(1)
 const eventInputSchema = z.strictObject({
@@ -146,7 +165,8 @@ export function createSessionStore(
     const rawEvents = eventsResult.value
     try {
       const envelope = envelopeSchema.parse(JSON.parse(rawSnapshot))
-      const snapshot = decodeStoredSnapshot(envelope.snapshot)
+      checkSnapshotVersion(envelope.snapshot)
+      const snapshot = parseSnapshot(envelope.snapshot)
       if (!rawEvents.endsWith('\n')) throw new Error('Incomplete JSONL')
       const events = rawEvents.slice(0, -1).split('\n').map(line =>
         eventSchema.parse(JSON.parse(line))
@@ -159,6 +179,7 @@ export function createSessionStore(
       }
       return { revision: envelope.revision, snapshot, events }
     } catch (error) {
+      if (error instanceof UnsupportedSnapshotVersion) throw error
       throw new Error(
         'Invalid snapshot or event history (possible revision gap); no changes made',
         { cause: error },
@@ -263,6 +284,15 @@ export function createSessionStore(
           ) {
             throw new Error('Session directory changed since confirmation; no changes made')
           }
+          // Refuse to clear unsupported snapshots, even when confirmation is explicit.
+          const raw = await readFile(snapshotPath, 'utf8').catch((error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') return undefined
+            throw error
+          })
+          if (raw !== undefined) {
+            const envelope = envelopeSchema.parse(JSON.parse(raw))
+            checkSnapshotVersion(envelope.snapshot)
+          }
           // Reserve a unique non-session container; rename never replaces another tracker.
           const container = join(root, `.clear-${randomUUID()}`)
           await mkdir(container, { mode: 0o700 })
@@ -288,11 +318,12 @@ export function createSessionStore(
       }
     },
     async init(snapshot: Snapshot, event: EventInput): Promise<StoreState> {
-      await mkdir(dir, { recursive: true, mode: 0o700 })
+      const initialSnapshot = parseSnapshot(snapshot)
+      eventInputSchema.parse(event)
+      await mkdir(root, { recursive: true, mode: 0o700 })
+      await mkdir(dir, { mode: 0o700 })
       return locked(async markReplaced => {
         // Exclusive creation reserves both names; never overwrite a partial initialization.
-        const initialSnapshot = parseSnapshot(snapshot)
-        eventInputSchema.parse(event)
         await writeFile(snapshotPath, '', { flag: 'wx', mode: 0o600 })
         await writeFile(eventsPath, '', { flag: 'wx', mode: 0o600 })
         await persist(initialSnapshot, 1, event, markReplaced)
