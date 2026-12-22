@@ -6,12 +6,12 @@
   ],
   "type": "module",
   "scripts": {
-    "task:create": "tsx ./packages/task/scripts/create-task.ts",
-    "task:list": "tsx ./packages/task/scripts/list-tasks.ts",
-    "task:update": "tsx ./packages/task/scripts/update-task.ts",
-    "task:validate": "tsx ./packages/task/scripts/validate-task.ts",
-    "task:validate-all": "tsx ./packages/task/scripts/validate-all.ts",
-    "task:fix-order": "tsx ./packages/task/scripts/fix-order.ts",
+    "task:create": "tsx ./packages/pi-cli/task/scripts/create-task.ts",
+    "task:list": "tsx ./packages/pi-cli/task/scripts/list-tasks.ts",
+    "task:update": "tsx ./packages/pi-cli/task/scripts/update-task.ts",
+    "task:validate": "tsx ./packages/pi-cli/task/scripts/validate-task.ts",
+    "task:validate-all": "tsx ./packages/pi-cli/task/scripts/validate-all.ts",
+    "task:fix-order": "tsx ./packages/pi-cli/task/scripts/fix-order.ts",
     "test": "vitest run",
     "test:all": "pnpm test",
     "type-check": "tsc --noEmit && tsc -p tsconfig.session-tags.json && tsc -p tsconfig.scoped-models.json",
@@ -50,30 +50,30 @@
   "packageManager": "pnpm@10.29.3",
   "pi": {
     "skills": [
-      "./packages/how-i-built-it/skills",
-      "./packages/interview-me/skills",
-      "./packages/orchestrate/skills",
-      "./packages/review/skills",
-      "./packages/select-model/skills",
-      "./packages/session-tracker/skills",
-      "./packages/shareable-pi-config/skills",
-      "./packages/task/skills",
-      "./packages/writing-for-agents/skills",
-      "./packages/writing-good-tests/skills"
+      "./packages/pi-cli/how-i-built-it/skills",
+      "./packages/pi-cli/interview-me/skills",
+      "./packages/pi-cli/orchestrate/skills",
+      "./packages/pi-cli/review/skills",
+      "./packages/pi-cli/select-model/skills",
+      "./packages/pi-cli/session-tracker/skills",
+      "./packages/pi-cli/shareable-pi-config/skills",
+      "./packages/pi-cli/task/skills",
+      "./packages/pi-cli/writing-for-agents/skills",
+      "./packages/pi-cli/writing-good-tests/skills"
     ],
     "prompts": [
-      "./packages/clarify/prompts"
+      "./packages/pi-cli/clarify/prompts"
     ],
     "extensions": [
-      "./packages/goal/extensions/index.ts",
-      "./packages/pi-tmux-name/extensions/index.ts",
-      "./packages/pi-wakatime/extensions/index.ts",
-      "./packages/select-model/extensions/index.ts",
-      "./packages/session-info/extensions/index.ts",
-      "./packages/session-tags/extensions/index.ts",
-      "./packages/session-tracker/extensions/index.ts",
-      "./packages/tmux-theme/extensions/index.ts",
-      "./packages/usage/extensions/index.ts"
+      "./packages/pi-cli/goal/extensions/index.ts",
+      "./packages/pi-cli/pi-tmux-name/extensions/index.ts",
+      "./packages/pi-cli/pi-wakatime/extensions/index.ts",
+      "./packages/pi-cli/select-model/extensions/index.ts",
+      "./packages/pi-cli/session-info/extensions/index.ts",
+      "./packages/pi-cli/session-tags/extensions/index.ts",
+      "./packages/pi-cli/session-tracker/extensions/index.ts",
+      "./packages/pi-cli/tmux-theme/extensions/index.ts",
+      "./packages/pi-cli/usage/extensions/index.ts"
     ]
   }
 }

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["packages/session-tags/**/*.ts"],
+  "include": ["packages/pi-cli/session-tags/**/*.ts"],
   "exclude": ["node_modules"]
 }

@@ -19,7 +19,7 @@ handles authentication with the usual `/login`, provider environment, or custom
 provider configuration. With no selection, an unknown model, or missing auth,
 naming does nothing. There is no fallback to the main agent's model. If you
 only want this extension, load its entry point with
-`pi -e /path/to/packages/pi-tmux-name/extensions/index.ts` instead of installing
+`pi -e /path/to/packages/pi-cli/pi-tmux-name/extensions/index.ts` instead of installing
 the toolkit; don't load it both ways.
 
 ## What the naming model sees

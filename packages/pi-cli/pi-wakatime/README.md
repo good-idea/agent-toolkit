@@ -8,7 +8,7 @@ This is separate from WakaTime's coding categories and AI line counts.
 Use the extension through the Agent Toolkit package. If you already load the
 toolkit, start a new Pi process (or use `/reload`); there is no second package to
 install. For standalone use from this checkout, pass
-`-e /path/to/agent-toolkit/packages/pi-wakatime/extensions/index.ts` instead.
+`-e /path/to/agent-toolkit/packages/pi-cli/pi-wakatime/extensions/index.ts` instead.
 
 Disable or remove the old `pi-wakatime` package (for example,
 `pi remove npm:pi-wakatime`, with `-l` if it was installed project-locally).

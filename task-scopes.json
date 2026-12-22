@@ -1,5 +1,5 @@
 {
-  "packagesDir": "packages",
+  "packagesDir": "packages/pi-cli",
   "planned": [
     "audit-sessions",
     "audit-toolkit",

@@ -35,7 +35,7 @@ function generate() {
       throw new Error(`Unregistered root resource directory: ./${type}; move it into a package`)
     }
   }
-  const packages = path.join(root, 'packages')
+  const packages = path.join(root, 'packages', 'pi-cli')
   if (existsSync(packages)) {
     for (
       const entry of readdirSync(packages, { withFileTypes: true }).sort((a, b) =>

@@ -11,15 +11,15 @@
   },
   "include": [
     "scripts/**/*.ts",
-    "packages/goal/extensions/index.ts",
-    "packages/goal/tests/goal.test.ts",
-    "packages/pi-wakatime/**/*.ts",
-    "packages/pi-tmux-name/**/*.ts",
-    "packages/session-tracker/**/*.ts",
-    "packages/task/**/*.ts",
-    "packages/session-info/**/*.ts",
-    "packages/tmux-theme/**/*.ts",
-    "packages/usage/**/*.ts"
+    "packages/pi-cli/goal/extensions/index.ts",
+    "packages/pi-cli/goal/tests/goal.test.ts",
+    "packages/pi-cli/pi-wakatime/**/*.ts",
+    "packages/pi-cli/pi-tmux-name/**/*.ts",
+    "packages/pi-cli/session-tracker/**/*.ts",
+    "packages/pi-cli/task/**/*.ts",
+    "packages/pi-cli/session-info/**/*.ts",
+    "packages/pi-cli/tmux-theme/**/*.ts",
+    "packages/pi-cli/usage/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -101,7 +101,7 @@ If a new idea B comes up during A, answer incidental questions directly. Park su
 - **Markdown:** link to an existing document such as DISCOVERY.md#patch-03 when it already owns the findings. Otherwise create a private session-local context file only when needed. Use stable headings such as “Patch 03” and link to context.md#patch-03. Keep decisions, evidence and unresolved questions there, not a second status table.
 - **Local event history:** record transitions and brief reasons automatically. Use the transcript for the full discussion.
 
-See the [MVP task](../../../docs/tasks/019-build-the-session-tracker-mvp/TASK.md) and [evaluation questions](../../../docs/tasks/019-build-the-session-tracker-mvp/EVALUATION.md).
+See the [MVP task](../../../../docs/tasks/019-build-the-session-tracker-mvp/TASK.md) and [evaluation questions](../../../../docs/tasks/019-build-the-session-tracker-mvp/EVALUATION.md).
 
 ## Testing skill discovery
 
@@ -113,7 +113,7 @@ For a worktree discovery test, set `TOOLKIT` to the absolute worktree path and
 launch Pi with the three explicit skill directories:
 
 ```bash
-pi --no-skills --skill "$TOOLKIT/packages/task/skills" --skill "$TOOLKIT/packages/select-model/skills" --skill "$TOOLKIT/packages/session-tracker/skills"
+pi --no-skills --skill "$TOOLKIT/packages/pi-cli/task/skills" --skill "$TOOLKIT/packages/pi-cli/select-model/skills" --skill "$TOOLKIT/packages/pi-cli/session-tracker/skills"
 ```
 
 Check startup diagnostics, then try `/skill:session-tracker status` to read the

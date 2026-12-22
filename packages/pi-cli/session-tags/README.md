@@ -1,7 +1,7 @@
 # Session tags
 
 Pi extension for automatic initialization and the agent `session_tags` tool.
-Load the toolkit as a Pi package, or try `pi -e ./packages/session-tags/extensions/index.ts`.
+Load the toolkit as a Pi package, or try `pi -e ./packages/pi-cli/session-tags/extensions/index.ts`.
 `/tags` manual commands are deferred.
 
 ## Defaults

@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
 const scripts = fileURLToPath(new URL('../scripts/', import.meta.url))
-const root = fileURLToPath(new URL('../../../', import.meta.url))
+const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const tsx = fileURLToPath(new URL('../node_modules/.bin/tsx', import.meta.url))
 
 it('runs task commands in a project without local templates, without changing repository data', () => {

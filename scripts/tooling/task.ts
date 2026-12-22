@@ -1,7 +1,7 @@
-import { createTask as createTaskWithAdapter } from '../../packages/task/src/app.js'
-import { nodeTaskAdapter } from '../../packages/task/src/node-adapter.js'
-import type { CreateTaskInput, TaskTreeNode } from '../../packages/task/src/ports.js'
-import type { TaskFrontmatter } from '../../packages/task/src/shared.js'
+import { createTask as createTaskWithAdapter } from '../../packages/pi-cli/task/src/app.js'
+import { nodeTaskAdapter } from '../../packages/pi-cli/task/src/node-adapter.js'
+import type { CreateTaskInput, TaskTreeNode } from '../../packages/pi-cli/task/src/ports.js'
+import type { TaskFrontmatter } from '../../packages/pi-cli/task/src/shared.js'
 import type { TaskScope } from './task-scopes.generated.js'
 
 export type { TaskScope } from './task-scopes.generated.js'

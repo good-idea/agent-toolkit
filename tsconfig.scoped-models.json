@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "include": [
-    "packages/select-model/**/*.ts"
+    "packages/pi-cli/select-model/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { loadScopes } from '../../packages/task/src/scopes.js'
+import { loadScopes } from '../../packages/pi-cli/task/src/scopes.js'
 
 const output = 'scripts/tooling/task-scopes.generated.ts'
 const scopes = loadScopes()

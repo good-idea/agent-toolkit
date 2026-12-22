@@ -7,7 +7,7 @@ Use [writing-for-agents](../skills/writing-for-agents/SKILL.md) to design instru
 In a fresh Pi session, use:
 
 ```text
-/skill:writing-for-agents Dry run: audit the existing skills under packages/*/skills/. Exclude writing-for-agents itself. Report findings and coverage only. Do not edit files or execute the workflows.
+/skill:writing-for-agents Dry run: audit the existing skills under packages/pi-cli/*/skills/. Exclude writing-for-agents itself. Report findings and coverage only. Do not edit files or execute the workflows.
 ```
 
 This tests the review procedure, not automatic discovery: the command explicitly loads the skill.

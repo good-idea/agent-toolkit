@@ -1,6 +1,6 @@
 // Compile-time contract checks: these declarations are never executed.
-import type { CreateTaskInput, TaskTreeNode } from '../../packages/task/src/ports.js'
-import type { TaskFrontmatter } from '../../packages/task/src/shared.js'
+import type { CreateTaskInput, TaskTreeNode } from '../../packages/pi-cli/task/src/ports.js'
+import type { TaskFrontmatter } from '../../packages/pi-cli/task/src/shared.js'
 import {
   createTask,
   type ProjectTaskFrontmatter,

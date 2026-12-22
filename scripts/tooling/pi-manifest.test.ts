@@ -26,7 +26,7 @@ function run(root: string, ...args: string[]) {
   return spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' })
 }
 function pkg(root: string, name: string, pi: object) {
-  put(root, `packages/${name}/package.json`, JSON.stringify({ pi }))
+  put(root, `packages/pi-cli/${name}/package.json`, JSON.stringify({ pi }))
 }
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
@@ -34,8 +34,12 @@ afterEach(() => {
 
 test('generation composes package paths, removes stale entries and is idempotent; check is nonmutating', () => {
   const root = fixture()
-  put(root, 'packages/z/extensions/index.ts', 'throw new Error("must not execute")')
-  put(root, 'packages/a/skills/new/SKILL.md', '---\nname: new\ndescription: new\n---\nBody\n')
+  put(root, 'packages/pi-cli/z/extensions/index.ts', 'throw new Error("must not execute")')
+  put(
+    root,
+    'packages/pi-cli/a/skills/new/SKILL.md',
+    '---\nname: new\ndescription: new\n---\nBody\n',
+  )
   pkg(root, 'z', { extensions: ['./extensions/index.ts'] })
   pkg(root, 'a', { skills: ['./skills'] })
   const before = readFileSync(path.join(root, 'package.json'), 'utf8')
@@ -45,8 +49,8 @@ test('generation composes package paths, removes stale entries and is idempotent
   const generated = readFileSync(path.join(root, 'package.json'), 'utf8')
   expect(JSON.parse(generated).pi).toEqual({
     custom: 'kept',
-    extensions: ['./packages/z/extensions/index.ts'],
-    skills: ['./packages/a/skills'],
+    extensions: ['./packages/pi-cli/z/extensions/index.ts'],
+    skills: ['./packages/pi-cli/a/skills'],
   })
   expect(run(root, '--check').status).toBe(0)
   expect(run(root).status).toBe(0)
@@ -56,14 +60,14 @@ test('generation composes package paths, removes stale entries and is idempotent
 test('check catches drift after package manifest changes without writing', () => {
   const root = fixture()
   expect(run(root).status).toBe(0)
-  put(root, 'packages/new/skills/new/SKILL.md', '---\nname: new\ndescription: new\n---\n')
+  put(root, 'packages/pi-cli/new/skills/new/SKILL.md', '---\nname: new\ndescription: new\n---\n')
   pkg(root, 'new', { skills: ['./skills'] })
   const stale = readFileSync(path.join(root, 'package.json'), 'utf8')
   expect(run(root, '--check').status).toBe(1)
   expect(readFileSync(path.join(root, 'package.json'), 'utf8')).toBe(stale)
   expect(run(root).status).toBe(0)
   expect(JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).pi.skills).toEqual([
-    './packages/new/skills',
+    './packages/pi-cli/new/skills',
   ])
   expect(run(root, '--check').status).toBe(0)
 })
@@ -87,8 +91,8 @@ test.each([
   ['glob', { skills: ['./skills/*'] }, 'explicit'],
 ])('rejects %s without modifying the root manifest', (_name, pi, message) => {
   const root = fixture()
-  put(root, 'packages/a/ext/file.ts', '')
-  put(root, 'packages/a/skills/one/SKILL.md', '---\nname: one\ndescription: one\n---\n')
+  put(root, 'packages/pi-cli/a/ext/file.ts', '')
+  put(root, 'packages/pi-cli/a/skills/one/SKILL.md', '---\nname: one\ndescription: one\n---\n')
   pkg(root, 'a', pi)
   const before = readFileSync(path.join(root, 'package.json'), 'utf8')
   const result = run(root)
@@ -103,10 +107,10 @@ test.each(['skills', 'prompts'])('rejects duplicate public %s names across packa
     if (type === 'skills') {
       put(
         root,
-        `packages/${name}/skills/same/SKILL.md`,
+        `packages/pi-cli/${name}/skills/same/SKILL.md`,
         '---\nname: same\ndescription: same\n---\n',
       )
-    } else put(root, `packages/${name}/prompts/same.md`, 'prompt')
+    } else put(root, `packages/pi-cli/${name}/prompts/same.md`, 'prompt')
     pkg(root, name, { [type]: [`./${type}`] })
   }
   const result = run(root)
@@ -116,7 +120,7 @@ test.each(['skills', 'prompts'])('rejects duplicate public %s names across packa
 
 test('missing skill description fails generation and check without modifying the manifest', () => {
   const root = fixture()
-  put(root, 'packages/a/skills/broken/SKILL.md', '---\nname: broken\n---\nBody\n')
+  put(root, 'packages/pi-cli/a/skills/broken/SKILL.md', '---\nname: broken\n---\nBody\n')
   pkg(root, 'a', { skills: ['./skills'] })
   const before = readFileSync(path.join(root, 'package.json'), 'utf8')
   for (const args of [[], ['--check']]) {
@@ -133,7 +137,7 @@ test.each([
   ['overlong description', `name: valid\ndescription: ${'x'.repeat(1025)}`, 'description exceeds'],
 ])('rejects %s even when Pi loads the skill', (_label, frontmatter, diagnostic) => {
   const root = fixture()
-  put(root, 'packages/a/skills/valid/SKILL.md', `---\n${frontmatter}\n---\nBody\n`)
+  put(root, 'packages/pi-cli/a/skills/valid/SKILL.md', `---\n${frontmatter}\n---\nBody\n`)
   pkg(root, 'a', { skills: ['./skills'] })
   const before = readFileSync(path.join(root, 'package.json'), 'utf8')
   for (const args of [[], ['--check']]) {

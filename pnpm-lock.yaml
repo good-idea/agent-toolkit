@@ -52,9 +52,9 @@ importers:
         specifier: ^4.3.6
         version: 4.4.3
 
-  packages/clarify: {}
+  packages/pi-cli/clarify: {}
 
-  packages/goal:
+  packages/pi-cli/goal:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
@@ -63,27 +63,27 @@ importers:
         specifier: '*'
         version: 1.3.27
 
-  packages/how-i-built-it: {}
+  packages/pi-cli/how-i-built-it: {}
 
-  packages/interview-me: {}
+  packages/pi-cli/interview-me: {}
 
-  packages/orchestrate: {}
+  packages/pi-cli/orchestrate: {}
 
-  packages/pi-tmux-name:
+  packages/pi-cli/pi-tmux-name:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.0.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.0)(zod@4.4.3)
 
-  packages/pi-wakatime:
+  packages/pi-cli/pi-wakatime:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.0.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.0)(zod@4.4.3)
 
-  packages/review: {}
+  packages/pi-cli/review: {}
 
-  packages/select-model:
+  packages/pi-cli/select-model:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
@@ -95,7 +95,7 @@ importers:
         specifier: '*'
         version: 1.3.27
 
-  packages/session-info:
+  packages/pi-cli/session-info:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
@@ -107,7 +107,7 @@ importers:
         specifier: '*'
         version: 1.3.27
 
-  packages/session-tags:
+  packages/pi-cli/session-tags:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
@@ -116,14 +116,14 @@ importers:
         specifier: '*'
         version: 1.3.27
 
-  packages/session-tracker:
+  packages/pi-cli/session-tracker:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.0.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.0)(zod@4.4.3)
       '@earendil-works/pi-tui':
         specifier: '*'
-        version: 1.0.3
+        version: 1.0.0
       commander:
         specifier: 15.1.0
         version: 15.1.0
@@ -137,9 +137,9 @@ importers:
         specifier: ^4.3.6
         version: 4.4.3
 
-  packages/shareable-pi-config: {}
+  packages/pi-cli/shareable-pi-config: {}
 
-  packages/task:
+  packages/pi-cli/task:
     dependencies:
       tsx:
         specifier: ^4.22.3
@@ -148,24 +148,24 @@ importers:
         specifier: ^4.3.6
         version: 4.4.3
 
-  packages/tmux-theme:
+  packages/pi-cli/tmux-theme:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.0.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.0)(zod@4.4.3)
 
-  packages/usage:
+  packages/pi-cli/usage:
     dependencies:
       '@earendil-works/pi-coding-agent':
         specifier: '*'
         version: 1.0.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.0)(zod@4.4.3)
       '@earendil-works/pi-tui':
         specifier: '*'
-        version: 1.0.3
+        version: 1.0.0
 
-  packages/writing-for-agents: {}
+  packages/pi-cli/writing-for-agents: {}
 
-  packages/writing-good-tests: {}
+  packages/pi-cli/writing-good-tests: {}
 
 packages:
 
@@ -456,10 +456,6 @@ packages:
 
   '@earendil-works/pi-tui@1.0.0':
     resolution: {integrity: sha512-JsT7kXnpZA2YOtQu6RyriyxEO0eJIzPyfiH09bH+OLN5+s18HYkwaUD/tBkjhnSfMu6/50CQPRYJagzSP6HdPw==}
-    engines: {node: '>=22.19.0'}
-
-  '@earendil-works/pi-tui@1.0.3':
-    resolution: {integrity: sha512-C7b8Y+7iz+/oPEZUJubv6NPm3M/4ziq0hjQ2jhqMNpBwcXeqDMYKL2FYP90t2b5S1IoGc2io47dj5ZlIC1IZWg==}
     engines: {node: '>=22.19.0'}
 
   '@emnapi/core@2.0.0-alpha.3':
@@ -2244,7 +2240,7 @@ snapshots:
       '@earendil-works/pi-ai': 1.0.3(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(undici@8.10.2)(ws@8.22.0)(zod@4.4.3)
       '@earendil-works/pi-codemode': 1.0.3
       '@earendil-works/pi-mcp': 1.0.3
-      '@earendil-works/pi-tui': 1.0.3
+      '@earendil-works/pi-tui': 1.0.0
       '@silvia-odwyer/photon-node': 0.3.4
       chalk: 6.0.0
       cross-spawn: 7.0.6
@@ -2280,11 +2276,6 @@ snapshots:
   '@earendil-works/pi-telemetry@1.0.3': {}
 
   '@earendil-works/pi-tui@1.0.0':
-    dependencies:
-      get-east-asian-width: 1.6.0
-      marked: 18.0.11
-
-  '@earendil-works/pi-tui@1.0.3':
     dependencies:
       get-east-asian-width: 1.6.0
       marked: 18.0.11

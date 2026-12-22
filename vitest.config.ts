@@ -6,43 +6,43 @@ export default defineConfig({
       {
         test: {
           name: 'goal',
-          include: ['packages/goal/tests/goal.test.ts'],
+          include: ['packages/pi-cli/goal/tests/goal.test.ts'],
         },
       },
       {
         test: {
           name: 'scoped-models',
-          include: ['packages/select-model/tests/**/*.test.ts'],
+          include: ['packages/pi-cli/select-model/tests/**/*.test.ts'],
         },
       },
       {
         test: {
           name: 'session-tags',
-          include: ['packages/session-tags/tests/**/*.test.ts'],
+          include: ['packages/pi-cli/session-tags/tests/**/*.test.ts'],
         },
       },
       {
         test: {
           name: 'pi-wakatime',
-          include: ['packages/pi-wakatime/tests/**/*.test.ts'],
+          include: ['packages/pi-cli/pi-wakatime/tests/**/*.test.ts'],
         },
       },
       {
         test: {
           name: 'pi-tmux-name',
-          include: ['packages/pi-tmux-name/tests/**/*.test.ts'],
+          include: ['packages/pi-cli/pi-tmux-name/tests/**/*.test.ts'],
         },
       },
       {
         test: {
           name: 'session-tracker',
-          include: ['packages/session-tracker/tests/**/*.test.ts'],
+          include: ['packages/pi-cli/session-tracker/tests/**/*.test.ts'],
         },
       },
       {
         test: {
           name: 'tasks',
-          include: ['packages/task/tests/**/*.test.ts', 'scripts/tooling/**/*.test.ts'],
+          include: ['packages/pi-cli/task/tests/**/*.test.ts', 'scripts/tooling/**/*.test.ts'],
         },
       },
     ],

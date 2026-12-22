@@ -1,6 +1,6 @@
 # Skills
 
-Shared skills live in `packages/<capability>/skills/`. Reserve `.agents/skills/` for instructions used only when working on this repository. It can be absent. See the [canonical layout guide](../CONTRIBUTING.md#resource-and-project-layout).
+Shared skills live in `packages/pi-cli/<capability>/skills/`. Reserve `.agents/skills/` for instructions used only when working on this repository. It can be absent. See the [canonical layout guide](../CONTRIBUTING.md#resource-and-project-layout).
 
 See the [package catalog](../README.md#package-catalog) for available capabilities.
 
@@ -16,9 +16,9 @@ Invoke `execute-task` explicitly when starting implementation, including in a ma
 
 ## Adding a skill
 
-For authoring guidance and read-only audits, see [writing-for-agents](../packages/writing-for-agents/docs/WRITING-FOR-AGENTS.md).
+For authoring guidance and read-only audits, see [writing-for-agents](../packages/pi-cli/writing-for-agents/docs/WRITING-FOR-AGENTS.md).
 
-Create `packages/<capability>/skills/<name>/SKILL.md` with a YAML front matter block:
+Create `packages/pi-cli/<capability>/skills/<name>/SKILL.md` with a YAML front matter block:
 
 ```yaml
 ---

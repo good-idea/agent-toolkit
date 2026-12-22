@@ -5,7 +5,7 @@ provider pi is currently authorized for, in a centered bordered overlay. Each
 provider loads independently and shows its own spinner until it resolves. `esc`
 (or `enter` / `q`) closes.
 
-Load this extension through the toolkit package, or use `pi -e ./packages/usage/extensions/index.ts` for standalone use.
+Load this extension through the toolkit package, or use `pi -e ./packages/pi-cli/usage/extensions/index.ts` for standalone use.
 
 ## Layout
 

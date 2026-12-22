@@ -2,7 +2,7 @@
 
 The `session_info` tool and `/session-info [all|branch]` command report session
 metadata, model usage, costs, and saved session tags. Load the toolkit Pi package,
-or use `pi -e ./packages/session-info/extensions/index.ts` from the repository.
+or use `pi -e ./packages/pi-cli/session-info/extensions/index.ts` from the repository.
 
 The toolkit checkout requires `pnpm install` before loading local packages; this
 links the session-tags state dependency. Session-info reads saved tag snapshots

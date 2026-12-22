@@ -52,11 +52,11 @@ Types: `feat`, `fix`, `refactor`, `style`, `test`, `docs`, `chore`, `agent`
 Use the pinned tools through mise (see [setup](README.md#setup)). Use `just` as
 our language-neutral workflow runner; do not add mise tasks. pnpm scripts remain
 leaf entrypoints for the JS tooling and task scripts, never wrappers back to
-Just. New projects of every language belong in `packages/<name>/`.
+Just. New projects belong under `packages/`; Pi CLI capabilities belong in `packages/pi-cli/<name>/`.
 
 ### Resource and project layout
 
-Each capability belongs in `packages/<name>/`; group resources that are used
+Each capability belongs in `packages/pi-cli/<name>/`; group resources that are used
 and developed together, rather than making one package per skill. A package may
 expose multiple skills while retaining their public skill names. Keep
 independently useful workflows separate, and keep shared repository data and
@@ -79,7 +79,7 @@ from failure. Keep raw or private transcripts out of the repository.
 Declare each package's imported runtime dependencies in its `dependencies`;
 Pi-provided host packages belong in `peerDependencies` with `"*"`, not runtime
 `dependencies` or bundles. Declare development dependencies where needed for
-repository checks. The `packages/*` pnpm workspace already includes new nested
+repository checks. The `packages/pi-cli/*` pnpm workspace already includes new nested
 packages: run `pnpm install` after adding a workspace package or changing
 dependencies, and commit the resulting
 `pnpm-lock.yaml` changes. Local Pi packages are not installed by Pi, so their
