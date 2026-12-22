@@ -70,7 +70,7 @@ the package directory is **two directories up** from that skill directory.
 Substitute that absolute package directory below (not the current project, and
 not an assumed `TOOLKIT` variable). Use the existing `PI_SESSION_ID` and
 `PI_CODING_AGENT_DIR` when set; never change identity just to find a tracker.
-The package's dependencies must be installed.
+The workspace dependencies must be installed; this fallback runs TypeScript source. For the independently installed Node executable, see the [standalone package README](../../../../session-tracker/README.md).
 
 ```bash
 pnpm --dir "<absolute-package-dir>" exec tsx cli.ts --help

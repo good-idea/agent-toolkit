@@ -1,7 +1,7 @@
-# Session tracker
+# Session tracker Pi adapter
 
-Tracks session threads, work items, and reviews. Load the toolkit package to use its extension and skill. The CLI can be run with `pnpm exec tsx cli.ts --help` from this package. See the [guide](docs/SESSION-TRACKER.md).
+The extension and skill use the standalone [session tracker application](../../session-tracker/README.md) for threads, work items and reviews. Load the toolkit package for Pi tools, `/tracker`, footer and navigation. After `pnpm install --frozen-lockfile`, the development CLI fallback works from this directory: `pnpm exec tsx cli.ts --help`. See the [guide](docs/SESSION-TRACKER.md).
 
-Tracked orchestration and human handoffs use the separately advertised `orchestrate` and `request-user-review` skills respectively. Install or enable those companions and reload Pi when needed; the tracker itself can be used independently.
+TASKs are durable, collaborative Git-backed specifications and artifacts; the tracker is disposable session memory for subjects, steps, detours, decisions and next actions. Status and initialization grant no permission to act. Unsupported snapshots are never automatically reset: stop all writers and preserve the original. Copy `snapshot.json` and `events.jsonl` together with private modes under a separate root; never copy or remove a live lock or edit the version. Use the writer-compatible previous tool to validate the matched history on the inactive copy.
 
-See [questions to explore](docs/QUESTIONS.md) for future learning from use.
+Tracked orchestration and human handoffs use the separately advertised `orchestrate` and `request-user-review` skills. See [questions to explore](docs/QUESTIONS.md).

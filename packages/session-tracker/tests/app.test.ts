@@ -29,3 +29,26 @@ test('shared operations persist mutations and return unformatted snapshots and r
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('public operations reject unsafe explicit identities before accessing files', async () => {
+  const { createSessionStore } = await import('../src/index.js')
+  const root = await mkdtemp(join(tmpdir(), 'tracker-identity-'))
+  try {
+    await expect(executeTracker({ type: 'init' }, { root: 'relative', sessionId: 'safe' }))
+      .rejects.toThrow('absolute')
+    await expect(executeTracker({ type: 'show' }, { root, sessionId: '../escape' }))
+      .rejects.toThrow('Invalid session ID')
+    await expect(createSessionStore(root, 'safe').read()).rejects.toThrow('does not exist')
+    const checkout = join(root, 'checkout')
+    const { mkdir } = await import('node:fs/promises')
+    await mkdir(join(checkout, '.git'), { recursive: true })
+    await expect(
+      executeTracker({ type: 'init' }, { root: join(checkout, 'tracker'), sessionId: 'safe' }),
+    )
+      .rejects.toThrow('Git checkout')
+    await expect(createSessionStore(join(checkout, 'tracker'), 'safe').read())
+      .rejects.toThrow('Git checkout')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

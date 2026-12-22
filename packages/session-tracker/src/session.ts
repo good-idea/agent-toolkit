@@ -73,9 +73,11 @@ async function checkPrivate(path: string, kind: 'directory' | 'file'): Promise<b
 }
 
 /* Validate the storage path before it is used. */
-async function validateStorage(agentDir: string, sessionId: string): Promise<string> {
+export async function validateIdentity(
+  { root, sessionId }: { root: string; sessionId: string },
+): Promise<void> {
+  if (!isAbsolute(root)) throw new Error('Tracker root must be absolute')
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(sessionId)) throw new Error('Invalid session ID')
-  const root = join(agentDir, 'session-tracker')
   const session = join(root, sessionId)
   // Check both names: a lexical checkout path must not escape via a symlink either.
   await rejectGitAncestry(resolve(session))
@@ -97,7 +99,6 @@ async function validateStorage(agentDir: string, sessionId: string): Promise<str
       }
     }
   }
-  return root
 }
 
 /* Resolve the current session without consulting the ambient environment. */
@@ -108,5 +109,7 @@ export async function resolveSession(
   if (!sessionId) throw new Error('PI_SESSION_ID is required')
   const agentDir = env.PI_CODING_AGENT_DIR ?? join(env.HOME || userInfo().homedir, '.pi', 'agent')
   if (!isAbsolute(agentDir)) throw new Error('PI_CODING_AGENT_DIR must be absolute')
-  return { root: await validateStorage(agentDir, sessionId), sessionId }
+  const root = join(agentDir, 'session-tracker')
+  await validateIdentity({ root, sessionId })
+  return { root, sessionId }
 }

@@ -19,7 +19,10 @@
     "packages/pi-cli/task/**/*.ts",
     "packages/pi-cli/session-info/**/*.ts",
     "packages/pi-cli/tmux-theme/**/*.ts",
-    "packages/pi-cli/usage/**/*.ts"
+    "packages/pi-cli/usage/**/*.ts",
+    "packages/session-tracker/src/**/*.ts",
+    "packages/session-tracker/tests/**/*.ts",
+    "packages/session-tracker/cli.ts"
   ],
   "exclude": [
     "node_modules"

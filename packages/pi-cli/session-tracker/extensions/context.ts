@@ -1,11 +1,13 @@
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
+import {
+  createSessionStore,
+  resolveSession,
+  type Snapshot,
+  statusColors,
+} from '@good-idea/session-tracker'
 import { lstat } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { isAbsolute, join } from 'node:path'
-import type { Snapshot } from '../src/model.js'
-import { statusColors } from '../src/report.js'
-import { resolveSession } from '../src/session.js'
-import { createSessionStore } from '../src/store.js'
 
 let latestRefresh = 0
 let timer: ReturnType<typeof setInterval> | undefined

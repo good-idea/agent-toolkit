@@ -3,10 +3,10 @@ import type {
   ExtensionContext,
   ToolDefinition,
 } from '@earendil-works/pi-coding-agent'
+import { runProgram } from '@good-idea/session-tracker'
 import { Value } from 'typebox/value'
 import { afterEach, expect, test, vi } from 'vitest'
 import registerTrackerTools from '../extensions/tools.js'
-import { runProgram } from '../src/program.js'
 import { createTestTracker } from './cli-harness.js'
 
 afterEach(() => vi.unstubAllEnvs())

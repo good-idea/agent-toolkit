@@ -1,11 +1,11 @@
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
 import { visibleWidth } from '@earendil-works/pi-tui'
+import { runProgram } from '@good-idea/session-tracker'
 import { mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import registerTrackerCommand from '../extensions/command.js'
-import { runProgram } from '../src/program.js'
 
 const directories: string[] = []
 const previousAgentDir = process.env.PI_CODING_AGENT_DIR

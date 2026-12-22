@@ -1,13 +1,12 @@
 {
-  "name": "@good-idea/session-tracker",
+  "name": "@good-idea/pi-session-tracker",
   "private": true,
   "keywords": [
     "pi-package"
   ],
   "type": "module",
   "dependencies": {
-    "commander": "15.1.0",
-    "tsx": "^4.22.3",
+    "@good-idea/session-tracker": "workspace:*",
     "zod": "^4.3.6"
   },
   "peerDependencies": {

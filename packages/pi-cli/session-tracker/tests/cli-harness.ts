@@ -1,8 +1,8 @@
+import { runProgram } from '@good-idea/session-tracker'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished } from 'vitest'
-import { runProgram } from '../src/program.js'
 
 type Arg = string | object
 

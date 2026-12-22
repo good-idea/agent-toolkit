@@ -1,12 +1,16 @@
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent'
+import {
+  completedIds,
+  createSessionStore,
+  executeTracker,
+  realHandler,
+  resolveSession,
+  runProgram,
+  statusDisplay,
+} from '@good-idea/session-tracker'
 import { constants } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
-import { executeTracker } from '../src/app.js'
-import { realHandler, runProgram } from '../src/program.js'
-import { completedIds, statusDisplay } from '../src/report.js'
-import { resolveSession } from '../src/session.js'
-import { createSessionStore } from '../src/store.js'
 import { refreshFooter, trackerEnv } from './context.js'
 import { showTrackerModal } from './modal.js'
 import { openReview, openWorker } from './navigation.js'

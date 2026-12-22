@@ -3,11 +3,15 @@ import {
   type ExtensionContext,
   truncateHead,
 } from '@earendil-works/pi-coding-agent'
+import {
+  executeTracker,
+  resolveSession,
+  threadSchema,
+  type TrackerOperation,
+  workItemSchema,
+} from '@good-idea/session-tracker'
 import { Type } from 'typebox'
 import { z } from 'zod'
-import { executeTracker, type TrackerOperation } from '../src/app.js'
-import { threadSchema, workItemSchema } from '../src/schema.js'
-import { resolveSession } from '../src/session.js'
 import { refreshFooter, trackerEnv } from './context.js'
 import { parameters } from './parameters.js'
 

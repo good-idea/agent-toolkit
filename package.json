@@ -14,7 +14,7 @@
     "task:fix-order": "tsx ./packages/pi-cli/task/scripts/fix-order.ts",
     "test": "vitest run",
     "test:all": "pnpm test",
-    "type-check": "tsc --noEmit && tsc -p tsconfig.session-tags.json && tsc -p tsconfig.scoped-models.json",
+    "type-check": "tsc --noEmit && tsc -p tsconfig.session-tags.json && tsc -p tsconfig.scoped-models.json && tsc -p packages/session-tracker/tsconfig.build.json --noEmit",
     "lint": "biome lint --error-on-warnings . && node scripts/tooling/shell.mjs check",
     "format": "dprint fmt && node scripts/tooling/shell.mjs format",
     "format:check": "dprint check && node scripts/tooling/shell.mjs format-check",
@@ -23,7 +23,8 @@
     "pi:generate": "node scripts/tooling/pi-manifest.mjs",
     "pi:check": "node scripts/tooling/pi-manifest.mjs --check",
     "task:scopes:generate": "tsx scripts/tooling/task-scopes.ts",
-    "task:scopes:check": "tsx scripts/tooling/task-scopes.ts --check"
+    "task:scopes:check": "tsx scripts/tooling/task-scopes.ts --check",
+    "build:session-tracker": "pnpm --filter @good-idea/session-tracker build"
   },
   "dependencies": {
     "commander": "15.1.0",

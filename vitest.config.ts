@@ -36,7 +36,10 @@ export default defineConfig({
       {
         test: {
           name: 'session-tracker',
-          include: ['packages/pi-cli/session-tracker/tests/**/*.test.ts'],
+          include: [
+            'packages/pi-cli/session-tracker/tests/**/*.test.ts',
+            'packages/session-tracker/tests/**/*.test.ts',
+          ],
         },
       },
       {

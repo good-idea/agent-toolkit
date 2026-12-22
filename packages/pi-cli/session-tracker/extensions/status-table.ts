@@ -1,6 +1,6 @@
 import type { Theme } from '@earendil-works/pi-coding-agent'
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui'
-import { statusColors, type statusReport, waitingForHuman } from '../src/report.js'
+import { statusColors, type statusReport, waitingForHuman } from '@good-idea/session-tracker'
 
 type Report = ReturnType<typeof statusReport>
 type WorkItem = Report['workItems'][number]

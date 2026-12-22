@@ -1,13 +1,11 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent'
+import { createSessionStore, runProgram } from '@good-idea/session-tracker'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { refreshFooter, stopFooter, trackerEnv } from '../extensions/context.js'
 import registerSessionTracker from '../extensions/index.js'
-import { parseSnapshot } from '../src/model.js'
-import { runProgram } from '../src/program.js'
-import { createSessionStore } from '../src/store.js'
 
 const directories: string[] = []
 
@@ -55,27 +53,27 @@ async function fixture(themed = false) {
   return { ctx, dir, env, emit, statuses, store }
 }
 
-async function initWorkItems(store: ReturnType<typeof createSessionStore>, statuses: string[]) {
-  await store.init(
-    parseSnapshot({
-      version: 2,
-      focus: null,
-      returnTo: [],
-      threads: [{ id: 'main', title: 'Main', status: 'active' }],
-      workItems: statuses.map((status, index) => ({
-        id: `p${index}`,
-        title: `WorkItem ${index}`,
-        thread: 'main',
-        status,
-      })),
-    }),
-    { type: 'init' },
+async function initWorkItems(env: NodeJS.ProcessEnv, statuses: string[]) {
+  async function run(...args: string[]) {
+    const result = await runProgram(args, env)
+    if (result.exitCode !== 0) throw new Error(result.stderr)
+  }
+  await run('init')
+  await run(
+    'thread-create',
+    JSON.stringify({ id: 'main', title: 'Main', parent: null, status: 'active' }),
   )
+  for (const [index, status] of statuses.entries()) {
+    await run(
+      'work-item-create',
+      JSON.stringify({ id: `p${index}`, title: `WorkItem ${index}`, thread: 'main', status }),
+    )
+  }
 }
 
 test('footer counts actual workItem statuses in order, with theme colors and no parked group', async () => {
-  const { ctx, statuses, store } = await fixture(true)
-  await initWorkItems(store, ['done', 'ready', 'active', 'waiting', 'blocked', 'parked', 'done'])
+  const { ctx, statuses, env } = await fixture(true)
+  await initWorkItems(env, ['done', 'ready', 'active', 'waiting', 'blocked', 'parked', 'done'])
   expect(trackerEnv(ctx).PI_SESSION_ID).toBe('actual-session')
   vi.useFakeTimers()
   await refreshFooter(ctx)
@@ -91,9 +89,9 @@ test('footer counts actual workItem statuses in order, with theme colors and no 
 })
 
 test('footer clears for missing, empty, parked-only and deleted trackers', async () => {
-  const { ctx, statuses, store } = await fixture()
+  const { ctx, statuses, store, env } = await fixture()
   await refreshFooter(ctx)
-  await initWorkItems(store, ['parked'])
+  await initWorkItems(env, ['parked'])
   await refreshFooter(ctx)
   await store.clear('actual-session')
   await refreshFooter(ctx)
@@ -101,8 +99,8 @@ test('footer clears for missing, empty, parked-only and deleted trackers', async
 })
 
 test('refresh and shutdown stop animation, and no UI invalidates in-flight refreshes', async () => {
-  const { ctx, emit, statuses, store } = await fixture()
-  await initWorkItems(store, ['active'])
+  const { ctx, emit, statuses, env } = await fixture()
+  await initWorkItems(env, ['active'])
   vi.useFakeTimers()
   await refreshFooter(ctx)
   vi.advanceTimersByTime(700)
@@ -118,8 +116,8 @@ test('refresh and shutdown stop animation, and no UI invalidates in-flight refre
 })
 
 test('ticks use the last snapshot and deletion refresh stops the timer', async () => {
-  const { ctx, statuses, store } = await fixture()
-  await initWorkItems(store, ['active'])
+  const { ctx, statuses, store, env } = await fixture()
+  await initWorkItems(env, ['active'])
   vi.useFakeTimers()
   await refreshFooter(ctx)
   await store.clear('actual-session')
@@ -132,8 +130,8 @@ test('ticks use the last snapshot and deletion refresh stops the timer', async (
 })
 
 test('footer does not wait for a held tracker lock', async () => {
-  const { ctx, dir, statuses, store } = await fixture()
-  await initWorkItems(store, ['ready'])
+  const { ctx, dir, statuses, env } = await fixture()
+  await initWorkItems(env, ['ready'])
   await mkdir(join(dir, 'session-tracker', 'actual-session', 'session.lock'), { mode: 0o700 })
   await refreshFooter(ctx)
   expect(statuses).toEqual([undefined])
@@ -163,8 +161,8 @@ test('settlement reflects external CLI initialization and tracker removal', asyn
 })
 
 test('settlement restores footer after transient lock contention', async () => {
-  const { dir, emit, statuses, store } = await fixture()
-  await initWorkItems(store, ['done'])
+  const { dir, emit, statuses, env } = await fixture()
+  await initWorkItems(env, ['done'])
   const lock = join(dir, 'session-tracker', 'actual-session', 'session.lock')
   await mkdir(lock, { mode: 0o700 })
   await emit('session_start')

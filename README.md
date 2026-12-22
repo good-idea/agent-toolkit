@@ -79,7 +79,7 @@ one agent at a time.
 - [select-model](packages/pi-cli/select-model/README.md) — Select and guard models for delegated work.
 - [session-info](packages/pi-cli/session-info/README.md) — Inspect session metadata and usage.
 - [session-tags](packages/pi-cli/session-tags/README.md) — Initialize and manage session tags.
-- [session-tracker](packages/pi-cli/session-tracker/README.md) — Track session threads, work items, and reviews.
+- [session-tracker](packages/session-tracker/README.md) — Standalone session memory library and CLI; [Pi adapter](packages/pi-cli/session-tracker/README.md).
 - [shareable-pi-config](packages/pi-cli/shareable-pi-config/README.md) — Choose where to maintain shared Pi configuration.
 - [task](packages/pi-cli/task/README.md) — Create, plan, execute, and validate tasks.
 - [tmux-theme](packages/pi-cli/tmux-theme/README.md) — Match Pi’s theme to tmux.

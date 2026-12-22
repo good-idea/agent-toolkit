@@ -1,6 +1,7 @@
 # All future projects belong here, regardless of implementation language.
 packages:
   - 'packages/pi-cli/*'
+  - 'packages/session-tracker'
 
 # Hook installation is explicit and repository-scoped, never a dependency side effect.
 ignoredBuiltDependencies:

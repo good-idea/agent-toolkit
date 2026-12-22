@@ -2,7 +2,7 @@
 
 MVP workflow using the repository's local CLI. The tracker is session-local and records state, not permission or live verification.
 
-A **thread** is an objective worth returning to. A **work item** is one focused, reviewable diff. Several work items can share a branch or worktree. The primary orchestrator uses tracking for individually tracked work items; explicit tracker commands and status requests are also supported. Eligible individually tracked discovery work is included; ordinary chat, one-off delegation, children and status-only requests do not automatically initialize it.
+A **thread** is a subject worth returning to. A **work item** is a focused piece of work with a completion condition, whether research, a decision, or code. Several work items can share a branch or worktree. The primary orchestrator uses tracking for individually tracked work items; explicit tracker commands and status requests are also supported. Eligible individually tracked discovery work is included; ordinary chat, one-off delegation, children and status-only requests do not automatically initialize it.
 
 ## Thread placement
 
@@ -28,7 +28,7 @@ The Commander CLI's root `--help` lists commands, options, views and review exam
 
 ### Implementation boundaries
 
-The 04a–e refactor separates snapshot validation (`schema.ts` and `model.ts`), domain mutations and events (`commands.ts`), session resolution and locked persistence (`session.ts` and `store.ts`), reporting (`report.ts`), and the Commander adapter (`program.ts`) from the executable process boundary (`cli.ts`). `runProgram(argv, env, handler)` returns captured stdout, stderr and exit code without exiting or writing process streams; tests can inject a handler or use the real one in-process. Unsupported snapshots are not normalized or rewritten.
+The standalone `packages/session-tracker` application contains snapshot validation (`schema.ts` and `model.ts`), domain mutations and events (`commands.ts`), session resolution and locked persistence (`session.ts` and `store.ts`), reporting (`report.ts`), and the Commander program (`program.ts`) alongside the executable process boundary (`cli.ts`). The Pi adapter supplies session wiring, tools, display and navigation through the package entry point. `runProgram(argv, env, handler)` returns captured stdout, stderr and exit code without exiting or writing process streams; tests can inject a handler or use the real one in-process. Unsupported snapshots are not normalized or rewritten.
 
 ### Scratch walkthrough
 

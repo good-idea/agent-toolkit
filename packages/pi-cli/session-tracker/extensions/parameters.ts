@@ -1,5 +1,5 @@
+import { completedReview, threadSchema, workItemSchema } from '@good-idea/session-tracker'
 import { type TSchema, Type } from 'typebox'
-import { completedReview, threadSchema, workItemSchema } from '../src/schema.js'
 
 const id = Type.String({
   pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$',

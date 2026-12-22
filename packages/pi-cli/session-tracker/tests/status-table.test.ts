@@ -1,9 +1,8 @@
 import type { Theme } from '@earendil-works/pi-coding-agent'
 import { stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui'
+import { parseSnapshot, statusDisplay, statusReport } from '@good-idea/session-tracker'
 import { expect, test } from 'vitest'
 import { renderStatusTable, renderTrackerGuide } from '../extensions/status-table.js'
-import { parseSnapshot } from '../src/model.js'
-import { statusDisplay, statusReport } from '../src/report.js'
 
 /* Use real ANSI sequences so width assertions exercise the terminal utilities. */
 const theme = {

@@ -2,6 +2,7 @@ import { applyCommand, type MutationCommand } from './commands.js'
 import type { Snapshot } from './model.js'
 import { statusReport, type StatusView } from './report.js'
 import { SNAPSHOT_VERSION } from './schema.js'
+import { validateIdentity } from './session.js'
 import { createSessionStore } from './store.js'
 
 export type SessionIdentity = { root: string; sessionId: string }
@@ -30,6 +31,7 @@ export async function executeTracker(
   command: TrackerOperation,
   session: SessionIdentity,
 ): Promise<Snapshot | ReturnType<typeof statusReport>> {
+  await validateIdentity(session)
   const store = createSessionStore(session.root, session.sessionId)
   if (command.type === 'show') return (await store.read()).snapshot
   if (command.type === 'status') return statusReport((await store.read()).snapshot, command.view)
