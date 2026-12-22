@@ -104,13 +104,6 @@ const reviewSet = Type.Union([
     ...reviewCommon,
     revision: text,
     window: text,
-    tuicrPath: text,
-  }, objectOptions),
-  Type.Object({
-    state: Type.Literal('open'),
-    ...reviewCommon,
-    revision: text,
-    window: text,
     lumiere,
   }, objectOptions),
 ])
@@ -122,10 +115,7 @@ const completionCommon = {
   ),
   next: text,
 }
-const reviewComplete = Type.Union([
-  Type.Object({ ...completionCommon, tuicrPath: text }, objectOptions),
-  Type.Object({ ...completionCommon, lumiere }, objectOptions),
-])
+const reviewComplete = Type.Object({ ...completionCommon, lumiere }, objectOptions)
 export const parameters = {
   status: Type.Object({
     view: Type.Optional(

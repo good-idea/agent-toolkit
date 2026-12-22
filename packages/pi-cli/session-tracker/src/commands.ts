@@ -157,7 +157,7 @@ function reviewChange(
   }
   if (
     Object.keys(data).some(key =>
-      !['handoffId', 'revision', 'tuicrPath', 'lumiere', 'outcome', 'next'].includes(key)
+      !['handoffId', 'revision', 'lumiere', 'outcome', 'next'].includes(key)
     )
   ) {
     throw new Error('Unknown review outcome field')
@@ -166,9 +166,7 @@ function reviewChange(
   if (
     previous?.state !== 'open' || previous.handoffId !== data.handoffId
     || previous.revision !== data.revision
-    || ('tuicrPath' in previous
-      ? previous.tuicrPath !== data.tuicrPath || 'lumiere' in data
-      : 'tuicrPath' in data || !isDeepStrictEqual(previous.lumiere, data.lumiere))
+    || !isDeepStrictEqual(previous.lumiere, data.lumiere)
   ) {
     throw new Error('Stale or mismatched review result')
   }

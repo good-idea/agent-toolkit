@@ -127,7 +127,7 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
           const workItem = snapshot.workItems.find(item => item.id === argv[1])
           if (!workItem) throw new Error('WorkItem not found; check /tracker full')
           const worker = workItem.worker
-          const review = workItem.review?.state === 'open' && 'lumiere' in workItem.review
+          const review = workItem.review?.state === 'open'
             ? workItem.review
             : undefined
           let target: string | undefined = argv[2]

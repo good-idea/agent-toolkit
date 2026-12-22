@@ -418,7 +418,14 @@ async function reviewSession() {
   return { root, run, ok }
 }
 
-const revision = 'a'.repeat(40)
+const revision = `${'b'.repeat(40)}..${'a'.repeat(40)}`
+const viewer = (range: string, path = '/tmp/one.json') => ({
+  target: `commit:${range.split('..').at(-1)}`,
+  windowId: path === '/tmp/two.json' ? '@2' : '@1',
+  paneId: path === '/tmp/two.json' ? '%3' : '%2',
+})
+const pinned = (sha: string) =>
+  sha.includes('..') || sha === 'main' ? sha : `${'b'.repeat(40)}..${sha}`
 const reviewPath = '/tmp/one.json'
 const openReview = (sha = revision, path = reviewPath) => ({
   state: 'open',
@@ -426,14 +433,14 @@ const openReview = (sha = revision, path = reviewPath) => ({
   branch: 'feature',
   checks: 'tests passed',
   next: 'Await reviewer',
-  revision: sha,
-  tuicrPath: path,
+  revision: pinned(sha),
+  lumiere: viewer(pinned(sha), path),
   window: 's:1 review',
 })
 const outcome = (handoffId: string, result = 'approved') => ({
   handoffId,
   revision,
-  tuicrPath: reviewPath,
+  lumiere: viewer(revision),
   outcome: result,
   next: 'Follow up',
 })
@@ -464,7 +471,7 @@ test('a permission blocker calls for attention while independent work remains ac
     ),
   ).toEqual(['02'])
   await ok('review-set', '01', openReview())
-  await ok('review-set', '02', openReview('b'.repeat(40), '/tmp/two.json'))
+  await ok('review-set', '02', openReview('c'.repeat(40), '/tmp/two.json'))
   expect((await ok('status', '--view', 'actionable', '--json')).workItems).toEqual([])
   expect(
     (await ok('status', '--view', 'attention', '--json')).workItems.map((p: { id: string }) =>
@@ -525,7 +532,7 @@ test('a revised diff requires a fresh review and records replacement in history'
   const { root, run, ok } = await reviewSession()
   const first = (await ok('review-set', '01', openReview())).workItems[0].review.handoffId
   await ok('review-complete', '01', outcome(first))
-  const revised = `${revision}..${'c'.repeat(40)}`
+  const revised = `${'a'.repeat(40)}..${'c'.repeat(40)}`
   expect(
     (await ok('review-set', '01', openReview(revised, '/tmp/new.json'))).workItems[0]
       .status,
@@ -548,7 +555,7 @@ test('a revised diff requires a fresh review and records replacement in history'
 
 test('two reviews on the same branch reject swapped handoffs and retain independent outcomes and revisions', async () => {
   const { run, ok } = await reviewSession()
-  const secondRevision = 'b'.repeat(40)
+  const secondRevision = `${'b'.repeat(40)}..${'c'.repeat(40)}`
   const secondPath = '/tmp/two.json'
   const first = (await ok('review-set', '01', openReview())).workItems[0].review.handoffId
   const second =
@@ -556,13 +563,13 @@ test('two reviews on the same branch reject swapped handoffs and retain independ
       .handoffId
   expect(first).not.toBe(second)
 
-  // Keep each workItem's revision and path correct so only the handoff is swapped.
+  // Keep each workItem's revision and viewer correct so only the handoff is swapped.
   expect((await run('review-complete', '01', outcome(second))).exitCode).not.toBe(0)
   expect(
     (await run('review-complete', '02', {
       handoffId: first,
       revision: secondRevision,
-      tuicrPath: secondPath,
+      lumiere: viewer(secondRevision, secondPath),
       outcome: 'approved',
       next: 'Follow up',
     })).exitCode,
@@ -576,7 +583,7 @@ test('two reviews on the same branch reject swapped handoffs and retain independ
   await ok('review-complete', '02', {
     handoffId: second,
     revision: secondRevision,
-    tuicrPath: secondPath,
+    lumiere: viewer(secondRevision, secondPath),
     outcome: 'changes-requested',
     next: 'Fix findings',
   })
@@ -679,9 +686,7 @@ test('review-set help distinguishes blocked and open payloads and its example re
   await json('work-item-create', { id: '02', title: 'WorkItem', thread: '01', status: 'ready' })
   const { help, result } = await runHelpExample('review-set', run)
   expect(help).toContain('optional revision, window, humanAction')
-  expect(help).toContain(
-    'JSON for open Tuicr: required state, worktree, branch, revision, window, tuicrPath, checks, next; no optional fields.',
-  )
+  expect(help).not.toContain('Tuicr')
   expect(help).toContain(
     'JSON for open Lumiere: required state, worktree, branch, revision, window, lumiere, checks, next; no optional fields.',
   )
@@ -697,9 +702,9 @@ test('review-complete help describes matching identity and its example records a
     state: 'open',
     worktree: '/tmp/worktree',
     branch: 'feature',
-    revision: 'a'.repeat(40),
+    revision: `${'b'.repeat(40)}..${'a'.repeat(40)}`,
     window: 'review',
-    tuicrPath: '/tmp/review.json',
+    lumiere: { target: `commit:${'a'.repeat(40)}`, windowId: '@1', paneId: '%2' },
     checks: 'passed',
     next: 'Wait',
   })
@@ -709,9 +714,7 @@ test('review-complete help describes matching identity and its example records a
     (...args) =>
       run(...args.map(arg => arg.replace('123e4567-e89b-42d3-a456-426614174000', handoffId))),
   )
-  expect(help).toContain(
-    'JSON for completing Tuicr: required handoffId, revision, tuicrPath, outcome, next; no optional fields.',
-  )
+  expect(help).not.toContain('Tuicr')
   expect(help).toContain(
     'JSON for completing Lumiere: required handoffId, revision, lumiere, outcome, next; no optional fields.',
   )
@@ -744,4 +747,31 @@ test('thread placement is mandatory and generated IDs avoid workItems and existi
   })
   expect(['t2', 't3']).not.toContain(threads[1].id)
   expect((await run('thread-update', 't2', { parent: threads[1].id })).exitCode).not.toBe(0)
+})
+
+test('legacy review inputs are rejected without changing snapshot or history', async () => {
+  const { root, run, ok } = await reviewSession()
+  const dir = join(root, 'session-tracker/review')
+  const snapshotPath = join(dir, 'snapshot.json')
+  const eventsPath = join(dir, 'events.jsonl')
+  const before = [readFileSync(snapshotPath, 'utf8'), readFileSync(eventsPath, 'utf8')]
+  const legacy = { ...openReview(), tuicrPath: '/tmp/review.json' }
+  const { lumiere: _lumiere, ...onlyLegacy } = legacy
+  for (const data of [legacy, onlyLegacy]) {
+    expect((await run('review-set', '01', data)).exitCode).not.toBe(0)
+  }
+  expect([readFileSync(snapshotPath, 'utf8'), readFileSync(eventsPath, 'utf8')]).toEqual(before)
+  const opened = (await ok('review-set', '01', openReview())).workItems[0].review
+  const after = [readFileSync(snapshotPath, 'utf8'), readFileSync(eventsPath, 'utf8')]
+  const completion = outcome(opened.handoffId)
+  const { lumiere: _viewer, ...legacyCompletion } = completion
+  for (
+    const data of [{ ...completion, tuicrPath: '/tmp/review.json' }, {
+      ...legacyCompletion,
+      tuicrPath: '/tmp/review.json',
+    }]
+  ) {
+    expect((await run('review-complete', '01', data)).exitCode).not.toBe(0)
+  }
+  expect([readFileSync(snapshotPath, 'utf8'), readFileSync(eventsPath, 'utf8')]).toEqual(after)
 })

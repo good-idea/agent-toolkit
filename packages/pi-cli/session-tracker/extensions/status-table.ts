@@ -154,7 +154,6 @@ function fieldLabel(key: string): string {
     reviewMode: 'Planned review',
     humanAction: 'Human action',
     handoffId: 'Handoff ID',
-    tuicrPath: 'Tuicr path',
     standalone: 'Standalone',
   }
   return labels[key]

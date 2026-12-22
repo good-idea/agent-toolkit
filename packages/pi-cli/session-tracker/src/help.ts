@@ -82,25 +82,24 @@ Example: session-tracker ${example}
  */
 function reviewHelp(complete: boolean): string {
   const blocked = fields(blockedReview.shape)
-  const revision = 'revision is a full lowercase 40- or 64-character SHA, or full base..tip.'
+  const revision =
+    'Blocked revision, when provided, is a full lowercase SHA or base..tip; Lumiere requires a full base..tip with equal-length 40- or 64-character SHAs.'
   if (complete) {
     return `
-JSON for completing Tuicr: required handoffId, revision, tuicrPath, outcome, next; no optional fields.
 JSON for completing Lumiere: required handoffId, revision, lumiere, outcome, next; no optional fields.
-handoffId is a UUID; tuicrPath is absolute; next is nonempty.
+handoffId is a UUID; lumiere contains the exact verified viewer identity.
 outcome: ${completedReview.shape.outcome.options.join(', ')}
-The handoffId, revision and tuicrPath (or complete lumiere object) must match the open review.
+The handoffId, revision and complete lumiere object must match the open review.
 Outcomes set status: approved -> done, changes-requested -> ready, commented -> waiting.
 ${revision}
-Example: session-tracker review-complete 02 '{"handoffId":"123e4567-e89b-42d3-a456-426614174000","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tuicrPath":"/tmp/review.json","outcome":"approved","next":"Follow up"}'
+Example: session-tracker review-complete 02 '{"handoffId":"123e4567-e89b-42d3-a456-426614174000","revision":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","lumiere":{"target":"commit:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","windowId":"@1","paneId":"%2"},"outcome":"approved","next":"Follow up"}'
 `
   }
   return `
 JSON for blocked: required ${blocked.required}; optional ${blocked.optional}.
-JSON for open Tuicr: required state, worktree, branch, revision, window, tuicrPath, checks, next; no optional fields.
 JSON for open Lumiere: required state, worktree, branch, revision, window, lumiere, checks, next; no optional fields.
 lumiere is {target, windowId, paneId}; target must be commit:<tip> matching a full base..tip revision, and IDs are tmux @window and %pane IDs.
-worktree and tuicrPath are absolute paths; other text fields are nonempty.
+worktree is absolute; other text fields are nonempty.
 ${revision}
 Open sets status waiting; blocked sets status blocked.
 The tracker generates handoffId for an open review; retrieve it with show.

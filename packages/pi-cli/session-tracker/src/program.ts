@@ -97,8 +97,6 @@ Examples:
     session-tracker thread-create '{"id":"01","title":"Work","parent":null,"status":"active"}' --reason 'Start work'
     session-tracker status --view actionable --json
     session-tracker review-set 01 '{"state":"blocked","worktree":"/repo","branch":"feature","checks":"pending","next":"Ask permission","reason":"Index locked","humanAction":"Allow staging"}'
-    session-tracker review-set 01 '{"state":"open","worktree":"/repo","branch":"feature","revision":"<full-sha>","window":"session:1 review-name","tuicrPath":"/absolute/review.json","checks":"tests passed","next":"Await feedback"}'
-    session-tracker review-complete 01 '{"handoffId":"<handoff-id>","revision":"<full-sha>","tuicrPath":"/absolute/review.json","outcome":"approved","next":"Await integration decision"}'
     session-tracker work-item-update 01 '{"worker":{"delegationId":"worker-1","sessionId":"<full-pi-session-uuid>"}}'
     session-tracker review-set 01 '{"state":"open","worktree":"/repo","branch":"feature","revision":"<full-base>..<full-tip>","window":"review","lumiere":{"target":"commit:<full-tip>","windowId":"@1","paneId":"%2"},"checks":"tests passed","next":"Await feedback"}'
 Each open generates a handoffId; recover it with show and use the ID for that review.

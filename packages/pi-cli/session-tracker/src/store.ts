@@ -292,6 +292,7 @@ export function createSessionStore(
           if (raw !== undefined) {
             const envelope = envelopeSchema.parse(JSON.parse(raw))
             checkSnapshotVersion(envelope.snapshot)
+            parseSnapshot(envelope.snapshot)
           }
           // Reserve a unique non-session container; rename never replaces another tracker.
           const container = join(root, `.clear-${randomUUID()}`)

@@ -68,8 +68,8 @@ test('saved changes-requested agent review is actionable without releasing its d
     branch: 'feature',
     checks: 'passed',
     next: 'Fix findings',
-    revision: 'a'.repeat(40),
-    tuicrPath: '/tmp/review.json',
+    revision: `${'b'.repeat(40)}..${'a'.repeat(40)}`,
+    lumiere: { target: `commit:${'a'.repeat(40)}`, windowId: '@1', paneId: '%2' },
     window: 's:1 review',
   }
   const { json } = await statusSession([
@@ -119,8 +119,8 @@ test('a workItem with requested changes is actionable but does not unblock its d
     'work-item-create',
     { id: 'd', title: 'Dependent', thread: 't', status: 'ready', dependsOn: ['p'] },
   )
-  const revision = 'a'.repeat(40)
-  const tuicrPath = '/tmp/review.json'
+  const revision = `${'d'.repeat(40)}..${'a'.repeat(40)}`
+  const lumiere = { target: `commit:${'a'.repeat(40)}`, windowId: '@1', paneId: '%2' }
   const opened = await command(
     'review-set',
     'p',
@@ -131,7 +131,7 @@ test('a workItem with requested changes is actionable but does not unblock its d
       checks: 'passed',
       next: 'Await feedback',
       revision,
-      tuicrPath,
+      lumiere,
       window: 's:1 review',
     },
   )
@@ -142,7 +142,7 @@ test('a workItem with requested changes is actionable but does not unblock its d
     {
       handoffId: opened.workItems[0].review.handoffId,
       revision,
-      tuicrPath,
+      lumiere,
       outcome: 'changes-requested',
       next: 'Fix findings',
     },
@@ -190,8 +190,8 @@ test('a human-review workItem with changes requested becomes actionable', async 
     status: 'ready',
     reviewMode: 'human',
   })
-  const revision = 'b'.repeat(40)
-  const tuicrPath = '/tmp/human-review.json'
+  const revision = `${'d'.repeat(40)}..${'b'.repeat(40)}`
+  const lumiere = { target: `commit:${'b'.repeat(40)}`, windowId: '@1', paneId: '%2' }
   const opened = await command('review-set', 'p', {
     state: 'open',
     worktree: '/tmp/work',
@@ -199,13 +199,13 @@ test('a human-review workItem with changes requested becomes actionable', async 
     checks: 'passed',
     next: 'Await feedback',
     revision,
-    tuicrPath,
+    lumiere,
     window: 's:1 review',
   })
   const completed = await command('review-complete', 'p', {
     handoffId: opened.workItems[0].review.handoffId,
     revision,
-    tuicrPath,
+    lumiere,
     outcome: 'changes-requested',
     next: 'Fix findings',
   })
@@ -255,8 +255,8 @@ test('commented review waits without approving or releasing a dependent', async 
     status: 'ready',
     dependsOn: ['p'],
   })
-  const revision = 'c'.repeat(40)
-  const tuicrPath = '/tmp/review.json'
+  const revision = `${'d'.repeat(40)}..${'c'.repeat(40)}`
+  const lumiere = { target: `commit:${'c'.repeat(40)}`, windowId: '@1', paneId: '%2' }
   const opened = await command('review-set', 'p', {
     state: 'open',
     worktree: '/tmp/work',
@@ -264,14 +264,14 @@ test('commented review waits without approving or releasing a dependent', async 
     checks: 'passed',
     next: 'Wait',
     revision,
-    tuicrPath,
+    lumiere,
     window: 's:1 review',
   })
   expect(opened.workItems[0].status).toBe('waiting')
   const completed = await command('review-complete', 'p', {
     handoffId: opened.workItems[0].review.handoffId,
     revision,
-    tuicrPath,
+    lumiere,
     outcome: 'commented',
     next: 'Consider feedback',
   })

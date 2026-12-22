@@ -113,8 +113,8 @@ test('invalid fields, unknown references and stale reviews do not change state',
       id: 'p',
       data: {
         handoffId: 'wrong',
-        revision: 'a'.repeat(40),
-        tuicrPath: '/tmp/review',
+        revision: `${'b'.repeat(40)}..${'a'.repeat(40)}`,
+        lumiere: { target: `commit:${'a'.repeat(40)}`, windowId: '@1', paneId: '%2' },
         outcome: 'approved',
         next: 'Done',
       },
@@ -136,7 +136,8 @@ test('review handoff and completion return the generated identity and persist ap
     action: 'create',
     data: { id: 'p', title: 'WorkItem', thread: 't', status: 'ready' },
   })
-  const revision = 'a'.repeat(40)
+  const revision = `${'b'.repeat(40)}..${'a'.repeat(40)}`
+  const lumiere = { target: `commit:${'a'.repeat(40)}`, windowId: '@1', paneId: '%2' }
   const opened = await tracker.call('tracker_review', {
     action: 'set',
     id: 'p',
@@ -146,7 +147,7 @@ test('review handoff and completion return the generated identity and persist ap
       branch: 'feature',
       revision,
       window: 'review',
-      tuicrPath: '/tmp/review',
+      lumiere,
       checks: 'passed',
       next: 'wait',
     },
@@ -171,7 +172,7 @@ test('review handoff and completion return the generated identity and persist ap
     data: {
       handoffId: output.result.record.review.handoffId,
       revision,
-      tuicrPath: '/tmp/review',
+      lumiere,
       outcome: 'approved',
       next: 'done',
     },

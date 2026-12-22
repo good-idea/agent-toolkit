@@ -11,14 +11,15 @@ const base: Snapshot = {
   workItems: [{ id: 'P', title: 'WorkItem', thread: 'T', status: 'ready' }],
 }
 const handoffId = '123e4567-e89b-42d3-a456-426614174000'
-const revision = 'a'.repeat(40)
+const revision = `${'b'.repeat(40)}..${'a'.repeat(40)}`
+const lumiere = { target: `commit:${'a'.repeat(40)}`, windowId: '@1', paneId: '%2' }
 const open = {
   state: 'open',
   worktree: '/repo',
   branch: ' main ',
   revision,
   window: 'review',
-  tuicrPath: '/review.json',
+  lumiere,
   checks: 'ok',
   next: ' wait ',
 }
@@ -33,7 +34,7 @@ function complete(snapshot: Snapshot, outcome: string) {
   return applyCommand(snapshot, {
     type: 'review-complete',
     id: 'P',
-    data: { handoffId, revision, tuicrPath: '/review.json', outcome, next: 'Next' },
+    data: { handoffId, revision, lumiere, outcome, next: 'Next' },
   })
 }
 
@@ -65,7 +66,7 @@ describe('mutation commands', () => {
         data: {
           handoffId: 'stale',
           revision,
-          tuicrPath: '/review.json',
+          lumiere,
           outcome: 'approved',
           next: 'Done',
         },
@@ -251,7 +252,7 @@ describe('mutation commands', () => {
       data: {
         handoffId: freshId,
         revision,
-        tuicrPath: '/review.json',
+        lumiere,
         outcome: 'approved',
         next: 'Done',
       },

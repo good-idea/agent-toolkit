@@ -144,11 +144,7 @@ export function statusMarkdown(report: ReturnType<typeof statusReport>): string 
             ? workItem.review.outcome
             : workItem.review.state === 'superseded'
             ? `previous ${workItem.review.previous.state} review`
-            : `${workItem.review.window}${
-              'lumiere' in workItem.review
-                ? `; Lumiere ${workItem.review.lumiere.target} ${workItem.review.lumiere.windowId} ${workItem.review.lumiere.paneId}`
-                : ''
-            }`
+            : `${workItem.review.window}; Lumiere ${workItem.review.lumiere.target} ${workItem.review.lumiere.windowId} ${workItem.review.lumiere.paneId}`
         }; next: ${workItem.review.next}`
         : '',
       (workItem.dependsOn ?? []).join(', '),

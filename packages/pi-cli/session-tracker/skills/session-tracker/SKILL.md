@@ -145,7 +145,7 @@ boundaries. A changed diff needs fresh review; an agent review does not
 constitute human approval.
 
 For a human handoff, follow request-user-review
-only when its prerequisites and permissions are met. For working-tree reviews follow the review skill’s work-item-update instructions. For a verified pinned Lumiere handoff use `review-set` with the work item ID, absolute worktree, branch, full `base..tip` revision, checks, next action, window, and `lumiere: {target, windowId, paneId}` for the verified viewer. The target is `commit:<full-tip-sha>`; window and pane IDs are `@N` and `%N`. Capture the generated handoff ID. Complete only with the exact handoff ID, revision and Lumiere object and an evidenced outcome. For legacy Tuicr use its matching absolute `tuicrPath` instead. Never invent an identity or approval. The tracker does not manage
+only when its prerequisites and permissions are met. For working-tree reviews follow the review skill’s work-item-update instructions. For a verified pinned Lumiere handoff use `review-set` with the work item ID, absolute worktree, branch, full `base..tip` revision, checks, next action, window, and `lumiere: {target, windowId, paneId}` for the verified viewer. The target is `commit:<full-tip-sha>`; window and pane IDs are `@N` and `%N`. Capture the generated handoff ID. Complete only with the exact handoff ID, revision and Lumiere object and an evidenced outcome. Never invent an identity or approval. The tracker does not manage
 branch integration or grant merge permission.
 
 For CLI commands and a reproducible scratch walkthrough, see the

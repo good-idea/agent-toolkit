@@ -49,19 +49,8 @@ const reviewDetails = {
   checks: text,
   next: text,
 }
-export const openReview = z.strictObject({
-  state: z.literal('open'),
-  ...reviewDetails,
-  tuicrPath: absolutePath,
-})
 const openLumiereReview = z.strictObject({ state: z.literal('open'), ...reviewDetails, lumiere })
 export const completedReview = z.strictObject({
-  state: z.literal('completed'),
-  ...reviewDetails,
-  tuicrPath: absolutePath,
-  outcome: z.enum(['approved', 'changes-requested', 'commented']),
-})
-const completedLumiereReview = z.strictObject({
   state: z.literal('completed'),
   ...reviewDetails,
   lumiere,
@@ -80,18 +69,14 @@ export const blockedReview = z.strictObject({
 })
 const reviewSchema = z.union([
   blockedReview,
-  openReview,
-  completedReview,
   openLumiereReview,
-  completedLumiereReview,
+  completedReview,
   z.strictObject({
     state: z.literal('superseded'),
     previous: z.union([
       blockedReview,
-      openReview,
-      completedReview,
       openLumiereReview,
-      completedLumiereReview,
+      completedReview,
     ]),
     next: text,
   }),
@@ -180,7 +165,7 @@ function validateWorkItems(
       of snapshot.workItems
   ) {
     const handoff = review?.state === 'superseded' ? review.previous : review
-    if (handoff && 'lumiere' in handoff) {
+    if (handoff && handoff.state !== 'blocked') {
       const parts = handoff.revision.split('..')
       if (
         parts.length !== 2 || parts[0]!.length !== parts[1]!.length
