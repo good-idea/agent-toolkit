@@ -33,8 +33,13 @@ Discover their current schemas before calling them; do not guess payloads. Befor
 - `tracker_focus` sets focus or returns.
 - `tracker_review` records a review handoff or completes a matching open handoff.
 
-In CodeMode, discover with `await api("tracker")`; read actionable work items with
-`(await tools.tracker_status({view:"actionable"})).result`.
+Prefer CodeMode: discover the namespace with `await api("tracker")` and call
+the tools there, e.g. `(await tools.tracker_status({view:"actionable"})).result`.
+Without CodeMode, use already loaded tools first. For each missing tool you
+need, call `tool_search` with just its name and `limit: 1`, e.g.
+`{"query":"tracker_status","limit":1}`. Search ranks partial matches and
+loads them, so don't batch names. Verify the returned name matches exactly
+before calling it; never substitute an unrelated result.
 
 Use the CLI below if native tools are inaccessible, not as a retry for a failed
 mutation; report and resolve the failure first. Both interfaces operate on the
@@ -136,10 +141,22 @@ Maintain the tracker at these checkpoints, not on every conversational turn:
 Put worthwhile findings and decisions in existing documents when possible and
 link them from the work item; use linked Markdown for longer context, not a second
 status table. No summary is mandatory. Threads and work items use `ready`, `active`,
-`waiting`, `blocked`, `parked`, or `done`; status is not approval. A `ready` work item is actionable when its owning thread is not parked, its prerequisites
-are complete, and no handoff is open or blocked. Actionability does not grant permission. Confirm actual review
-and approval separately from plans; a blocked review preparation is not an open
-review.
+`waiting`, `blocked`, `parked`, or `done`; status is not approval.
+
+- When planning or reconciling work, mark items with unfinished `dependsOn`
+  prerequisites `blocked`, not `ready`. Keep the edges and state what will
+  unblock the item in `next`. If a person must act, mark the item needing
+  their action `waiting` with `needsHuman: true`, not its dependents.
+- When a prerequisite changes, revisit its dependents. Preserve intentional
+  deferrals (`parked`) and unrelated blockers. Move a dependency-blocked
+  item to `ready` only when all prerequisites are `done` and no other
+  blockers remain.
+- Verify both the snapshot and the actionable view. A `ready` item is
+  actionable only if its prerequisites are complete, its thread is not
+  parked, and no handoff is open or blocked.
+
+Actionability does not grant permission. Confirm actual review and approval
+separately from plans; a blocked review preparation is not an open review.
 Continue other independent, permitted runnable work within the agreed
 boundaries. A changed diff needs fresh review; an agent review does not
 constitute human approval.
