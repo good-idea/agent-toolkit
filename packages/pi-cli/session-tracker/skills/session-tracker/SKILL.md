@@ -122,11 +122,37 @@ the scope. The tracker is read on demand, not injected each turn.
 
 Once the tracked plan is approved, immediately record every approved thread, work item and dependency, not just the first dispatch wave. Create referenced records before their dependents, or add edges after creation; verify `show` and actionable views against the entire plan. Do not create records for unapproved work or treat records as permission. On resume, results and handoff reconcile the existing IDs and dependencies before updating; do not duplicate records. If a write fails, stop and resolve it, then verify what was saved before proceeding.
 
+### Track outcomes, not activities
+
+Once a session tracker is active, keep all substantive work represented in it,
+including follow-up requests, newly discovered work within the approved scope,
+and work you perform directly rather than delegate. Tracking continues beyond
+the original plan.
+
+Before starting work, identify the work item that covers its intended outcome.
+Update an existing item if the work contributes to that outcome; otherwise
+create one under the appropriate thread.
+
+- Group related steps that deliver one outcome into a single work item. Reading
+  files, editing multiple documents, running checks, and committing changes are
+  normally steps, not separate work items.
+- Split work when the outcomes can meaningfully be completed, deferred, blocked,
+  or reviewed independently.
+- Ordinary conversation, clarifications, and status checks do not require new
+  work items.
+
+**Recovery test:** If the session stopped now, could another agent tell from
+the tracker what work is underway, what it is intended to accomplish, and what
+remains? If not, update it.
+
+### Maintenance checkpoints
+
 Maintain the tracker at these checkpoints, not on every conversational turn:
 
-- **Before dispatch:** mark each affected work item `active` for investigation,
-  implementation or review. Put useful work details in `next`; reconcile it with
-  the thread's next action and record boundaries and dependencies.
+- **Before starting or dispatching work:** mark each affected work item
+  `active` for investigation, implementation or review. Put useful work details
+  in `next`; reconcile it with the thread's next action and record boundaries
+  and dependencies.
 - **On verified worker launch:** record the returned `worker: {delegationId, sessionId}` for the assigned implementer on the work item (or discovery worker for a research work item); keep reviewer identities separately after verifying the full session ID, assignment and checkout. Do not overwrite it for a reviewer or fork absent an explicit ownership change. Recover through delegation status before retrying or changing this association; see orchestrate.
 - **For a direct question:** set the work item to `waiting` with `needsHuman: true` and
   put the question or decision in `next`. Waiting for an external event alone does
@@ -136,7 +162,9 @@ Maintain the tracker at these checkpoints, not on every conversational turn:
 - **On objective switch or return:** record focus and return points; reconcile
   next actions for the affected threads and work items.
 - **Before human handoff or finish:** reconcile next actions, blockers and actual
-  review state on the work item and thread.
+  review state on the work item and thread. Confirm that the tracker covers all
+  substantive work undertaken since the last checkpoint, including work outside
+  the original plan.
 
 Put worthwhile findings and decisions in existing documents when possible and
 link them from the work item; use linked Markdown for longer context, not a second
