@@ -47,6 +47,6 @@ docs/tasks/001-feature-name/
 
 ## Postmortem
 
-After the work is complete, record the models and cost from `/session`, plus
-brief bullet-point learnings about the AI-assisted workflow. Keep this content
-in the `## Postmortem` body, not in frontmatter.
+Keep useful lessons in the `## Postmortem` body, not in frontmatter. Include
+models or cost only when reported by the harness (for example, via `/session`).
+Omit unavailable metadata; don't estimate it or require a particular harness.

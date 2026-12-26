@@ -66,14 +66,14 @@ Options:
   --type=<value>       feature | bug | enhancement | chore | research | fix | docs | refactor | test
   --title=<value>      New task title
   --milestone=<value>  Milestone ID, or "null" to clear
-  --estimate=<value>   Fibonacci number (1 | 2 | 3 | 5 | 8 | 13 | 21), or "null" to clear
+  --estimate=<value>   Human only: 1 | 2 | 3 | 5 | 8 | 13 | 21, or "null" to clear
 ```
 
 Always validate after updating frontmatter, using the portable `validate-task.ts` command above or the toolkit-root shortcut.
 
 ## Estimates and subtasks
 
-Estimates are human-owned planning metadata. New tasks always start at `null`; agents must not assign or change estimates. A human-set estimate of `8` or greater requires subtask decomposition before full planning or execution.
+Estimates are human-owned planning metadata. New tasks always start at `null`; agents must not assign or change estimates. A human-set estimate of `8` or greater requires human-approved subtasks before full planning or execution. A null estimate leaves decomposition to the actual scope.
 
 Generated task documents explain how to add optional `subtasks/` files, but do not include placeholder subtask links.
 
@@ -110,3 +110,29 @@ The entrypoint still validates against the current working directory's policy at
 runtime. Generated types describe this repository, not arbitrary runtime data;
 regenerate them when the policy changes. The reusable package types default to
 `string` for dynamic consumers and can be specialized with their own scope union.
+
+## GitHub worktree wrap
+
+For the bundled workflow with GitHub, `origin` and a `main` base, check the
+current branch and working tree, then preflight without publishing:
+
+```bash
+git status -sb
+git fetch origin main
+git merge-tree --write-tree origin/main HEAD
+git diff origin/main...HEAD
+```
+
+Stop on unrelated changes, a dirty tree, merge conflicts or failed required
+checks. Inspect the full diff and prepare a description. Check for an existing
+PR before creating one:
+
+```bash
+branch=$(git branch --show-current)
+gh pr list --head "$branch" --base main --json number,url
+```
+
+Push only when authorized (`git push -u origin "$branch"`). For an authorized
+new PR with no existing match, use
+`gh pr create --base main --head "$branch" --title "<title>" --body-file <description-file>`.
+Otherwise report the existing URL and update its description only as requested.

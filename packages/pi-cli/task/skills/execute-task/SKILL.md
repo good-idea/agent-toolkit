@@ -1,77 +1,61 @@
 ---
 name: execute-task
 description: >
-  Scopes a task, then implements directly or routes complex work to the
-  orchestrate skill. The executing agent does the work directly.
+  Implement an agreed task directly or in sequential subtasks using the
+  active project's workflow. Coordinate workers only when delegation is chosen.
 ---
 
-# Execute Task
+# Execute a task
 
-Use this skill when asked to implement, run, start, or execute a task. It covers orientation, pre-flight decisions, implementation, and hand-off to commit.
+## Orient before writing
 
-**Companion skills:** Load each named skill below from its Pi-advertised absolute `SKILL.md` location, not from this project or a sibling package. If a required companion is not advertised, ask the user to install or enable it and reload Pi; stop the dependent step rather than guessing a path. Resolve bundled references relative to the loaded skill directory.
+Read the active worktree's applicable `AGENTS.md` and `docs/TASKS.md` when
+present before choosing tools. Follow linked instructions for the affected
+paths, task commands, branch rules, checks and review. Read the task, linked
+milestone and listed subtasks; flag missing requirements. Prefer local tools,
+templates and formatting.
+If the project lacks a workflow, read the advertised `task` skill's bundled
+defaults before planning or writing. Don't substitute them for a failed
+project command.
 
-## Related skills
+Reuse the approved scope, approach, slices, checks and commit policy. Resolve
+only material gaps, using `plan-task` if useful. Don't require a fresh planning
+interview. Honor project decomposition rules and human-owned estimates.
 
-- `task` skill — canonical rules for task frontmatter, status values, scripts, estimates
-- `orchestrate` skill — use instead when the task is large or has multiple independent subtasks
-- `plan-task` skill — agree on scope and commit timing before routing
-- `select-model` skill — use when spawning sub-agents to pick the right model
+## Choose how to work
 
-## Step 1 — Orient
+Work directly, including sequentially through approved subtasks, unless
+delegation is required or worth the coordination cost. For coordinated work,
+hand the agreed boundaries, project guidance and permissions to `orchestrate`
+before starting implementation. Use `select-model` only for delegated assignments.
 
-Read the TASK file and supporting context:
+Load personal companions from Pi-advertised paths. If optional tools are
+missing, proceed directly. If delegation is required but unavailable, explain
+what is missing before proceeding. Don't require a tracker for direct work;
+if tracking is already active, keep the outcome covered per `session-tracker`.
 
-```
-read docs/tasks/<NNN-name>/TASK.md
-read CONTRIBUTING.md          # coding standards
-read AGENTS.md                # agent-specific project rules
-```
+## Implement and verify
 
-Also read any subtask files listed in the TASK:
+1. Check the working tree and confirm the permitted branch or prepare it as
+   the project directs before any write. Preserve unrelated changes. Apply
+   any required start transition when implementation begins, not during
+   planning. Validate metadata changes. Don't auto-commit status updates.
+2. Follow project patterns and adapt within the agreed scope. Ask before
+   material changes to scope, approach or slice boundaries. Check off verified
+   requirements and subtasks in the project's records.
+3. Inspect the actual diff. Run the project's checks for the affected behavior
+   and files. Reuse passing results while their inputs remain unchanged;
+   broaden verification if the change expands. Resolve or report failures.
+   Honor the agreed commit timing and preserve authorized slice commits.
 
-```
-find docs/tasks/<NNN-name>/subtasks -name "SUBTASK.md" | sort
-```
+## Hand off
 
-## Step 2 — Plan, then decide: execute or orchestrate?
+Report outcomes against requirements, deviations, relevant checks run or
+skipped and why, failures and remaining work. Apply project decision-record
+checkpoints at the specified stage, not again at every handoff or commit.
+Use the project's review process; personal review tools are optional.
 
-Use `plan-task` before choosing a route. Reuse an already agreed plan and commit timing; do not repeat the planning interview unless a new material issue needs a decision. Carry the agreed scope, slices, verification, and commit policy into execution or orchestration.
-
-Choose orchestration when parallel independent work or the breadth of the task makes coordination worthwhile; otherwise implement directly. A human-set estimate of 8 or higher requires approved subtask decomposition, but does not by itself require multiple agents.
-
-## Step 3 — Mark in-progress
-
-Before doing any work, follow the `task` skill’s command setup and dprint prerequisites, then update the task status from the consuming project root:
-
-```bash
-"$TASK_PACKAGE/node_modules/.bin/tsx" "$TASK_PACKAGE/scripts/update-task.ts" <NNN> --status=in-progress
-```
-
-## Step 4 — Implement
-
-Research implementation details and adapt within the agreed plan. Propose changes and ask before materially expanding scope, changing approach, or moving slice boundaries. Honor the agreed commit timing; plan approval alone does not authorize commits. Preserve verified slice commits rather than squashing them at handoff. Adhere to `CONTRIBUTING.md` conventions:
-
-- Functional, stateless logic where possible
-- Explicit naming, small single-purpose functions
-- Use existing patterns before introducing new ones
-
-Run relevant checks for each slice before moving to the next; resolve or report failures before proceeding. As you work through subtasks, check them off in the SUBTASK.md file.
-
-## Step 5 — Verify
-
-After implementation, run tests and checks relevant to the changes. Resolve or report failures and any checks not run before handoff.
-
-## Step 6 — Hand off
-
-When implementation is complete and checks pass, summarize:
-
-- What was changed (files, key decisions)
-- Any deviations from the original plan and why
-- Any open items or follow-up work
-
-When the entire task is ready for closure and the human has approved it, follow the completion guidance in the `task` skill. Ordinary and intermediate commits do not close a task.
-
-## Estimate guardrail
-
-> **Estimates are set only by humans.** `null` means unestimated; never infer a replacement or change it. You may suggest an estimate, but a human must apply it. A human-set Fibonacci estimate of `8` or higher requires subtask decomposition before full planning or execution; a `null` estimate means decide from the task’s actual scope and subtasks instead.
+Apply closure rules only to whole-task approval, not ordinary commits.
+Keep implementation, commit authorization, human approval to close, PR
+publication and merge distinct. Reuse permissions already granted; don't
+infer an additional action from the previous one.

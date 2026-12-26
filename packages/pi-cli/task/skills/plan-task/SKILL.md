@@ -1,22 +1,37 @@
 ---
 name: plan-task
 description: >
-  Scope and agree on a task's direction before choosing direct execution or
-  orchestration. Use for initial task planning or when starting implementation.
+  Resolve open questions about task scope, approach, reviewable slices and
+  verification. Reuse an agreed plan when starting implementation.
 ---
 
-# Plan Task
+# Plan a task
 
-**Companion skills:** Load each named skill from its Pi-advertised absolute `SKILL.md` location, not from this project or a sibling package. If a required companion is not advertised, ask the user to install or enable it and reload Pi; stop the dependent step rather than guessing a path. Resolve bundled references relative to the loaded skill directory.
+Read the request, applicable worktree `AGENTS.md` and `docs/TASKS.md` when
+present before choosing tools. Follow linked project guidance, read the task,
+milestone and listed subtasks, and check related work. Use the Pi-advertised
+`task` skill for workflow discovery and compatible bundled defaults when
+needed. Respect human-owned estimates and the applicable decomposition rules;
+don't add fields or infer an estimate. Approved subtasks can run sequentially.
 
-Read the request or TASK, relevant guidance, and enough of the actual work to understand its scope. Scan similar tasks for existing requirements or duplication. If the cause is unknown, agree on a bounded investigation first; use its findings to plan the change.
+Start from decisions already made. If the request or task establishes the
+direction, boundaries and checks, proceed within the requested scope without
+another interview or plan document. A planning-only request stops at the plan.
 
-Respect human-owned estimates: never set or change one. A task estimated 8 or higher needs human-approved subtasks before full planning or execution; `null` means decide from the actual scope. Follow the `task` skill for task rules.
+- For small, obvious work, give a brief scope preview. For an unknown cause,
+  bound the investigation and use its findings to plan the change.
+- For meaningful trade-offs, investigate enough to compare two or three real
+  approaches and recommend the smallest complete one. Don't invent alternatives.
+  Ask only about material uncertainty, using `ask_user` if available or a
+  direct question otherwise.
+- Describe outcomes, non-goals, reviewable slices and project-specific checks.
+  Separate preparatory refactoring from behavior changes where practical.
+  Leave implementation details flexible within the agreed boundaries.
+- Preserve explicit commit instructions, including no commits. When commits
+  are expected but timing is unclear, ask once whether to commit verified
+  slices or wait for approval. Plan approval alone doesn't authorize commits.
 
-For small, obvious work, give a brief scope preview. For moderate, complex, or refactor-risk work, investigate enough to present 2–3 real approaches with tradeoffs and recommend the smallest complete approach. Do not manufacture alternatives when there are no meaningful choices. Use `ask_user` to agree on direction before implementation when a decision is needed.
-
-Describe outcomes, boundaries and non-goals, reviewable working slices, and verification in broad strokes. For complex batches, separate necessary preparatory refactoring from behavior changes where practical; avoid unrelated cleanup. Mention known affected areas or files when useful, but avoid prematurely locking in files, signatures, or implementation steps. An existing TASK may record the agreed direction and broad slices; no extra plan document is required.
-
-When commits are expected and timing is not already clear, ask once about commit timing: automatically commit verified slices, or request approval before commits. Plan approval alone is not commit authorization. Respect an already explicit instruction, including no commits, without asking again. Agents and slices do not each require a commit.
-
-Planning is never perfect. Implementers should research details and adapt within the agreed bounds; propose changes and ask before materially expanding scope, changing approach, or moving slice boundaries. Once direction is settled, choose `execute-task` or `orchestrate` based on the work, carrying the agreed bounds and commit policy forward.
+Carry the agreed scope, verification and permissions into execution. Revisit
+them before materially changing direction or slice boundaries. Work directly
+unless delegation is required or worthwhile and available. Use personal
+companions from their Pi-advertised paths only for the chosen route.

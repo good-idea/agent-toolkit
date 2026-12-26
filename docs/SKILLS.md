@@ -6,13 +6,15 @@ See the [package catalog](../README.md#package-catalog) for available capabiliti
 
 ## Typical flow
 
-```
-task skill          → create and manage tasks; verify and close with human approval
-plan-task skill     → agree on scope and commit timing
-execute-task skill  → implement (or route to orchestrate for large work)
-```
+Start with the active checkout's `AGENTS.md` and `docs/TASKS.md` when present.
+The `task` skill follows project tooling and lifecycle rules, with bundled
+defaults for projects without their own workflow. Collaborators don't need
+personal skills to follow a repository's instructions.
 
-Invoke `execute-task` explicitly when starting implementation, including in a manually created Git worktree. Planning precedes the execution route; plan approval does not authorize commits.
+Use `plan-task` for open decisions. Reuse approved scope and permissions;
+plan approval alone doesn't authorize commits. Use `execute-task` for direct
+or sequential implementation and `orchestrate` when coordinating workers.
+An active session tracker still covers direct follow-ups.
 
 ## Adding a skill
 
