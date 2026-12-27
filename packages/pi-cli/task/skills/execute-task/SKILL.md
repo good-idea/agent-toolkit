@@ -32,7 +32,8 @@ before starting implementation. Use `select-model` only for delegated assignment
 Load personal companions from Pi-advertised paths. If optional tools are
 missing, proceed directly. If delegation is required but unavailable, explain
 what is missing before proceeding. Don't require a tracker for direct work;
-if tracking is already active, keep the outcome covered per `session-tracker`.
+if tracking is already active, record task and subtask closeout items and
+their dependencies per `session-tracker` before starting implementation.
 
 ## Implement and verify
 

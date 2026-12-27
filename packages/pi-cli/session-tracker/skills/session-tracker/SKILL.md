@@ -155,6 +155,21 @@ remains? If not, update it.
 
 Maintain the tracker at these checkpoints, not on every conversational turn:
 
+- **When recording or revising an approved implementation plan:** create or
+  reuse a separate closeout work item for each independently completable
+  project task or subtask in scope. Link its durable record in `references`.
+  Set `dependsOn` to the implementation and verification items it requires;
+  whole-task closeout also depends on all required subtask closeouts.
+  Keep it `blocked` while prerequisites remain unfinished.
+- **On creating a temporary worker worktree:** create one cleanup work item
+  per checkout, not per worker. Reuse it on resume. Record the absolute path,
+  slice branch and intended parent branch. Link tracked work that still needs
+  the checkout and its integration via `dependsOn`. Keep cleanup separate
+  from task closeout: a completed task may still await merge.
+- **At worktree cleanup:** follow `orchestrate`’s safety checks. Mark the item
+  `done` only after verifying removal. If retained, keep it open with the
+  reason and when to recheck in `next`. Tracking never authorizes a merge
+  or removal.
 - **Before starting or dispatching work:** mark each affected work item
   `active` for investigation, implementation or review. Put useful work details
   in `next`; reconcile it with the thread's next action and record boundaries
@@ -167,6 +182,13 @@ Maintain the tracker at these checkpoints, not on every conversational turn:
   and review decision; reconcile its next action with the thread's next action.
 - **On objective switch or return:** record focus and return points; reconcile
   next actions for the affected threads and work items.
+- **At closeout:** follow the project's subtask completion rules. Whole-task
+  closure requires human approval of the entire task, not just a slice.
+  When approval is the remaining gate, set `waiting`, `needsHuman: true`
+  and the exact approval request in `next`. Mark closeout `done` only after
+  verifying the durable record reflects completion: check off verified
+  requirements, update status, finish required documentation and validate
+  the record. If edits are not authorized, keep closeout open.
 - **Before human handoff or finish:** reconcile next actions, blockers and actual
   review state on the work item and thread. Confirm that the tracker covers all
   substantive work undertaken since the last checkpoint, including work outside

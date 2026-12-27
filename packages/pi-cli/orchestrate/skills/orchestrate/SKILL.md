@@ -59,7 +59,9 @@ Break the work into units that are:
 Use the agreed reviewable slices and boundaries; agents are not commits. If the breakdown materially changes those boundaries, propose it for **human approval** before dispatching.
 
 When tracking is active, record all approved work and dependency edges
-before dispatch and verify the snapshot and actionable view. Follow
+before dispatch. Include the task and subtask closeout items described in
+`session-tracker` and name one owner for shared record updates in their
+`next` actions. Verify the snapshot and actionable view. Follow
 `session-tracker` for reconciliation, worker identity and write failures.
 
 When available, consult the read-only `tracker_workspace` before dispatch; discover its schema. Treat the overview as a coordination aid, not verification or permission. Independently verify checkouts and worker identities.
@@ -116,6 +118,8 @@ failure. Pass `cwd` only, not Squire's managed `worktree` option. Agree on
 integration ownership, destination and method before splitting work. Record
 each temporary worktree you create for workers, its absolute path, slice
 branch and intended parent branch. Keep these distinct from reused checkouts.
+When tracking, create the cleanup work item described in `session-tracker`
+for each new temporary worktree before dispatch.
 
 For task implementation, assign one owner for shared task records. Have
 that worker apply any required start transition once on the permitted
@@ -210,6 +214,9 @@ From the parent checkout, follow the project's removal procedure or use
 `git worktree list --porcelain`. Never force removal, delete branches, or
 remove the parent or a reused checkout. If ownership, permission or merge
 evidence is unclear, or removal fails, leave the checkout in place and report why.
+
+When tracking, reconcile each cleanup item after integration, worker
+follow-up and before handoff. Verify removal before marking it done.
 
 ## Step 6 — Hand off
 
