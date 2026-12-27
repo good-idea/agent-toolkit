@@ -24,7 +24,11 @@ async function fixture(themed = false) {
   const statuses: Array<string | undefined> = []
   const ctx = {
     hasUI: true,
-    sessionManager: { getSessionId: () => 'actual-session' },
+    sessionManager: {
+      getSessionId: () => 'actual-session',
+      getSessionFile: () => undefined,
+      getEntries: () => [],
+    },
     ui: {
       theme: themed
         ? { fg: (color: string, text: string) => `<${color}>${text}</${color}>` }

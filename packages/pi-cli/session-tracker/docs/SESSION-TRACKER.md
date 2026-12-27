@@ -26,6 +26,23 @@ In Pi, `/tracker guide` shows the field guide even before initialization; `/trac
 
 The Commander CLI's root `--help` lists commands, options, views and review examples; `help <command>` shows command-specific usage. For Lumiere handoffs, `review-set` records blocked preparation or an open handoff; an open handoff generates an ID available through `show`. `review-complete` requires the matching handoff ID, revision and viewer identity. Before native mutations, discover the tool schema and ask the user to load a compatible version and rediscover if it does not support the required fields; do not silently drop them. Revisions are full lowercase SHAs or full `base..tip` ranges. Successful commands write results to stdout: snapshots as JSON for `init`, `show` and mutations, Markdown for `status` unless `--json` is set. Help goes to stdout; errors go to stderr with a nonzero exit code.
 
+### Idle WorkItem nudges
+
+While interactive Pi is idle, the extension checks the tracker every three
+minutes. An `active` work item can prompt one visible reconciliation turn per
+observed active stretch in that Pi runtime. The nudge neither changes tracker
+state nor grants permission. Record an actual pause, blocker or human handoff
+instead of leaving that item active. Busy Pi, pending input, a blocking UI
+prompt, and an aborted run prevent a nudge. Start a new turn to resume checks
+after an abort.
+
+For an item with an attached worker, both sessions must be quiet for at least
+three minutes. The worker must also have recorded a settled lifecycle marker
+in its own Pi log. Workers need this extension loaded, but no worker tracker.
+Missing logs, markers from a different session, and unresolved worker activity
+cause the item to be skipped. This is a check of the recorded worker
+association, not proof of completion or a scan of arbitrary background jobs.
+
 ### Implementation boundaries
 
 The standalone `packages/session-tracker` application contains snapshot validation (`schema.ts` and `model.ts`), domain mutations and events (`commands.ts`), session resolution and locked persistence (`session.ts` and `store.ts`), reporting (`report.ts`), and the Commander program (`program.ts`) alongside the executable process boundary (`cli.ts`). The Pi adapter supplies session wiring, tools, display and navigation through the package entry point. `runProgram(argv, env, handler)` returns captured stdout, stderr and exit code without exiting or writing process streams; tests can inject a handler or use the real one in-process. Unsupported snapshots are not normalized or rewritten.

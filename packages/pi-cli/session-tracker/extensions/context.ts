@@ -69,18 +69,21 @@ function renderFooter(
   return rendered.length ? rendered.join('  ') : undefined
 }
 
+export async function trackerStore(ctx: ExtensionContext) {
+  const env = trackerEnv(ctx)
+  if (!(await trackerExists(env))) return undefined
+  const { root, sessionId } = await resolveSession(env)
+  return createSessionStore(root, sessionId, { lockTimeoutMs: 0 })
+}
+
 export async function refreshFooter(ctx: ExtensionContext): Promise<void> {
   stopFooter()
   const refresh = latestRefresh
   if (!ctx.hasUI) return
   let groups: FooterGroup[] = []
   try {
-    const env = trackerEnv(ctx)
-    if (await trackerExists(env)) {
-      const { root, sessionId } = await resolveSession(env)
-      const { snapshot } = await createSessionStore(root, sessionId, { lockTimeoutMs: 0 }).read()
-      groups = footerGroups(snapshot)
-    }
+    const state = await (await trackerStore(ctx))?.read()
+    if (state) groups = footerGroups(state.snapshot)
   } catch {
     /* Missing, busy, or invalid trackers should not interrupt the session. */
   }

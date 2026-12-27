@@ -1,0 +1,149 @@
+import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent'
+import { completedIds, type Snapshot, waitingForHuman } from '@good-idea/session-tracker'
+import { activity, activityType, workerLogs, workerSettled } from './activity.js'
+import { trackerStore } from './context.js'
+
+const delayMs = 3 * 60 * 1000
+const nudgeType = 'session-tracker-idle-nudge'
+
+function candidates(snapshot: Snapshot) {
+  const done = completedIds(snapshot)
+  const threads = new Map(snapshot.threads.map(thread => [thread.id, thread]))
+  return snapshot.workItems.filter(item => {
+    if (
+      item.status !== 'active' || item.needsHuman || waitingForHuman(item)
+      || item.review?.state === 'blocked' || item.dependsOn?.some(id => !done.has(id))
+    ) {
+      return false
+    }
+    for (let thread = threads.get(item.thread); thread; thread = threads.get(thread.parent ?? '')) {
+      if (
+        thread.status === 'parked' || thread.status === 'waiting' || thread.status === 'blocked'
+        || thread.dependsOn?.some(id => !done.has(id))
+      ) return false
+    }
+    return true
+  })
+}
+
+export default function createIdleNudges(pi: ExtensionAPI) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let generation = 0
+  let prompting = false
+  let stopped = false
+  let abortedRun = false
+  let enabled = true
+  const nudged = new Set<string>()
+
+  function cancel() {
+    generation++
+    clearTimeout(timer)
+    timer = undefined
+  }
+
+  function mark(ctx: ExtensionContext, state: 'running' | 'settled' | 'aborted') {
+    // Make settle observable to the parent without adding messages to model context.
+    if (ctx.sessionManager.getSessionFile()) {
+      pi.appendEntry(activityType, { sessionId: ctx.sessionManager.getSessionId(), state })
+    }
+  }
+
+  function schedule(ctx: ExtensionContext) {
+    cancel()
+    if (!ctx.hasUI || !enabled || stopped || prompting) return
+    const run = generation
+    const canNudge = () => run === generation && ctx.isIdle() && !ctx.hasPendingMessages()
+    timer = setTimeout(async () => {
+      try {
+        if (!canNudge()) return
+        const quietSince = Date.now() - delayMs
+        const leaf = ctx.sessionManager.getLeafEntry()
+        if (leaf && !(Date.parse(leaf.timestamp) <= quietSince)) return
+
+        const store = await trackerStore(ctx)
+        const state = await store?.read()
+        if (!store || !state || !canNudge()) return
+        const active = new Set(
+          state.snapshot.workItems.filter(item => item.status === 'active').map(item => item.id),
+        )
+        for (const id of nudged) if (!active.has(id)) nudged.delete(id)
+        const items = candidates(state.snapshot).filter(item => !nudged.has(item.id))
+        const workers = new Set(items.flatMap(item => item.worker ? [item.worker.sessionId] : []))
+        const paths = workers.size ? await workerLogs(ctx, workers) : new Map<string, string>()
+        const settled = new Set<string>()
+        for (const id of workers) {
+          if (!canNudge()) return
+          const path = paths.get(id)
+          if (path && await workerSettled(path, id, quietSince)) settled.add(id)
+        }
+        const ids = items.filter(item => !item.worker || settled.has(item.worker.sessionId)).map(
+          item => item.id,
+        )
+        if (
+          !ids.length || (await store.read()).revision !== state.revision || !canNudge()
+          || ctx.sessionManager.getLeafEntry()?.id !== leaf?.id
+        ) return
+
+        for (const id of ids) nudged.add(id)
+        pi.sendMessage({
+          customType: nudgeType,
+          display: true,
+          content: `Session Tracker: active WorkItems ${
+            ids.join(', ')
+          } appear idle. Recheck their tracker state and any worker results. Record completion, a blocker, or a human handoff if appropriate. Continue only already-authorized work; this reminder grants no permission. Respect any stop or instruction to wait.`,
+        }, { triggerTurn: true })
+      } catch {
+        // Unavailable tracker or log evidence is not evidence of inactivity.
+      } finally {
+        if (run === generation) schedule(ctx)
+      }
+    }, delayMs)
+    timer.unref()
+  }
+
+  function start(ctx: ExtensionContext) {
+    const sessionId = ctx.sessionManager.getSessionId()
+    const session = ctx.sessionManager.getEntries()
+    for (let i = session.length - 1; i >= 0; i--) {
+      const state = activity(session[i], sessionId)
+      if (state) {
+        stopped = state === 'aborted'
+        break
+      }
+    }
+    schedule(ctx)
+  }
+  pi.on('before_agent_start', (_event, ctx) => {
+    cancel()
+    stopped = false
+    abortedRun = false
+    mark(ctx, 'running')
+  })
+  // Older Pi versions omit the abort flag from agent_settled.
+  pi.on('agent_end', (event, ctx) => {
+    const final = event.messages.at(-1)
+    abortedRun ||= ctx.signal?.aborted === true
+      || (final?.role === 'assistant' && final.stopReason === 'aborted')
+  })
+  function settled(aborted: boolean, ctx: ExtensionContext) {
+    stopped = aborted || abortedRun
+    mark(ctx, stopped ? 'aborted' : 'settled')
+    schedule(ctx)
+  }
+  pi.on('ui_prompt_start', () => {
+    prompting = true
+    cancel()
+  })
+  pi.on('ui_prompt_end', (_event, ctx) => {
+    prompting = false
+    schedule(ctx)
+  })
+  return {
+    start,
+    settled,
+    stop() {
+      enabled = false
+      cancel()
+    },
+  }
+}
