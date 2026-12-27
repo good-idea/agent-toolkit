@@ -4,6 +4,7 @@ import { activity, activityType, workerLogs, workerSettled } from './activity.js
 import { trackerStore } from './context.js'
 
 const delayMs = 3 * 60 * 1000
+const preferenceType = 'session-tracker-nudge-preference'
 const nudgeType = 'session-tracker-idle-nudge'
 
 function candidates(snapshot: Snapshot) {
@@ -101,13 +102,40 @@ export default function createIdleNudges(pi: ExtensionAPI) {
     timer.unref()
   }
 
+  function command(ctx: ExtensionContext, args: string[]) {
+    const [mode] = args
+    if (args.length !== 1 || (mode !== 'on' && mode !== 'off' && mode !== 'status')) {
+      throw new Error('Usage: /tracker nudge on|off|status')
+    }
+    if (mode !== 'status' && enabled !== (mode === 'on')) {
+      pi.appendEntry(preferenceType, { sessionId: ctx.sessionManager.getSessionId(), mode })
+      enabled = mode === 'on'
+      schedule(ctx)
+    }
+    ctx.ui.notify(`Idle nudges: ${enabled ? 'on' : 'off'} for this session`, 'info')
+  }
+
   function start(ctx: ExtensionContext) {
     const sessionId = ctx.sessionManager.getSessionId()
     const session = ctx.sessionManager.getEntries()
+    stopped = false
     for (let i = session.length - 1; i >= 0; i--) {
       const state = activity(session[i], sessionId)
       if (state) {
         stopped = state === 'aborted'
+        break
+      }
+    }
+    enabled = true
+    for (let i = session.length - 1; i >= 0; i--) {
+      const entry = session[i]!
+      if (entry.type !== 'custom' || entry.customType !== preferenceType) continue
+      const data = entry.data
+      if (
+        data && typeof data === 'object' && 'sessionId' in data && data.sessionId === sessionId
+        && 'mode' in data && (data.mode === 'on' || data.mode === 'off')
+      ) {
+        enabled = data.mode === 'on'
         break
       }
     }
@@ -139,6 +167,7 @@ export default function createIdleNudges(pi: ExtensionAPI) {
     schedule(ctx)
   })
   return {
+    command,
     start,
     settled,
     stop() {

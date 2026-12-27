@@ -69,7 +69,7 @@ async function fixture() {
       if (name === 'tracker') handler = options.handler
     },
   } as unknown as ExtensionAPI
-  registerTrackerCommand(pi)
+  registerTrackerCommand(pi, () => {})
   const env = { PI_CODING_AGENT_DIR: dir, PI_SESSION_ID: sessionId }
   return {
     ctx,
@@ -413,7 +413,7 @@ it('opens a recorded worker only through the unambiguous Squire command and neve
     getCommands: () => command,
     sendUserMessage: (...args: unknown[]) => messages.push(args),
   } as unknown as ExtensionAPI
-  registerTrackerCommand(pi)
+  registerTrackerCommand(pi, () => {})
   f.ctx.isIdle = () => idle
   await handler('open p worker', f.ctx)
   expect(messages).toEqual([['/delegate-open safe-01 --switch', { expandPromptTemplates: true }]])
@@ -477,7 +477,7 @@ it('offers the worker/review picker and dispatches only the user-selected worker
       sourceInfo: { path: '/x/pi-squire/src/index.ts' },
     }],
     sendUserMessage: (...args: unknown[]) => messages.push(args),
-  } as unknown as ExtensionAPI)
+  } as unknown as ExtensionAPI, () => {})
   f.ctx.isIdle = () => true
   let options: string[] = []
   f.setSelect(async (_title, choices) => {

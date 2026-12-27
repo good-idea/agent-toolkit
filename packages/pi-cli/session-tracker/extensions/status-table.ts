@@ -95,6 +95,7 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
   add('/tracker full — include completed items')
   add('/tracker status --full — full display details')
   add('/tracker open <work-item-id> [worker|review] — navigate to a recorded target')
+  add('/tracker nudge on|off|status — idle reminders for this session')
   add('/tracker --help — command help')
   return lines.join('\n')
 }

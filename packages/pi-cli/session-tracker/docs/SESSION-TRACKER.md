@@ -38,6 +38,11 @@ The Commander CLI's root `--help` lists commands, options, views and review exam
 
 ### Idle WorkItem nudges
 
+Idle nudges default to on. Use `/tracker nudge off` to cancel pending checks,
+`/tracker nudge on` to resume checks, or `/tracker nudge status` to see the
+setting. Pi saves it for this session across reloads and resumes. New sessions
+and forks start with nudges on. Turning nudges off does not stop a running turn.
+
 While interactive Pi is idle, the extension checks the tracker every three
 minutes. An `active` work item can prompt one visible reconciliation turn per
 observed active stretch in that Pi runtime. The nudge neither changes tracker

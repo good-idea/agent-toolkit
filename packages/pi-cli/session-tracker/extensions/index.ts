@@ -6,8 +6,8 @@ import registerTrackerTools from './tools.js'
 
 export default function registerSessionTracker(pi: ExtensionAPI): void {
   registerTrackerTools(pi)
-  registerTrackerCommand(pi)
   const nudges = createIdleNudges(pi)
+  registerTrackerCommand(pi, nudges.command)
   pi.on('session_start', async (_event, ctx) => {
     nudges.start(ctx)
     await refreshFooter(ctx)

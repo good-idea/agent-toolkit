@@ -1,5 +1,6 @@
 import {
   type ExtensionAPI,
+  type ExtensionCommandContext,
   type ExtensionContext,
   SessionManager,
 } from '@earendil-works/pi-coding-agent'
@@ -8,6 +9,7 @@ import { appendFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
+import registerTrackerCommand from '../extensions/command.js'
 import createIdleNudges from '../extensions/nudge.js'
 
 const directories: string[] = []
@@ -24,13 +26,19 @@ function runtime(sessionManager: SessionManager, hasUI = true) {
   const messages: Array<{ content: string; display?: boolean; triggerTurn?: boolean }> = []
   let idle = true
   let pending = false
+  let handler: (input: string, ctx: ExtensionCommandContext) => Promise<void>
+  const notices: string[] = []
   const ctx = {
+    ui: { notify: (text: string) => notices.push(text) },
     hasUI,
     sessionManager,
     isIdle: () => idle,
     hasPendingMessages: () => pending,
   } as unknown as ExtensionContext
-  const nudges = createIdleNudges({
+  const pi = {
+    registerCommand: (_name: string, command: { handler: typeof handler }) => {
+      handler = command.handler
+    },
     on: (name: string, handler: (event: { type: string }, ctx: ExtensionContext) => void) => {
       handlers.set(name, handler)
     },
@@ -39,8 +47,14 @@ function runtime(sessionManager: SessionManager, hasUI = true) {
       message: { content: string; display?: boolean },
       options?: { triggerTurn?: boolean },
     ) => messages.push({ ...message, ...options }),
-  } as unknown as ExtensionAPI)
+  } as unknown as ExtensionAPI
+  const nudges = createIdleNudges(pi)
+  registerTrackerCommand(pi, nudges.command)
   return {
+    command: async (input: string) => {
+      await handler(input, ctx as ExtensionCommandContext)
+      return notices.at(-1)
+    },
     start: () => nudges.start(ctx),
     settle: (aborted = false) => {
       idle = true
@@ -194,4 +208,34 @@ test('does not dispatch while parent is running, has queued input, was aborted, 
   reopened.stop()
   await vi.advanceTimersByTimeAsync(threeMinutes * 2)
   expect(reopened.messages).toEqual([])
+})
+
+test('nudge off cancels pending checks and survives resume until explicitly re-enabled', async () => {
+  const { parent, main, item } = await fixture()
+  // Pi persists session entries only once a conversation exists.
+  main.appendMessage({ role: 'user', content: 'Track this work', timestamp: Date.now() })
+  await item('41')
+  vi.useFakeTimers()
+  parent.start()
+  expect(await parent.command('nudge status')).toMatch(/\bon\b/)
+  await vi.advanceTimersByTimeAsync(threeMinutes - 1)
+  await parent.command('nudge off')
+  expect(vi.getTimerCount()).toBe(0)
+  parent.begin()
+  parent.settle()
+  parent.stop()
+
+  const resumed = runtime(SessionManager.open(main.getSessionFile()!))
+  resumed.start()
+  expect(await resumed.command('nudge on extra')).toMatch(/Usage/)
+  expect(await resumed.command('nudge status')).toMatch(/off\b/)
+  expect(vi.getTimerCount()).toBe(0)
+  await resumed.command('nudge on')
+  await tick()
+  expect(resumed.messages).toHaveLength(1)
+  resumed.stop()
+  const reopened = runtime(SessionManager.open(main.getSessionFile()!))
+  reopened.start()
+  expect(await reopened.command('nudge status')).toMatch(/\bon\b/)
+  reopened.stop()
 })

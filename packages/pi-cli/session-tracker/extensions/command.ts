@@ -112,13 +112,17 @@ function statusArguments(argv: string[]): { argv: string[]; full: boolean } {
 }
 
 /* Keep CLI output in the UI, outside the model conversation. */
-export default function registerTrackerCommand(pi: ExtensionAPI): void {
+export default function registerTrackerCommand(
+  pi: ExtensionAPI,
+  nudge: (ctx: ExtensionCommandContext, args: string[]) => void,
+): void {
   pi.registerCommand('tracker', {
     description:
       'Session tracker: /tracker guide for field guide (/tracker ? alias); /tracker --help for CLI help',
     handler: async (input, ctx) => {
       try {
         const argv = parseArguments(input)
+        if (argv[0] === 'nudge') return nudge(ctx, argv.slice(1))
         if (argv[0] === 'move') {
           await moveTracker(ctx, argv.slice(1))
           return
@@ -277,7 +281,7 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
         })
         if (result.stdout) {
           const help = (argv[0] === 'status' || argv[0] === '--help') && argv.includes('--help')
-            ? '\n/tracker status --full shows all display fields; /tracker guide shows the field guide (slash only; /tracker ? is an alias).'
+            ? '\n/tracker status --full shows all display fields; /tracker guide shows the field guide (slash only; /tracker ? is an alias).\n/tracker nudge on|off|status controls idle reminders for this session.'
             : ''
           ctx.ui.notify(result.stdout.trimEnd() + help, 'info')
         }

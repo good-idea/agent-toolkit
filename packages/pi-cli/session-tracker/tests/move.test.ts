@@ -52,7 +52,7 @@ async function fixture() {
     registerCommand: (_name: string, options: { handler: typeof handler }) => {
       handler = options.handler
     },
-  } as unknown as ExtensionAPI)
+  } as unknown as ExtensionAPI, () => {})
   return {
     dir,
     env,
