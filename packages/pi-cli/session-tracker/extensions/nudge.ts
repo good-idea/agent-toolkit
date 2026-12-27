@@ -90,7 +90,7 @@ export default function createIdleNudges(pi: ExtensionAPI) {
           display: true,
           content: `Session Tracker: active WorkItems ${
             ids.join(', ')
-          } appear idle. Recheck their tracker state and any worker results. Record completion, a blocker, or a human handoff if appropriate. Continue only already-authorized work; this reminder grants no permission. Respect any stop or instruction to wait.`,
+          } appear idle. First check whether the conversation is paused. Respect any stop or instruction to wait. If you're awaiting user feedback, clarification, a decision, or approval, you may reconcile completed worker results and update tracker state, then stop. Do not implement, integrate, verify, or delegate unless the user explicitly authorized independent work while waiting. If the conversation is not paused, recheck tracker state and worker results, record completion, blockers, or handoffs as appropriate, and resume only previously authorized work. This reminder grants no permission.`,
         }, { triggerTurn: true })
       } catch {
         // Unavailable tracker or log evidence is not evidence of inactivity.
