@@ -54,16 +54,16 @@ Use the full selected diff from the slice worktree. Replace `%N` below with the 
 
 Look up the exact name with `sesh window list -t "<chat-session>" -j`. For an existing window, verify the recorded tmux window/pane IDs when available, worktree, and foreground process. If ownership is unclear or there are duplicate names, stop and ask.
 
-- **Window missing:** Create it in the background and leave an interactive shell after Lumiere exits, including on error:
+- **Window missing:** Launch Lumiere as the background window’s only command so the window closes when Lumiere exits:
 
   ```bash
   sesh window connect "<review-name>" --new -b -t "<chat-session>" \
     -p "/absolute/path/to/slice-worktree" \
-    -c 'lumiere diff "<range>" --agent-host tmux --agent-target %N; exec "$SHELL" -il'
+    -c 'lumiere diff "<range>" --agent-host tmux --agent-target %N'
   ```
 
 - **Same review running:** Verify the range, worktree and current attachment. Launch arguments alone don't prove who's attached. The reviewer may have switched agents with `A`; preserve their selection, don't retarget silently. Keep it only if the content is unchanged; identical working-tree arguments can show stale content. Otherwise follow the old-review steps. Don't start a second instance.
-- **Old review running:** Ask the reviewer to send any queued comments and exit. Wait for a verified idle shell. Don't type into a live viewer, force-quit, or kill the window.
+- **Old review running:** Ask the reviewer to send any queued comments and exit. After exit, repeat the exact-name lookup. If the window closed, follow **Window missing** with the same name; otherwise reverify it before reuse. Don't type into a live viewer, force-quit, or kill the window.
 - **Verified idle shell:** Reuse the window without `--new`. On reuse `sesh -c` types into the foreground process and `-p` doesn't change directories. Check the prompt first and shell-quote the actual path:
 
   ```bash
