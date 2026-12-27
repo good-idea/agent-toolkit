@@ -111,7 +111,9 @@ Verify each checkout's path, branch, base and working state (with Worktrunk,
 match the branch in `items` and check `worktree.path`). Resolve ambiguity or
 unrelated edits before writes. Never fall back to the parent's checkout on
 failure. Pass `cwd` only, not Squire's managed `worktree` option. Agree on
-integration ownership, destination and method before splitting work.
+integration ownership, destination and method before splitting work. Record
+each temporary worktree you create for workers, its absolute path, slice
+branch and intended parent branch. Keep these distinct from reused checkouts.
 
 For task implementation, assign one owner for shared task records. Have
 that worker apply any required start transition once on the permitted
@@ -177,11 +179,33 @@ When the work reaches its end condition or cannot continue:
    passing results for unchanged inputs; report failures and omitted checks.
 3. Resolve conflicts or gaps between outputs
 4. After authorized integration, verify the combined tree yourself or via a dedicated verification worker. Name the checkout, revision and checks. If integration is pending, report slice checks separately.
-5. Produce a synthesis report covering:
+5. Run the cleanup below for each merged slice. Revisit pending slices when integration or worker follow-up finishes.
+6. Produce a synthesis report covering:
    - What was completed versus what remains
    - Deviations from the plan and why
    - Passing and failing checks
+   - Worktrees removed or retained, with paths and reasons for retention
    - Recommended next action
+
+### Clean up merged worker worktrees
+
+Remove temporary worker worktrees you created as soon as all of the following
+hold, subject to project and user restrictions:
+
+- All workers using the checkout have exited and no review, revision or
+  verification still needs it.
+- `git worktree list --porcelain` confirms the recorded path and branch.
+  The checkout is unlocked and clean, including no untracked work. Preserve
+  any local files of value, including ignored files.
+- The current slice tip is merged into the recorded parent branch. Check
+  `git merge-base --is-ancestor <slice-tip> <parent-branch>`. For a squash or
+  rebase, require equivalent integration evidence covering that exact tip.
+
+From the parent checkout, follow the project's removal procedure or use
+`git worktree remove -- "<worker-path>"`. Verify the path is absent from
+`git worktree list --porcelain`. Never force removal, delete branches, or
+remove the parent or a reused checkout. If ownership, permission or merge
+evidence is unclear, or removal fails, leave the checkout in place and report why.
 
 ## Step 6 — Hand off
 
