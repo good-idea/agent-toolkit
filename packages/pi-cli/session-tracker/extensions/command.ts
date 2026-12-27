@@ -15,6 +15,8 @@ import { refreshFooter, trackerEnv } from './context.js'
 import { showTrackerModal } from './modal.js'
 import { openReview, openWorker } from './navigation.js'
 import { renderStatusTable, renderTrackerGuide } from './status-table.js'
+import { renderWorkspace, workspaceSource } from './workspace-ui.js'
+import { joinGroup, recordIntent, workspaceOverview } from './workspace.js'
 
 /* Split quoted arguments without invoking a shell or expanding substitutions. */
 function parseArguments(input: string): string[] {
@@ -116,6 +118,60 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
     handler: async (input, ctx) => {
       try {
         const argv = parseArguments(input)
+        if (argv[0] === 'workspace') {
+          const source = workspaceSource(ctx)
+          const args = argv.slice(1)
+          if (args[0] === 'join') {
+            if (args.length < 2 || args.length > 3 || !args[1]) {
+              throw new Error('Usage: /tracker workspace join NAME [responsibility]')
+            }
+            await joinGroup(source, args[1]!, args[2])
+            ctx.ui.notify('Workspace group joined', 'info')
+            return
+          }
+          if (args[0] === 'leave') {
+            if (args.length !== 1) throw new Error('Usage: /tracker workspace leave')
+            await joinGroup(source, '')
+            ctx.ui.notify('Workspace group left', 'info')
+            return
+          }
+          if (args[0] === 'target') {
+            if (args.length !== 3 || !args[1] || !args[2]) {
+              throw new Error('Usage: /tracker workspace target DELEGATION BRANCH')
+            }
+            await recordIntent(source, args[1], args[2])
+            ctx.ui.notify('Workspace target recorded', 'info')
+            return
+          }
+          let byWorktree = false
+          let all = false
+          let self = false
+          let group: string | undefined
+          for (let i = 0; i < args.length; i++) {
+            if (args[i] === '--by' && args[++i] === 'worktree' && !byWorktree) byWorktree = true
+            else if (args[i] === '--all' && !all) all = true
+            else if (args[i] === '--self' && !self) self = true
+            else if (
+              args[i] === '--group' && group === undefined && args[i + 1]
+              && !args[i + 1]!.startsWith('--')
+            ) group = args[++i]
+            else {throw new Error(
+                'Usage: /tracker workspace [--by worktree] [--group NAME] [--self] [--all]',
+              )}
+          }
+          let report = await workspaceOverview(source, { group, self, all: all || byWorktree })
+          const render = (width: number) =>
+            renderWorkspace(report, width, byWorktree)
+            + (report.hiddenFinished
+              ? `\n${report.hiddenFinished} finished workers hidden; use --all for history.`
+              : '')
+          if (ctx.hasUI && ctx.mode === 'tui') {
+            await showTrackerModal(ctx, width => render(width), async () => {
+              report = await workspaceOverview(source, { group, self, all: all || byWorktree })
+            })
+          } else ctx.ui.notify(render(Math.max(1, (process.stdout.columns ?? 80) - 2)), 'info')
+          return
+        }
         if (argv[0] === 'open') {
           if (!ctx.hasUI || ctx.mode !== 'tui') {
             throw new Error('Tracker navigation requires an interactive Pi TUI')

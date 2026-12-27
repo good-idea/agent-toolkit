@@ -5,3 +5,7 @@ The extension and skill use the standalone [session tracker application](../../s
 TASKs are durable, collaborative Git-backed specifications and artifacts; the tracker is disposable session memory for subjects, steps, detours, decisions and next actions. Status and initialization grant no permission to act. Unsupported snapshots are never automatically reset: stop all writers and preserve the original. Copy `snapshot.json` and `events.jsonl` together with private modes under a separate root; never copy or remove a live lock or edit the version. Use the writer-compatible previous tool to validate the matched history on the inactive copy.
 
 Tracked orchestration and human handoffs use the separately advertised `orchestrate` and `request-user-review` skills. See [questions to explore](docs/QUESTIONS.md).
+
+## Workspace overview
+
+In Pi, `/tracker workspace` shows a live-refreshing repository overview while the TUI is open. Use `--by worktree`, `--group NAME`, or `--self` to change the view. Join with `/tracker workspace join NAME [responsibility]`, leave with `/tracker workspace leave`, and record a temporary worker’s parent integration destination branch (not its checkout branch) with `/tracker workspace target DELEGATION BRANCH`. See the [workspace guide](docs/SESSION-TRACKER.md#workspace-overview) for tools, behavior and verification limits. Workspace is a Pi feature, not a standalone CLI or Roam adapter.

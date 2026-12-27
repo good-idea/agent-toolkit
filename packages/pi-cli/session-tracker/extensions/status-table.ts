@@ -91,6 +91,7 @@ export function renderTrackerGuide(width: number, theme?: Theme): string {
   heading('Commands')
   add('/tracker — compact status')
   add('/tracker guide (alias: /tracker ?) — field guide')
+  add('/tracker workspace — live workspace agents and worktrees')
   add('/tracker full — include completed items')
   add('/tracker status --full — full display details')
   add('/tracker open <work-item-id> [worker|review] — navigate to a recorded target')

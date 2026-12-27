@@ -14,6 +14,8 @@ import { Type } from 'typebox'
 import { z } from 'zod'
 import { refreshFooter, trackerEnv } from './context.js'
 import { parameters } from './parameters.js'
+import { workspaceSource } from './workspace-ui.js'
+import { joinGroup, recordIntent, workspaceOverview } from './workspace.js'
 
 const namespace = { name: 'tracker', description: 'Explicit session-local coordination tracker' }
 /*
@@ -67,6 +69,96 @@ async function run(command: TrackerOperation, ctx: ExtensionContext) {
 }
 
 export default function registerTrackerTools(pi: ExtensionAPI) {
+  const workspaceOutput = Type.Object({
+    result: Type.Object({
+      repo: Type.String(),
+      agents: Type.Array(Type.Object({
+        id: Type.String(),
+        name: Type.Optional(Type.String()),
+        role: Type.String(),
+        group: Type.Optional(Type.String()),
+        parent: Type.Optional(Type.String()),
+        root: Type.Optional(Type.String()),
+        delegationId: Type.Optional(Type.String()),
+        activity: Type.String(),
+        cwd: Type.Optional(Type.String()),
+        branch: Type.Optional(Type.String()),
+        target: Type.Optional(Type.String()),
+        focus: Type.Optional(Type.String()),
+        items: Type.Array(
+          Type.Object({ id: Type.String(), title: Type.String(), status: Type.String() }),
+        ),
+      })),
+      worktrees: Type.Array(
+        Type.Object({ path: Type.String(), branch: Type.Optional(Type.String()) }),
+      ),
+      branches: Type.Array(Type.String()),
+      attention: Type.Array(Type.String()),
+      hiddenFinished: Type.Number(),
+      historyHint: Type.Optional(Type.String()),
+    }),
+  })
+  pi.registerTool({
+    name: 'tracker_workspace',
+    label: 'Tracker workspace',
+    namespace,
+    exposure: 'deferred',
+    description: 'Read workspace agents, worktrees, branches and attention without changing state.',
+    parameters: Type.Object({
+      group: Type.Optional(Type.String()),
+      self: Type.Optional(Type.Boolean()),
+      all: Type.Optional(Type.Boolean()),
+    }),
+    outputSchema: workspaceOutput,
+    async execute(_id, args, _signal, _update, ctx) {
+      const result = await workspaceOverview(workspaceSource(ctx), args)
+      const text = JSON.stringify(result)
+      const truncated = truncateHead(text)
+      return {
+        content: [{
+          type: 'text' as const,
+          text: truncated.truncated
+            ? `${truncated.content}\n[Truncated; filter by group or self, or use CodeMode to inspect structuredContent.]`
+            : text,
+        }],
+        details: undefined,
+        structuredContent: { result: JSON.parse(text) },
+      }
+    },
+  })
+  pi.registerTool({
+    name: 'tracker_workspace_set',
+    label: 'Set tracker workspace',
+    namespace,
+    exposure: 'deferred',
+    description: 'Explicitly join or leave a group, or record a temporary worker target.',
+    parameters: Type.Union([
+      Type.Object({
+        action: Type.Literal('join'),
+        group: Type.String({ minLength: 1 }),
+        responsibility: Type.Optional(Type.String()),
+      }),
+      Type.Object({ action: Type.Literal('leave') }),
+      Type.Object({
+        action: Type.Literal('target'),
+        delegationId: Type.String({ minLength: 1 }),
+        branch: Type.String({ minLength: 1 }),
+      }),
+    ]),
+    outputSchema: Type.Object({ result: Type.Object({ action: Type.String() }) }),
+    async execute(_id, args, _signal, _update, ctx) {
+      const source = workspaceSource(ctx)
+      if (args.action === 'join') await joinGroup(source, args.group, args.responsibility)
+      else if (args.action === 'leave') await joinGroup(source, '')
+      else await recordIntent(source, args.delegationId, args.branch)
+      const result = { action: args.action }
+      return {
+        content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+        details: undefined,
+        structuredContent: { result },
+      }
+    },
+  })
   const common = { exposure: 'deferred' as const, namespace, outputSchema }
   pi.registerTool({
     ...common,

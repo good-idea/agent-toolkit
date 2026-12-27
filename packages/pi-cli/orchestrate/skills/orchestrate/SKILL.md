@@ -62,6 +62,8 @@ When tracking is active, record all approved work and dependency edges
 before dispatch and verify the snapshot and actionable view. Follow
 `session-tracker` for reconciliation, worker identity and write failures.
 
+When available, consult the read-only `tracker_workspace` before dispatch; discover its schema. Treat the overview as a coordination aid, not verification or permission. Independently verify checkouts and worker identities.
+
 Build a dispatch plan. Apply the `select-model` skill to each assignment without rereading it while its instructions are in context:
 
 ```
@@ -134,7 +136,7 @@ delegate({
 })
 ```
 
-Check the actual model, directory and notices. When tracking, verify and record
+Check the actual model, directory and notices. After launch, for a known temporary worker checkout only, record its parent integration destination branch (not its worker branch) using `tracker_workspace_set` if available and authorized; discover its schema first. Do not infer permission from workspace membership. When tracking, verify and record
 the implementer's or discovery worker's full delegation and session IDs as
 `session-tracker` directs; keep reviewers separate. An accepted launch isn't a
 result. Squire delivers results automatically; don't poll while waiting. For a
@@ -171,6 +173,8 @@ approval or other action separately, with its evidence. When tracking is active,
 at each result or review checkpoint record the outcome, update the affected work item
 and reconcile its thread's next action; link worthwhile findings and decisions from existing
 documents when possible.
+
+At result and review checkpoints, consult the read-only workspace overview when available; verify its claims independently.
 
 When the work reaches its end condition or cannot continue:
 

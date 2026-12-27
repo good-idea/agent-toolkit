@@ -25,7 +25,7 @@ scope or grant permission for restricted actions.
 
 ## Native tools and CLI fallback
 
-Prefer the six Pi tools in the `tracker` namespace when the extension is available.
+Prefer the Pi tools in the `tracker` namespace when the extension is available.
 Discover their current schemas before calling them; do not guess payloads. Before a mutation, confirm the native schema supports the needed fields (including `worker` or `lumiere`); if it is stale, ask the user to load a compatible version, then rediscover it before writing; do not assume reload fixes it. Do not silently omit fields or retry a failed mutation via CLI:
 
 - `tracker_status` reads status views or the full snapshot (`show`).
@@ -47,6 +47,12 @@ same current-session tracker when the CLI has the same session ID and agent
 directory as Pi. The native tools use Pi's current session ID; do not change
 identity to make the CLI match. `/tracker` is a human-facing command; the footer
 is a compact indicator, not a substitute for reading and verifying state.
+
+## Workspace awareness
+
+When available, consult the read-only deferred `tracker_workspace` before dispatch and at result or review checkpoints. Discover its schema; `{group?, self?}` filters the overview and its data is in `structuredContent.result` (or `.result` via CodeMode). Use `self` to find your parent for session mail. A group may be inherited; an independent participant is not necessarily the primary. The overview is not live verification or permission: independently verify identities, checkouts, branches and state before acting.
+
+For an explicit authorized group or target change, discover `tracker_workspace_set` and its schema; never infer permission from membership. Record a target only after launch for a known temporary worker checkout: the parent integration destination branch, not the worker branch. Do not mutate when tracker writes are prohibited. For the Pi commands, live view and behavior see the [workspace guide](../../docs/SESSION-TRACKER.md#workspace-overview); there is no standalone CLI workspace command.
 
 ## Organize tracked discussions
 

@@ -4,6 +4,16 @@ MVP workflow using the repository's local CLI. The tracker is session-local and 
 
 A **thread** is a subject worth returning to. A **work item** is a focused piece of work with a completion condition, whether research, a decision, or code. Several work items can share a branch or worktree. The primary orchestrator uses tracking for individually tracked work items; explicit tracker commands and status requests are also supported. Eligible individually tracked discovery work is included; ordinary chat, one-off delegation, children and status-only requests do not automatically initialize it.
 
+## Workspace overview
+
+In Pi, `/tracker workspace [--by worktree] [--group NAME] [--self] [--all]` opens a repository overview that refreshes live while the TUI is open. `/tracker workspace join NAME [responsibility]` joins a group; `/tracker workspace leave` leaves it. `/tracker workspace target DELEGATION BRANCH` records the parent integration destination branch (not the worker branch) for a known temporary worker checkout after launch. These are explicit changes, not dispatch or authorization. A child can inherit a group; independent sessions can participate without being the primary orchestrator.
+
+For agents, discover the deferred `tracker_workspace` tool and read `structuredContent.result` (or `.result` via CodeMode); its optional input is `{group?, self?, all?}`. It is read-only. Discover the separate `tracker_workspace_set` schema before an explicit join, leave or target mutation; do not guess its payload or use it if writes are prohibited. Use self lookup to identify your parent and route mail. Consult the overview before dispatch and at checkpoints when available, but verify checkout, branch, worker identity and actual state independently: it is not proof of ownership, completion or permission. Warnings and missing entries require investigation, not assumptions. Workspace is not exposed by the standalone CLI or a Roam adapter.
+
+By default, the Pi overview hides finished workers without unresolved items, a target, or visible descendants (except the current session); it reports the hidden count. Use `/tracker workspace --all` or `{all: true}` to include history. `/tracker workspace --by worktree` retains the full inventory. If tool text is truncated, filter by group or self, or inspect structured content via CodeMode.
+
+The overview combines repository worktrees, unchecked-out local branches, sessions, tracker focus and items, and attention notices. The shared adapter modules `extensions/workspace-sources.ts` and `extensions/workspace.ts` expose discovery and workspace operations; import them with `.js` specifiers. Source discovery reports all local branches and warnings, while the workspace view reports unchecked-out branches. Joining with an empty group leaves; recording intent associates a temporary worker delegation with its parent integration destination.
+
 ## Thread placement
 
 Create a thread with a title and an explicit conceptual parent. Use `{"title":"Email templates","parent":null}` for a root. Use its returned ID as the parent for a subtopic, e.g. `{"title":"Reset emails","parent":"t1"}`. IDs are generated when omitted; status defaults to `ready`. Capture or update a topic without switching focus. To move a thread to the top level, update its parent to `null`.
