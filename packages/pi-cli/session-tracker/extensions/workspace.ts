@@ -1,7 +1,7 @@
 import { createSessionStore, validateIdentity } from '@good-idea/session-tracker'
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
@@ -347,5 +347,40 @@ export async function workspaceOverview(
     historyHint: hidden.length
       ? 'Use --all or {all: true} to include finished worker history.'
       : undefined,
+  }
+}
+
+/** Prepare a same-repository group handoff; never overwrite an explicit destination choice. */
+export async function prepareGroupHandoff(source: Source, from: string) {
+  let repo: string
+  try {
+    const result = await git('git', ['rev-parse', '--git-common-dir'], { cwd: source.cwd })
+    repo = await realpath(resolve(source.cwd, result.stdout.trim()))
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 128) return async () => false
+    throw error
+  }
+  await validateIdentity(identity(source, repo))
+  const group = await readMetadata(source, repo, 'group', from, groupSchema)
+  if (!group?.group) return async () => false
+  return async () => {
+    const location = identity(source, repo)
+    await validateIdentity(location)
+    await mkdir(join(location.root, location.sessionId), { recursive: true, mode: 0o700 })
+    await validateIdentity(location)
+    try {
+      await writeFile(
+        metadataPath(source, repo, 'group', source.sessionId),
+        JSON.stringify(group),
+        {
+          mode: 0o600,
+          flag: 'wx',
+        },
+      )
+      return true
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
+      throw error
+    }
   }
 }

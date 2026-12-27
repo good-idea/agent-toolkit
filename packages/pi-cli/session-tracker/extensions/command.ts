@@ -13,6 +13,7 @@ import { open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { refreshFooter, trackerEnv } from './context.js'
 import { showTrackerModal } from './modal.js'
+import { moveTracker } from './move.js'
 import { openReview, openWorker } from './navigation.js'
 import { renderStatusTable, renderTrackerGuide } from './status-table.js'
 import { renderWorkspace, workspaceSource } from './workspace-ui.js'
@@ -118,6 +119,10 @@ export default function registerTrackerCommand(pi: ExtensionAPI): void {
     handler: async (input, ctx) => {
       try {
         const argv = parseArguments(input)
+        if (argv[0] === 'move') {
+          await moveTracker(ctx, argv.slice(1))
+          return
+        }
         if (argv[0] === 'workspace') {
           const source = workspaceSource(ctx)
           const args = argv.slice(1)

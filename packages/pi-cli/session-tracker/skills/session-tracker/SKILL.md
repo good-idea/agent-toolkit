@@ -202,3 +202,5 @@ branch integration or grant merge permission.
 For CLI commands and a reproducible scratch walkthrough, see the
 [session tracker guide](../../docs/SESSION-TRACKER.md). The CLI operates on
 the current session only; consult `--help` for the current interface.
+
+For an explicit fork handoff, stop the original session and use `/tracker move --from <old-session-id>` in the new session to preview, then add `--apply` and confirm interactively. This moves the whole tracker, not a copy. Re-verify worker and review links; Squire is not reparented. Workspace group handoff is separate and may fail; use `/tracker workspace join NAME [responsibility]` manually if needed. Never move automatically.

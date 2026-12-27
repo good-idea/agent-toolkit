@@ -8,7 +8,15 @@ export function createSessionStore(
   options: { lockTimeoutMs?: number } = {},
 ) {
   const store = privateStore(root, sessionId, options)
+  const validateMove = async (destinationId: string) => {
+    await validateIdentity({ root, sessionId })
+    await validateIdentity({ root, sessionId: destinationId })
+  }
   return {
+    previewMove: (destinationId: string) =>
+      store.previewMove(destinationId, () => validateMove(destinationId)),
+    moveTo: (destinationId: string, token: string) =>
+      store.moveTo(destinationId, token, () => validateMove(destinationId)),
     read: async (...args: Parameters<typeof store.read>) => {
       await validateIdentity({ root, sessionId })
       return store.read(...args)

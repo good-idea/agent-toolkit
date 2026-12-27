@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import {
   appendFile,
@@ -252,7 +252,73 @@ export function createSessionStore(
     }
   }
 
+  async function move(
+    destinationId: string,
+    token: string | undefined,
+    validate: () => Promise<void>,
+  ) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(destinationId)) throw new Error('Invalid session ID')
+    if (destinationId === sessionId) throw new Error('Cannot move a session to itself')
+    const destination = join(root, destinationId)
+    await validate()
+    await validateClearPath()
+    const original = await open(
+      dir,
+      constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW,
+    )
+    try {
+      const identity = await original.stat({ bigint: true })
+      return await locked(async (_markReplaced, moveLock) => {
+        await validate()
+        await validateClearPath()
+        const current = await lstat(dir, { bigint: true })
+        if (current.dev !== identity.dev || current.ino !== identity.ino) {
+          throw new Error('Session directory changed while waiting for lock')
+        }
+        // lstat also catches differently spelled aliases on case-insensitive filesystems.
+        const existing = await lstat(destination).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return undefined
+          throw error
+        })
+        if (existing) throw new Error('Destination already exists')
+        const state = await readState()
+        const confirmation = createHash('sha256').update(JSON.stringify({
+          source: sessionId,
+          destination: destinationId,
+          dev: String(current.dev),
+          ino: String(current.ino),
+          state,
+        })).digest('hex')
+        if (token !== undefined) {
+          if (token !== confirmation) throw new Error('Move preview is stale')
+          await mkdir(destination, { mode: 0o700 })
+          const reservation = await lstat(destination, { bigint: true })
+          try {
+            await rename(dir, destination)
+          } catch (error) {
+            const entry = await lstat(destination, { bigint: true }).catch(() => undefined)
+            if (entry && entry.dev === reservation.dev && entry.ino === reservation.ino) {
+              await rmdir(destination).catch(() => {})
+            }
+            throw error
+          }
+          moveLock(join(destination, 'session.lock'))
+        }
+        return { token: confirmation, revision: state.revision, snapshot: state.snapshot }
+      })
+    } finally {
+      await original.close()
+    }
+  }
+
   return {
+    previewMove(destinationId: string, validate: () => Promise<void>) {
+      return move(destinationId, undefined, validate)
+    },
+    moveTo(destinationId: string, token: string, validate: () => Promise<void>) {
+      if (typeof token !== 'string') throw new Error('Move token is required')
+      return move(destinationId, token, validate)
+    },
     async clear(
       confirmation: string,
       expectedIdentity?: { dev: bigint; ino: bigint },

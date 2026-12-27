@@ -143,3 +143,20 @@ current tracker. It must not initialize an absent tracker. Use
 after the checks above. This checks discovery, not a real compaction.
 
 In an interactive Pi TUI, `/tracker open <work-item-id> [worker|review]` navigates without changing tracker state. If both targets are recorded, omitting the target prompts for a choice. Worker navigation requires idle Pi and Squire's registered `/delegate-open`; Squire verifies the live delegate. Review navigation supports only an open Lumiere handoff in the current macOS tmux session, with the standard pinned `lumiere diff` invocation and a matching foreground viewer, worktree, pane and window. Missing, stale, ambiguous or unsupported targets are refused; inspect the handoff and open it manually instead. It never starts a viewer or sends terminal keystrokes.
+
+### Moving a tracker after a conversation fork
+
+Stop the original Pi session, fork its conversation into a new session in the desired
+worktree, and in that **new** session run `/tracker move --from <old-session-id>`.
+This previews the move without writing. Run the same command with `--apply` and
+confirm interactively to move the entire tracker (not clone it). Check `/tracker full`
+afterward. Existing or incomplete destination trackers are refused; the preview's
+revision is rechecked at confirmation. This is same-machine and same-agent-directory
+only. Mail can detect a live original, but may be incomplete: you must ensure it is
+stopped yourself. Worker and review links are historical until independently
+re-verified; the move does not reparent Squire or make old workers current dispatches.
+
+Same-repository Workspace group and responsibility are carried forward when possible,
+unless the new session explicitly chose its own. Workspace handoff can fail separately
+after the tracker has moved, including outside Git. If needed, join manually with
+`/tracker workspace join NAME [responsibility]`. No move happens automatically.
