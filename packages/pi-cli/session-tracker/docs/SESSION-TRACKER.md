@@ -16,6 +16,27 @@ By default, the Pi overview hides finished workers without unresolved items, a t
 
 The overview combines repository worktrees, unchecked-out local branches, sessions, tracker focus and items, and attention notices. The shared adapter modules `extensions/workspace-sources.ts` and `extensions/workspace.ts` expose discovery and workspace operations; import them with `.js` specifiers. Source discovery reports all local branches and warnings, while the workspace view reports unchecked-out branches. Joining with an empty group leaves; recording intent associates a temporary worker delegation with its parent integration destination.
 
+## tmux window badge
+
+Interactive Pi inside tmux publishes window-local `@pi-tracker-state` and
+`@pi-tracker-until` options for the window containing its launch pane. A tmux
+theme can render these in `window-status-format` and
+`window-status-current-format`, independently of the window name. Only display
+the badge while `@pi-tracker-until` is later than the current Unix time in
+seconds; the short lease also hides badges after an unclean exit. The badge
+is steady and does not change tmux's status interval. No tracker content or
+pane identifiers are persisted for this display.
+
+The badge and Pi footer read the same tracker snapshot. Blue requires both an
+active tracked item and a live Pi turn, even when a review is open. A turn by
+itself does not turn blocked or waiting work blue. Otherwise, waiting work
+(including working-tree reviews without a pinned handoff) or an open pinned
+review is yellow, blocked work is red, and actionable ready work is green,
+in that order. The badge does not detect independently running workers. No eligible
+work means no badge. The first Pi pane to publish
+holds the window's badge until it clears it or its lease expires; focusing a
+different pane doesn't transfer ownership.
+
 ## Native compaction and brief status
 
 Pi handles summarization and its recent-message tail. Before compaction, the adapter reads an **existing** tracker without waiting for a busy lock. Only after success does it persist a checkpoint in the Pi log. It never initializes a tracker, infers progress, changes a status, starts a turn or makes a model request. Missing or unreadable state leaves native compaction alone.

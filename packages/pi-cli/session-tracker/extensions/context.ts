@@ -8,9 +8,35 @@ import {
 import { lstat } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { isAbsolute, join } from 'node:path'
+import { createTmuxBadge } from './tmux-badge.js'
+import { tmuxTrackerStatus } from './tmux-status.js'
 
 let latestRefresh = 0
 let timer: ReturnType<typeof setInterval> | undefined
+
+let tmuxStatus: {
+  sessionId: string
+  badge: NonNullable<ReturnType<typeof createTmuxBadge>>
+  running: boolean
+} | undefined
+
+export async function stopTmuxTracker(): Promise<void> {
+  const old = tmuxStatus
+  tmuxStatus = undefined
+  await old?.badge.close()
+}
+
+export function startTmuxTracker(ctx: ExtensionContext): void {
+  if (!ctx.hasUI || ctx.mode !== 'tui') return
+  const badge = createTmuxBadge()
+  if (badge) tmuxStatus = { badge, sessionId: ctx.sessionManager.getSessionId(), running: false }
+}
+
+export function setTmuxTrackerRunning(ctx: ExtensionContext, running: boolean): boolean {
+  if (!tmuxStatus || tmuxStatus.sessionId !== ctx.sessionManager.getSessionId()) return false
+  tmuxStatus.running = running
+  return true
+}
 
 export function stopFooter(): void {
   latestRefresh++
@@ -80,14 +106,17 @@ export async function refreshFooter(ctx: ExtensionContext): Promise<void> {
   stopFooter()
   const refresh = latestRefresh
   if (!ctx.hasUI) return
-  let groups: FooterGroup[] = []
+  let snapshot: Snapshot | undefined
   try {
-    const state = await (await trackerStore(ctx))?.read()
-    if (state) groups = footerGroups(state.snapshot)
+    snapshot = (await (await trackerStore(ctx))?.read())?.snapshot
   } catch {
     /* Missing, busy, or invalid trackers should not interrupt the session. */
   }
   if (refresh !== latestRefresh) return
+  if (tmuxStatus?.sessionId === ctx.sessionManager.getSessionId()) {
+    tmuxStatus.badge.set(snapshot && tmuxTrackerStatus(snapshot, tmuxStatus.running))
+  }
+  const groups = snapshot ? footerGroups(snapshot) : []
   let activeFilled = true
   function update(): boolean {
     try {
