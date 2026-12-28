@@ -6,9 +6,21 @@ It never changes Pi session names or tmux session names.
 
 ## Enable it
 
-The toolkit loads the extension automatically. Set `PI_TMUX_NAME_MODEL` in
-the environment that launches Pi to opt in. Use an exact `provider/model-id`
-from `pi --list-models` (for example, `radius/deepseek-v4.1-flash` if available):
+The toolkit loads the extension automatically. Opt in by adding a naming model
+to your global Pi settings (`~/.pi/agent/settings.json` by default). Project
+settings are ignored. Use an exact `provider/model-id` from `pi --list-models`:
+
+```json
+{
+  "tmuxName": {
+    "model": "radius/deepseek-v4.1-flash"
+  }
+}
+```
+
+Restart Pi after editing the setting. The `PI_TMUX_NAME_MODEL` environment
+variable overrides it for a particular launch (set it to an empty value to
+disable auto-naming for that launch):
 
 ```sh
 PI_TMUX_NAME_MODEL=openai/gpt-5-nano pi
@@ -40,3 +52,13 @@ change. If the window no longer matches its original generic name and
 rename setting, the extension leaves it alone. After a successful rename,
 later prompts and `/reload` leave the name alone. Naming doesn't add messages,
 notifications, or status indicators to Pi.
+
+## Generate a new name on demand
+
+Run `/update-tmux-name` without arguments to request a fresh name for the
+current tmux window, even if it already has a custom name. This uses the same
+configured naming model. The command sends up to 512 characters from each of
+the last three eligible user messages on the current conversation branch
+(including resumed messages). It reads the stored user text, which may include
+expanded prompts, but omits images, assistant messages, and tool output.
+A manual rename made while the request is in flight is left alone.

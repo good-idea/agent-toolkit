@@ -1,5 +1,8 @@
 import type { ExtensionAPI, ExtensionContext, InputEvent } from '@earendil-works/pi-coding-agent'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import tmuxName from '../extensions/index.js'
 
 const execFile = vi.hoisted(() =>
@@ -25,7 +28,11 @@ function fixture(mode: ExtensionContext['mode'] = 'tui', name = 'pi') {
   })
 
   const handlers = new Map<string, Handler>()
+  let update: NonNullable<Parameters<ExtensionAPI['registerCommand']>[1]>['handler']
   const api = {
+    registerCommand: (name: string, options: Parameters<ExtensionAPI['registerCommand']>[1]) => {
+      if (name === 'update-tmux-name') update = options.handler
+    },
     on: (event: string, handler: Handler) => handlers.set(event, handler),
   }
   tmuxName(api as unknown as ExtensionAPI)
@@ -41,9 +48,12 @@ function fixture(mode: ExtensionContext['mode'] = 'tui', name = 'pi') {
   )
   const registry = { find, hasConfiguredAuth: vi.fn(() => true), streamSimple }
   let sessionId = 'first'
+  const branch: unknown[] = []
+  const notify = vi.fn()
   const ctx = {
+    ui: { notify },
     mode,
-    sessionManager: { getSessionId: () => sessionId },
+    sessionManager: { getSessionId: () => sessionId, getBranch: () => branch },
     modelRegistry: registry,
   } as unknown as ExtensionContext
 
@@ -55,6 +65,8 @@ function fixture(mode: ExtensionContext['mode'] = 'tui', name = 'pi') {
   return {
     streamSimple,
     registry,
+    branch,
+    update: () => update('', ctx as Parameters<typeof update>[1]),
     setWindow: (changes: Partial<typeof current>) => {
       current = { ...current, ...changes }
     },
@@ -78,7 +90,14 @@ const renames = () =>
     [file, args],
   ) => [file, args])
 
+let agentDir: string
+beforeEach(() => {
+  agentDir = mkdtempSync(join(tmpdir(), 'pi-tmux-name-'))
+  vi.stubEnv('PI_CODING_AGENT_DIR', agentDir)
+})
+
 afterEach(() => {
+  rmSync(agentDir, { recursive: true, force: true })
   vi.unstubAllEnvs()
   vi.restoreAllMocks()
   vi.resetAllMocks()
@@ -115,7 +134,7 @@ describe('Pi window naming', () => {
         '-F',
         '-t',
         '%8',
-        '#{&&:#{==:#{pane_id},%8},#{&&:#{==:#{window_id},@12},#{&&:#{==:#{window_name},pi},#{==:#{automatic-rename},1}}}}',
+        '#{&&:#{==:#{pane_id},%8},#{&&:#{==:#{window_id},@12},#{&&:#{==:#{window_name},#{l:pi}},#{==:#{automatic-rename},1}}}}',
         'rename-window -t @12 reset-db',
       ],
     ]])
@@ -132,6 +151,104 @@ describe('Pi window naming', () => {
     pi.input('Another prompt after reload')
     await flush()
     expect(pi.streamSimple).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses the naming model from global settings without an environment opt-in', async () => {
+    const pi = fixture()
+    vi.stubEnv('PI_TMUX_NAME_MODEL', undefined)
+    writeFileSync(join(agentDir, 'settings.json'), '{"tmuxName":{"model":"cheap/org/nano"}}')
+    pi.start()
+    pi.input('Reset the database')
+    await flush()
+    expect(pi.registry.find).toHaveBeenCalledExactlyOnceWith('cheap', 'org/nano')
+    expect(pi.streamSimple).toHaveBeenCalledTimes(1)
+    pi.reply('reset-db')
+    await flush()
+    expect(renames()).toHaveLength(1)
+  })
+
+  it('prefers the environment selection to global settings', async () => {
+    const pi = fixture()
+    writeFileSync(join(agentDir, 'settings.json'), '{"tmuxName":{"model":"other/provider-model"}}')
+    pi.start()
+    pi.input('Reset the database')
+    await flush()
+    expect(pi.registry.find).toHaveBeenCalledExactlyOnceWith('cheap', 'org/nano')
+    pi.shutdown()
+  })
+
+  it.each(['{', '{"tmuxName":{"model":12}}'])(
+    'ignores invalid global settings: %s',
+    async (raw) => {
+      const pi = fixture()
+      vi.stubEnv('PI_TMUX_NAME_MODEL', undefined)
+      writeFileSync(join(agentDir, 'settings.json'), raw)
+      pi.start()
+      pi.input('Reset the database')
+      await flush()
+      expect(execFile).not.toHaveBeenCalled()
+      expect(pi.streamSimple).not.toHaveBeenCalled()
+    },
+  )
+
+  it('explicitly renames a custom window using only recent user text from this branch', async () => {
+    const pi = fixture('tui', 'old#{window_name},name')
+    pi.branch.push(
+      { type: 'message', message: { role: 'user', content: 'Older than the last three' } },
+      { type: 'message', message: { role: 'user', content: 'Fix the export' } },
+      { type: 'message', message: { role: 'assistant', content: 'Assistant text stays local' } },
+      {
+        type: 'message',
+        message: {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Use UTF-8' },
+            { type: 'image', data: 'image stays local', mimeType: 'image/png' },
+          ],
+        },
+      },
+      { type: 'message', message: { role: 'user', content: 'Add a fixture' } },
+    )
+    pi.start()
+    const updating = pi.update()
+    await flush()
+    expect(pi.streamSimple).toHaveBeenCalledTimes(1)
+    expect(pi.streamSimple.mock.calls[0][1].messages).toMatchObject([
+      { role: 'user', content: '["Fix the export","Use UTF-8","Add a fixture"]' },
+    ])
+    pi.reply('fix-export')
+    await updating
+    expect(renames()).toEqual([[
+      'tmux',
+      [
+        'if-shell',
+        '-F',
+        '-t',
+        '%8',
+        '#{&&:#{==:#{pane_id},%8},#{&&:#{==:#{window_id},@12},#{&&:#{==:#{window_name},#{l:old##{window_name#}#,name}},#{==:#{automatic-rename},1}}}}',
+        'rename-window -t @12 fix-export',
+      ],
+    ]])
+  })
+
+  it('does not request an update if there is no user text', async () => {
+    const pi = fixture('tui', 'already-named')
+    pi.branch.push({ type: 'message', message: { role: 'assistant', content: 'Not user text' } })
+    await pi.update()
+    expect(pi.streamSimple).not.toHaveBeenCalled()
+    expect(renames()).toEqual([])
+  })
+
+  it('discards an explicit rename that resolves after the session changes', async () => {
+    const pi = fixture('tui', 'already-named')
+    pi.branch.push({ type: 'message', message: { role: 'user', content: 'Fix the export' } })
+    const updating = pi.update()
+    await flush()
+    expect(pi.streamSimple).toHaveBeenCalledTimes(1)
+    pi.switchSession()
+    pi.reply('fix-export')
+    await updating
+    expect(renames()).toEqual([])
   })
 
   it('coalesces overlapping inputs without losing the recent clarification', async () => {
