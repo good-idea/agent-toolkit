@@ -12,10 +12,12 @@ import {
 } from '@good-idea/session-tracker'
 import { Type } from 'typebox'
 import { z } from 'zod'
+import { brief } from './brief.js'
 import { refreshFooter, trackerEnv } from './context.js'
 import { parameters } from './parameters.js'
+import { trackerVersion } from './version.js'
 import { workspaceSource } from './workspace-ui.js'
-import { joinGroup, recordIntent, workspaceOverview } from './workspace.js'
+import { briefWorkspace, joinGroup, recordIntent, workspaceOverview } from './workspace.js'
 
 const namespace = { name: 'tracker', description: 'Explicit session-local coordination tracker' }
 /*
@@ -29,6 +31,8 @@ const outputSchema = Type.Object({
     focus: Type.Union([Type.String(), Type.Null()]),
     returnTo: Type.Array(Type.String()),
     version: Type.Optional(Type.Number()),
+    trackerVersion: Type.Optional(Type.String()),
+    summary: Type.Optional(Type.String()),
     view: Type.Optional(Type.String()),
     threads: Type.Optional(Type.Array(threadOutput)),
     workItems: Type.Optional(Type.Array(workItemOutput)),
@@ -54,6 +58,10 @@ async function run(command: TrackerOperation, ctx: ExtensionContext) {
     returnTo: result.returnTo,
     record: [...result.threads, ...result.workItems].find(item => item.id === id),
   }
+  return toolResult(output)
+}
+
+function toolResult(output: unknown) {
   const text = JSON.stringify(output)
   const truncated = truncateHead(text)
   return {
@@ -89,10 +97,11 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
           Type.Object({ id: Type.String(), title: Type.String(), status: Type.String() }),
         ),
       })),
-      worktrees: Type.Array(
+      worktrees: Type.Optional(Type.Array(
         Type.Object({ path: Type.String(), branch: Type.Optional(Type.String()) }),
-      ),
-      branches: Type.Array(Type.String()),
+      )),
+      branches: Type.Optional(Type.Array(Type.String())),
+      inventory: Type.Optional(Type.Object({ worktrees: Type.Number(), branches: Type.Number() })),
       attention: Type.Array(Type.String()),
       hiddenFinished: Type.Number(),
       historyHint: Type.Optional(Type.String()),
@@ -103,15 +112,18 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
     label: 'Tracker workspace',
     namespace,
     exposure: 'deferred',
-    description: 'Read workspace agents, worktrees, branches and attention without changing state.',
+    description:
+      'Read workspace agents, worktrees, branches and attention without changing state. Use brief for inventory counts instead of lists.',
     parameters: Type.Object({
       group: Type.Optional(Type.String()),
       self: Type.Optional(Type.Boolean()),
       all: Type.Optional(Type.Boolean()),
+      brief: Type.Optional(Type.Boolean()),
     }),
     outputSchema: workspaceOutput,
     async execute(_id, args, _signal, _update, ctx) {
-      const result = await workspaceOverview(workspaceSource(ctx), args)
+      const report = await workspaceOverview(workspaceSource(ctx), args)
+      const result = args.brief ? briefWorkspace(report) : report
       const text = JSON.stringify(result)
       const truncated = truncateHead(text)
       return {
@@ -165,9 +177,19 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
     name: 'tracker_status',
     label: 'Tracker status',
     description:
-      'Read current session tracker: show snapshot or a full, actionable, or attention report.',
+      'Read current session tracker: brief for bounded focus, gates and next steps; show for snapshot; full, actionable or attention for reports.',
     parameters: parameters.status,
     async execute(_id, args, _signal, _update, ctx) {
+      if (args.view === 'brief') {
+        const state = await executeTracker({ type: 'show' }, await resolveSession(trackerEnv(ctx)))
+        return toolResult({
+          view: 'brief',
+          trackerVersion,
+          focus: state.focus,
+          returnTo: state.returnTo,
+          summary: brief(state),
+        })
+      }
       return run(
         args.view === 'show' ? { type: 'show' } : { type: 'status', view: args.view ?? 'full' },
         ctx,

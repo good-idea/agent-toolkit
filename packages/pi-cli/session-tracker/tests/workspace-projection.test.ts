@@ -3,7 +3,13 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
-import { joinGroup, recordIntent, workspace, workspaceOverview } from '../extensions/workspace.js'
+import {
+  briefWorkspace,
+  joinGroup,
+  recordIntent,
+  workspace,
+  workspaceOverview,
+} from '../extensions/workspace.js'
 
 const roots: string[] = []
 afterEach(() => {
@@ -112,4 +118,23 @@ test('overview hides quiet finished workers but retains self and explicit histor
   ).toEqual(['worker'])
   await recordIntent(source, 'launch', 'main')
   expect((await workspaceOverview(source)).agents.map(a => a.id)).toContain('worker')
+})
+
+test('brief workspace keeps attention and routing without repeating the git inventory', async () => {
+  const { source, git, child } = fixture()
+  await recordIntent(source, 'launch', 'main')
+  git('branch', 'side')
+  git('-C', child, 'checkout', '-qb', 'changed')
+  const full = await workspaceOverview(source)
+  const brief = briefWorkspace(full)
+  expect(brief).toMatchObject({
+    inventory: { worktrees: 2, branches: 2 },
+    attention: full.attention,
+  })
+  expect(brief.agents).toContainEqual(
+    expect.objectContaining({ id: 'worker', parent: 'lead', target: 'main' }),
+  )
+  expect(brief).not.toHaveProperty('worktrees')
+  expect(brief).not.toHaveProperty('branches')
+  expect(brief.attention.join(' ')).toContain('intended checkout changed')
 })

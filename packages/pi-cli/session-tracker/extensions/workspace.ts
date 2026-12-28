@@ -350,6 +350,11 @@ export async function workspaceOverview(
   }
 }
 
+export function briefWorkspace(report: Awaited<ReturnType<typeof workspaceOverview>>) {
+  const { worktrees, branches, ...overview } = report
+  return { ...overview, inventory: { worktrees: worktrees.length, branches: branches.length } }
+}
+
 /** Prepare a same-repository group handoff; never overwrite an explicit destination choice. */
 export async function prepareGroupHandoff(source: Source, from: string) {
   let repo: string

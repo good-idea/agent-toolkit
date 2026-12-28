@@ -422,3 +422,32 @@ test('native tool rejects implicit placement and historical origin fields', asyn
     data: { raisedDuring: null },
   })).rejects.toThrow('Invalid tool arguments')
 })
+
+test('brief status bounds large plans and prioritizes human gates over completed history', async () => {
+  const t = setup()
+  await t.json('init')
+  await t.json('thread-create', { parent: null, id: 'T', title: 'Design' })
+  for (let i = 0; i < 18; i++) {
+    await t.json('work-item-create', {
+      thread: 'T',
+      id: `W${i}`,
+      title: i === 0 ? 'Finished history' : `Implementation ${i}`,
+      status: i === 0 ? 'done' : 'active',
+      next: 'x'.repeat(800),
+    })
+  }
+  await t.json('work-item-create', {
+    thread: 'T',
+    id: 'gate',
+    title: 'Approve design',
+    status: 'waiting',
+    needsHuman: true,
+  })
+  const response = await t.call('tracker_status', { view: 'brief' })
+  const { summary, trackerVersion } =
+    (response.structuredContent as { result: { summary: string; trackerVersion: string } }).result
+  expect(summary).toContain('Approve design')
+  expect(summary).not.toContain('Finished history')
+  expect(summary.length).toBeLessThanOrEqual(2400)
+  expect(trackerVersion).toMatch(/^\d+\.\d+\.\d+$/)
+})

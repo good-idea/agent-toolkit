@@ -8,11 +8,41 @@ A **thread** is a subject worth returning to. A **work item** is a focused piece
 
 In Pi, `/tracker workspace [--by worktree] [--group NAME] [--self] [--all]` opens a repository overview that refreshes live while the TUI is open. `/tracker workspace join NAME [responsibility]` joins a group; `/tracker workspace leave` leaves it. `/tracker workspace target DELEGATION BRANCH` records the parent integration destination branch (not the worker branch) for a known temporary worker checkout after launch. These are explicit changes, not dispatch or authorization. A child can inherit a group; independent sessions can participate without being the primary orchestrator.
 
-For agents, discover the deferred `tracker_workspace` tool and read `structuredContent.result` (or `.result` via CodeMode); its optional input is `{group?, self?, all?}`. It is read-only. Discover the separate `tracker_workspace_set` schema before an explicit join, leave or target mutation; do not guess its payload or use it if writes are prohibited. Use self lookup to identify your parent and route mail. Consult the overview before dispatch and at checkpoints when available, but verify checkout, branch, worker identity and actual state independently: it is not proof of ownership, completion or permission. Warnings and missing entries require investigation, not assumptions. Workspace is not exposed by the standalone CLI or a Roam adapter.
+For agents, discover the deferred `tracker_workspace` tool and read `structuredContent.result` (or `.result` via CodeMode); its optional input is `{group?, self?, all?, brief?}`. It is read-only. Discover the separate `tracker_workspace_set` schema before an explicit join, leave or target mutation; do not guess its payload or use it if writes are prohibited. Use self lookup to identify your parent and route mail. Consult the overview before dispatch and at checkpoints when available, but verify checkout, branch, worker identity and actual state independently: it is not proof of ownership, completion or permission. Warnings and missing entries require investigation, not assumptions. Workspace is not exposed by the standalone CLI or a Roam adapter.
+
+For routine checkpoints, `brief: true` keeps agents, routing and attention but replaces the worktree and unchecked-out branch lists with `inventory` counts. Omit it for checkout investigation.
 
 By default, the Pi overview hides finished workers without unresolved items, a target, or visible descendants (except the current session); it reports the hidden count. Use `/tracker workspace --all` or `{all: true}` to include history. `/tracker workspace --by worktree` retains the full inventory. If tool text is truncated, filter by group or self, or inspect structured content via CodeMode.
 
 The overview combines repository worktrees, unchecked-out local branches, sessions, tracker focus and items, and attention notices. The shared adapter modules `extensions/workspace-sources.ts` and `extensions/workspace.ts` expose discovery and workspace operations; import them with `.js` specifiers. Source discovery reports all local branches and warnings, while the workspace view reports unchecked-out branches. Joining with an empty group leaves; recording intent associates a temporary worker delegation with its parent integration destination.
+
+## Native compaction and brief status
+
+Pi handles summarization and its recent-message tail. Before compaction, the adapter reads an **existing** tracker without waiting for a busy lock. Only after success does it persist a checkpoint in the Pi log. It never initializes a tracker, infers progress, changes a status, starts a turn or makes a model request. Missing or unreadable state leaves native compaction alone.
+
+On the first context request after success (including an overflow retry or a restart before the next prompt), the adapter rereads the same session's tracker and adds a brief to the request's copy of the compaction summary. It does not rewrite the saved summary or append tracker prose to the transcript. A fork with a new session ID cannot consume the parent's checkpoint. The tracker itself remains session-wide, not branch-local.
+
+Use `tracker_status({view: "brief"})` in Pi for the same index on demand. The summary is at most 2,400 characters, not a token guarantee. It gives focus, next action, a note and first reference when available, recent return points, counts and prioritized open work. Human decisions come first. Rows and fields can be omitted or shortened. Verify full status, actionable work, current instructions and evidence before acting. A brief is not a permission grant or a replacement for recording decisions.
+
+## Versioning and log analysis
+
+`0.2.0` is the first stamped **Pi tracker behavior version**. It comes from [the adapter manifest](../package.json) at load time. Bump the minor version for new behavior or workflow changes and the patch for fixes affecting observations, including changes in the shared application that affect Pi. Reload Pi after changes. Documentation-only edits need no bump. This is distinct from the standalone package version, snapshot schema v2 and a particular tracker's monotonically increasing revision.
+
+Read `trackerVersion` from the brief result or the following Pi JSONL custom entries' `data`:
+
+- `session-tracker-activity`: loaded version at run start and settlement, even without an initialized tracker. This proves the adapter was loaded, not that tracking was used.
+- `session-tracker-checkpoint`: session and compaction IDs, reason, retry flag, pre-compaction revision, last update time and number of branch messages since that update (including tool traffic). This measures a gap, not proof of staleness.
+- `session-tracker-recovery`: session and compaction IDs, version, revision actually read and note size in characters. This records context preparation, not provider acceptance or a successful response.
+
+Group by session ID and compaction ID on the relevant branch. Split sessions at version changes, including reloads between checkpoint and recovery. Treat unstamped records as unknown; never infer a historical version from today's checkout. Compare with the tracker event log as of the revision, not just the final snapshot. Keep raw logs private and report aggregate or anonymized results.
+
+### Questions for the next log review
+
+- By version and compaction reason, how often did a tracked compaction lead to one recovery, none or duplicates? Separate sessions ending before a request, aborted attempts, forks and unreadable trackers.
+- Did the next actions respect focus, pauses, approval gates and worker assignments? Did the agent verify status, duplicate work or ask again about a settled decision? Inspect examples where the brief omitted relevant work.
+- Does a large message gap or revision change predict a stale next action? Would an earlier reminder have helped, or just added noise?
+- For comparable models, windows and workloads, what fraction of the window did the first successful request use? How did input, cache reads and time to the next compaction change over repeated cycles? Separate native from extension summaries.
+- How often were brief status and workspace views used? Compare returned sizes, follow-up full reads and missed warnings. Are inventories or worker details the larger remaining cost?
 
 ## Thread placement
 

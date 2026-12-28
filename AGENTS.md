@@ -52,6 +52,10 @@ users to install each nested package separately or edit their personal Pi config
 
 If you are running inside a worktree (`worktrees/<NNN>-<slug>/`), work only within this directory. Do not push, merge, or remove the worktree unless explicitly instructed.
 
+## Session tracker versions
+
+When changing tracker behavior visible in Pi (including shared core changes or workflow instructions), bump `packages/pi-cli/session-tracker/package.json` in the same change. See [versioning and log analysis](packages/pi-cli/session-tracker/docs/SESSION-TRACKER.md#versioning-and-log-analysis). Do not bump the snapshot schema for behavior-only changes.
+
 ## Checks
 
 Run tests and checks relevant to the changes. For CI-equivalent format, lint,

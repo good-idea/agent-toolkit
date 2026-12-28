@@ -2,6 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-a
 import { completedIds, type Snapshot, waitingForHuman } from '@good-idea/session-tracker'
 import { activity, activityType, workerLogs, workerSettled } from './activity.js'
 import { trackerStore } from './context.js'
+import { trackerVersion } from './version.js'
 
 const delayMs = 3 * 60 * 1000
 const preferenceType = 'session-tracker-nudge-preference'
@@ -45,7 +46,11 @@ export default function createIdleNudges(pi: ExtensionAPI) {
   function mark(ctx: ExtensionContext, state: 'running' | 'settled' | 'aborted') {
     // Make settle observable to the parent without adding messages to model context.
     if (ctx.sessionManager.getSessionFile()) {
-      pi.appendEntry(activityType, { sessionId: ctx.sessionManager.getSessionId(), state })
+      pi.appendEntry(activityType, {
+        sessionId: ctx.sessionManager.getSessionId(),
+        state,
+        trackerVersion,
+      })
     }
   }
 

@@ -120,7 +120,7 @@ export const parameters = {
   status: Type.Object({
     view: Type.Optional(
       Type.Union(
-        ['show', 'full', 'actionable', 'attention'].map(value => Type.Literal(value)),
+        ['brief', 'show', 'full', 'actionable', 'attention'].map(value => Type.Literal(value)),
       ),
     ),
   }, objectOptions),
