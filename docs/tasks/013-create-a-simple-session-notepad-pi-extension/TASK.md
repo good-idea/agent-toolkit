@@ -3,12 +3,12 @@ id: "013"
 title: "Create a simple session-notepad Pi extension"
 slug: "create-a-simple-session-notepad-pi-extension"
 type: "feature"
-status: "in-progress"
+status: "cancelled"
 estimate: null
 milestone: null
-created: "2026-11-25"
-updated: "2026-11-26"
 scope: "session-notepad"
+created: "2026-11-25"
+updated: "2026-12-28"
 ---
 
 # Create a simple session-notepad Pi extension
@@ -16,6 +16,10 @@ scope: "session-notepad"
 ## Summary
 
 Create a small Pi extension that gives each session a persistent, user-editable notepad for durable notes and reminders.
+
+## Closure
+
+Retired in favor of the [Session Tracker MVP (#019)](../019-build-the-session-tracker-mvp/TASK.md). The standalone notepad implementation was not merged.
 
 ## Context
 
