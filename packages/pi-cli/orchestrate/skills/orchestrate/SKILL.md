@@ -77,6 +77,19 @@ Final review             → agent D (sequential after all)
 
 ## Step 3 — Write sub-agent prompts
 
+The project owns engineering outcomes and standards; worker assignments
+divide the labor. Check planned interfaces against project guidance before
+prescribing a design. Separate requirements, constraints and settled decisions
+from suggestions. Don't turn a possible implementation into a mandate.
+
+Give every worker the applicable **checkout** workflow paths and handoff
+point, not a competing personal checklist. With an active tracker, reconcile
+current guidance (including reviewed entries) and pass only relevant, safe,
+in-scope decisions. For blind reviews, supply standards and author context at
+the stage the project specifies, not as an up-front solution summary.
+Require the project's self-review, checks and limits. Ask for concrete optional
+follow-ups at batch end, not speculative fixes. Escalate actual blockers promptly.
+
 Use `worker` for research, implementation and review. Workers exclude MCP tools; handle MCP requests in the parent and pass along the relevant findings. Each new session needs a **self-contained** task. Tell workers to report back rather than manage the tracker, dispatch further work or open a human review. Include:
 
 1. The goal and acceptance criteria
@@ -166,6 +179,20 @@ consultation (see `references/discussion.md` relative to the loaded
 `session_mail_reply` only. The attached worker posts the thread reply.
 
 ## Step 5 — Collect and synthesize
+
+Map the project's applicable assessments to independent reviewers on the
+same verified diff. For substantial changes (new modules, cross-layer work
+or multiple implementers), separate maintainability from correctness when
+delegation is authorized. Smaller reviews can combine passes. A blocker-only
+assignment doesn't cover readability. Verify actual coverage and disclose
+gaps, including when independent reviewers aren't available.
+
+Group recurring findings across assignments. Route approved corrections
+to affected workers within scope and verify equivalent cases, respecting
+narrower approvals. Escalate material design changes and any findings the
+project reserves for humans. Consolidate worthwhile follow-ups once at
+handoff. Apply the project's remediation limit and re-review affected changes;
+report unresolved issues rather than extending the loop.
 
 Permitted work proceeds through implementation, independent review, fixes
 and verification, repeating review and remediation as needed within the agreed

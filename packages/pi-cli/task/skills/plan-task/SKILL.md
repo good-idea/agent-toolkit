@@ -1,8 +1,8 @@
 ---
 name: plan-task
 description: >
-  Resolve open questions about task scope, approach, reviewable slices and
-  verification. Reuse an agreed plan when starting implementation.
+  Find and follow project planning instructions for task work. Fill missing
+  planning steps only when the project lacks them; reuse approved plans.
 ---
 
 # Plan a task
@@ -13,6 +13,17 @@ milestone and listed subtasks, and check related work. Use the Pi-advertised
 `task` skill for workflow discovery and compatible bundled defaults when
 needed. Respect human-owned estimates and the applicable decomposition rules;
 don't add fields or infer an estimate. Approved subtasks can run sequentially.
+
+A project pointer back to this skill is routing, not another workflow.
+Don't reload yourself. Apply local constraints and use the defaults below
+for uncovered steps.
+
+If the checkout provides a planning workflow, use it instead of the fallback
+below. Carry its decisions, scope, checks and permissions into execution.
+Don't restart an interview, turn a suggestion into a requirement, or treat
+plan approval as commit authority. Stop after a planning-only request.
+
+## Fallback for missing planning guidance
 
 Start from decisions already made. If the request or task establishes the
 direction, boundaries and checks, proceed within the requested scope without

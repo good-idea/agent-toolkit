@@ -8,6 +8,16 @@ the session-tracker skill's guidance capture; a worker reports the candidate to
 the primary with its result, never writes the parent's tracker. Respect reply-only
 and assignment boundaries; a comment or question alone does not authorize edits.
 
+## Carry a correction through revision
+
+While reply-only, identify equivalent cases in the authorized diff and
+describe the proposed scope in the thread; don't edit. Once revision is
+authorized, apply clear reusable corrections to equivalent cases only
+within the approved review scope and project rules. Respect narrower
+instructions and separate thread approvals. Don't touch unrelated legacy
+code, silently resolve human-only findings or assume a different design is
+approved. Report additional locations and verify the updated diff.
+
 ## Route the newest reviewer comment
 
 Handle each thread separately. Only a leading, standalone `@orchestrator` or `@both` in the new reviewer text requests consultation. Ignore mentions in quoted history, code, diffs and earlier replies. These are conventions, not native Lumiere commands.

@@ -141,6 +141,13 @@ A one-off fix does not; a todo belongs in a work item, not guidance. Don't infer
 a broad preference from an ambiguous comment; ask only when its meaning matters.
 Never capture secrets or sensitive content in a shared destination.
 
+Before planning a new assignment or review, consult the current active
+guidance, including reviewed entries. Reuse a current list; refresh after
+changes or recovery. Carry relevant constraints into direct work and safe
+worker handoffs at the appropriate stage of the project workflow. Verify
+approved corrections against equivalent cases within scope. Guidance is
+not authorization to revise other work.
+
 Before adding, list guidance and deduplicate. Refine the existing active entry,
 supersede it when replaced, or dismiss it when withdrawn. Preserve the actual
 scope and provenance: use `scope` such as `session` or `pilot: first 3 sessions`, and `source` or
@@ -164,8 +171,8 @@ entry stays active and remains visible on recovery, subject to the constraints a
 At a **natural wrap-up** (work finished or the user is wrapping up), not at a
 pause or compaction, read `tracker_status` brief counts and the full list,
 including reviewed entries. Check pending entries against one another and the
-applicable repository rules; consolidate duplicates. If project `wrap-up-work`
-is advertised and applies, combine this check with that ritual rather than
+applicable repository rules; consolidate duplicates. If a project wrap-up procedure
+is available and applies, combine this check with that ritual rather than
 running a second ritual; do not require that skill. Temporary agreements default
 to session-only. Suggest a repository instruction or skill for project-specific
 rules; a single clear general preference can merit a personal toolkit suggestion.

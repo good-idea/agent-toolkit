@@ -1,8 +1,8 @@
 ---
 name: execute-task
 description: >
-  Implement an agreed task directly or in sequential subtasks using the
-  active project's workflow. Coordinate workers only when delegation is chosen.
+  Route agreed task implementation to the project workflow. Provide
+  execution defaults only for missing steps. Delegate only when chosen.
 ---
 
 # Execute a task
@@ -35,7 +35,19 @@ what is missing before proceeding. Don't require a tracker for direct work;
 if tracking is already active, record task and subtask closeout items and
 their dependencies per `session-tracker` before starting implementation.
 
-## Implement and verify
+## Follow the checkout
+
+A project pointer back to this skill is routing, not another workflow.
+Don't reload yourself. Apply local constraints and use the defaults below
+for uncovered steps.
+
+Use the project's implementation procedure for direct work or pass its location
+to workers. Follow its review and handoff checkpoints once. Preserve scope,
+permissions and tracker obligations above; do not layer a second process on
+top. If a required tool or permission is missing, report that gap rather than
+using fallback steps to bypass it.
+
+## Fallback implementation and verification
 
 1. Check the working tree and confirm the permitted branch or prepare it as
    the project directs before any write. Preserve unrelated changes. Apply
@@ -49,7 +61,7 @@ their dependencies per `session-tracker` before starting implementation.
    broaden verification if the change expands. Resolve or report failures.
    Honor the agreed commit timing and preserve authorized slice commits.
 
-## Hand off
+## Fallback handoff
 
 Report outcomes against requirements, deviations, relevant checks run or
 skipped and why, failures and remaining work. Apply project decision-record

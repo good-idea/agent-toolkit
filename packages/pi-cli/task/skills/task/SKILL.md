@@ -48,9 +48,9 @@ don't invent requirements. Respect human-owned estimates and the project's
 decomposition rules before detailed planning. Get approval before creating
 subtasks. Decomposition doesn't require delegation.
 
-Reuse agreed scope, slices, verification and commit timing. Use `plan-task`
-for unsettled decisions, `execute-task` for direct work or `orchestrate` for
-coordinated delegation when useful and available. Don't block ordinary work
+Follow checkout planning and implementation skills directly. Reuse agreed
+scope, slices, verification and commit timing. Fill gaps with `plan-task` or
+`execute-task`; use `orchestrate` for coordinated delegation when useful. Don't block ordinary work
 on a missing companion. At implementation start, apply the project's status
 transition once on the working branch, if required. Check off verified work
 as directed. If a session tracker is active, keep direct follow-ups covered

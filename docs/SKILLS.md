@@ -11,7 +11,8 @@ The `task` skill follows project tooling and lifecycle rules, with bundled
 defaults for projects without their own workflow. Collaborators don't need
 personal skills to follow a repository's instructions.
 
-Use `plan-task` for open decisions. Reuse approved scope and permissions;
+Use checkout planning, implementation and review procedures first. Personal skills
+provide missing steps and coordination, not a second lifecycle. Use `plan-task` for uncovered decisions. Reuse approved scope and permissions;
 plan approval alone doesn't authorize commits. Use `execute-task` for direct
 or sequential implementation and `orchestrate` when coordinating workers.
 An active session tracker still covers direct follow-ups.
