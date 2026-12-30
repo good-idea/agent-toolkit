@@ -12,6 +12,7 @@ import { constants } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
 import { refreshFooter, trackerEnv } from './context.js'
+import { renderGuidance } from './guidance.js'
 import { showTrackerModal } from './modal.js'
 import { moveTracker } from './move.js'
 import { openReview, openWorker } from './navigation.js'
@@ -181,6 +182,36 @@ export default function registerTrackerCommand(
           } else ctx.ui.notify(render(Math.max(1, (process.stdout.columns ?? 80) - 2)), 'info')
           return
         }
+        if (argv[0] === 'guidance') {
+          const args = argv.slice(1)
+          const session = await resolveSession(trackerEnv(ctx))
+          if (args[0] === 'add') {
+            if (args.length < 2) throw new Error('Usage: /tracker guidance add <text>')
+            const result = await executeTracker({
+              type: 'guidance-add',
+              data: { text: args.slice(1).join(' '), scope: 'session' },
+            }, session)
+            ctx.ui.notify(`Added guidance ${result.guidance!.at(-1)!.id}; awaiting review.`, 'info')
+            return
+          }
+          if (args[0] === 'review' && args.length === 2) {
+            await executeTracker({ type: 'guidance-review', id: args[1] }, session)
+            ctx.ui.notify(`Reviewed guidance ${args[1]}; it remains active.`, 'info')
+            return
+          }
+          if (args.length > 1 || (args.length === 1 && args[0] !== 'review')) {
+            throw new Error('Usage: /tracker guidance [add <text>|review [id]]')
+          }
+          const snapshot = await executeTracker({ type: 'show' }, session)
+          const mode = args[0] === 'review' ? 'pending' : 'active'
+          if (ctx.mode === 'tui') {
+            await showTrackerModal(ctx, width => renderGuidance(snapshot, width, mode))
+          } else {ctx.ui.notify(
+              renderGuidance(snapshot, Math.max(1, (process.stdout.columns ?? 80) - 2), mode),
+              'info',
+            )}
+          return
+        }
         if (argv[0] === 'open') {
           if (!ctx.hasUI || ctx.mode !== 'tui') {
             throw new Error('Tracker navigation requires an interactive Pi TUI')
@@ -256,10 +287,13 @@ export default function registerTrackerCommand(
           await showTrackerModal(
             ctx,
             (width, theme) =>
-              renderStatusTable(report, width, theme, false, colors, {
-                hideDone: argv[0] !== 'full',
-                blockers,
-              }),
+              [
+                renderGuidance(snapshot, width, 'compact'),
+                renderStatusTable(report, width, theme, false, colors, {
+                  hideDone: argv[0] !== 'full',
+                  blockers,
+                }),
+              ].filter(Boolean).join('\n\n'),
           )
           return
         }
@@ -281,7 +315,7 @@ export default function registerTrackerCommand(
         })
         if (result.stdout) {
           const help = (argv[0] === 'status' || argv[0] === '--help') && argv.includes('--help')
-            ? '\n/tracker status --full shows all display fields; /tracker guide shows the field guide (slash only; /tracker ? is an alias).\n/tracker nudge on|off|status controls idle reminders for this session.'
+            ? '\n/tracker status --full shows all display fields; /tracker guide shows the field guide (slash only; /tracker ? is an alias).\n/tracker guidance [add <text>|review [id]] views or manages session guidance.\n/tracker nudge on|off|status controls idle reminders for this session.'
             : ''
           ctx.ui.notify(result.stdout.trimEnd() + help, 'info')
         }

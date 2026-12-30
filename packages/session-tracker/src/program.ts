@@ -10,6 +10,7 @@ export type TrackerCommand =
   | MutationCommand
   | { type: 'init'; reason?: string; reference?: string }
   | { type: 'show' }
+  | { type: 'guidance-list' }
   | { type: 'clear' }
   | {
     type: 'status'
@@ -40,6 +41,10 @@ export async function realHandler(
   if (command.type === 'clear') {
     const path = join(session.root, session.sessionId)
     return `Session ID: ${session.sessionId}\nPath: ${path}\nClearing irreversibly deletes this session's tracker, including its snapshot, history and notes. External references and other sessions are not deleted.\nPreview only; no data was deleted.\n`
+  }
+  if (command.type === 'guidance-list') {
+    const result = await executeTracker({ type: 'show' }, session)
+    return `${JSON.stringify(result.guidance ?? [], null, 2)}\n`
   }
   if (command.type === 'status') {
     const report = await executeTracker({ type: 'status', view: command.view }, session)
@@ -115,14 +120,14 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
       { reason?: string; reference?: string; view?: string; json?: boolean }
     >()
     if (
-      (type === 'show' || type === 'status' || type === 'clear')
+      (type === 'show' || type === 'status' || type === 'clear' || type === 'guidance-list')
       && (options.reason !== undefined || options.reference !== undefined)
     ) throw new Error(`${type} does not accept event metadata`)
     if (type !== 'status' && (options.view !== undefined || options.json)) {
       throw new Error('Status options require status')
     }
     let command: TrackerCommand
-    if (type === 'show') command = { type }
+    if (type === 'show' || type === 'guidance-list') command = { type }
     else if (type === 'clear') command = { type }
     else if (type === 'status') {
       const view = options.view ?? 'full'
@@ -136,7 +141,7 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
         ...(options.reference !== undefined ? { reference: options.reference } : {}),
       }
       if (type === 'init') command = { type, ...metadata }
-      else if (type === 'thread-create' || type === 'work-item-create') {
+      else if (type === 'thread-create' || type === 'work-item-create' || type === 'guidance-add') {
         const data = jsonObject(params[0]!)
         command = {
           type,
@@ -146,7 +151,7 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
         }
       } else if (
         type === 'thread-update' || type === 'work-item-update' || type === 'review-set'
-        || type === 'review-complete'
+        || type === 'review-complete' || type === 'guidance-update'
       ) {
         command = { type, id: params[0]!, data: jsonObject(params[1]!), ...metadata }
       } else command = { type, ...(params[0] !== undefined ? { id: params[0] } : {}), ...metadata }
@@ -158,6 +163,12 @@ PI_CODING_AGENT_DIR, when set, must be absolute. Reasons and references are reco
     ['show', '', 'Print the snapshot as JSON'],
     ['clear', '', 'Preview the current session tracker clearing scope (no deletion)'],
     ['status', '', 'Report recorded state'],
+    ['guidance-list', '', 'List session guidance'],
+    ['guidance-add', '<json>', 'Add guidance (text, scope, optional references and source)'],
+    ['guidance-update', '<id> <json>', 'Edit active guidance and resurface meaningful changes'],
+    ['guidance-review', '<id>', 'Mark active guidance reviewed without deactivating it'],
+    ['guidance-supersede', '<id>', 'Supersede active guidance'],
+    ['guidance-dismiss', '<id>', 'Dismiss active guidance'],
     ['thread-create', '<json>', 'Create a thread'],
     ['thread-update', '<id> <json>', 'Update thread fields'],
     ['work-item-create', '<json>', 'Create a WorkItem'],

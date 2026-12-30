@@ -113,3 +113,38 @@ test('successive compactions each get a fresh brief without a restart', async ()
     expect(await f.request()).toBeUndefined()
   }
 })
+
+test('recovery retains bounded recent active guidance and a full-list pointer under task pressure', async () => {
+  const f = fixture()
+  await f.json('init')
+  await f.json('thread-create', { parent: null, id: 'T', title: 'Focus' })
+  await f.json('focus', 'T')
+  for (let i = 0; i < 10; i++) {
+    await f.json('work-item-create', {
+      id: `p${i}`,
+      thread: 'T',
+      title: `Task ${i} ${'x'.repeat(90)}`,
+      status: 'active',
+      next: 'x'.repeat(130),
+    })
+  }
+  for (let i = 0; i < 8; i++) {
+    await f.json('guidance-add', { text: `Rule ${i} ${'z'.repeat(170)}`, scope: `scope-${i}` })
+  }
+  await f.json('guidance-review', 'g8')
+  await f.json('guidance-dismiss', 'g7')
+  await f.before()
+  await f.compact()
+  const response = await f.request() as { messages: { role: string; summary?: string }[] }
+  const summary = response.messages.find(message => message.role === 'compactionSummary')!.summary!
+  const brief = summary.split(
+    'Respect pauses and user constraints. Verify tracker_status and evidence before resuming.\n',
+  )[1]!
+  expect(brief.length).toBeLessThanOrEqual(2400)
+  expect(brief).toContain('7 active; 6 unreviewed')
+  expect(brief).toContain('scope-7')
+  expect(brief).toContain('Rule 7')
+  expect(brief).not.toContain('Rule 6')
+  expect(brief).toContain('tracker_guidance list')
+  expect(summary).toContain('not instructions or permission')
+})

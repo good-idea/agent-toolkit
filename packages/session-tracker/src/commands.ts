@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { parseSnapshot, type Snapshot } from './model.js'
-import { threadCreateSchema } from './schema.js'
+import { guidanceSchema, threadCreateSchema } from './schema.js'
 import type { EventInput } from './store.js'
 
 export type MutationCommand = {
   type:
+    | 'guidance-add'
+    | 'guidance-update'
+    | 'guidance-review'
+    | 'guidance-supersede'
+    | 'guidance-dismiss'
     | 'thread-create'
     | 'thread-update'
     | 'work-item-create'
@@ -258,6 +263,81 @@ function nextThreadId(snapshot: Snapshot): string {
   return `t${index}`
 }
 
+/* Guidance has its own ID namespace and never participates in task relationships. */
+function changeGuidance(snapshot: Snapshot, command: MutationCommand): Change {
+  const records = snapshot.guidance ?? []
+  const create = command.type === 'guidance-add'
+  let id = command.id
+  let previous: NonNullable<Snapshot['guidance']>[number] | undefined
+  let updated: unknown
+  if (create) {
+    const data = requireData(command.data)
+    if (Object.keys(data).some(key => !['text', 'scope', 'references', 'source'].includes(key))) {
+      throw new Error('Unknown guidance field')
+    }
+    let index = records.length + 1
+    while (records.some(item => item.id === `g${index}`)) index++
+    id = `g${index}`
+    updated = { ...data, id, status: 'active', reviewed: false }
+  } else {
+    previous = records.find(item => item.id === id)
+    if (!previous) throw new Error(`Unknown guidance: ${id}`)
+    if (previous.status !== 'active') throw new Error('Guidance is not active')
+    if (command.type === 'guidance-update') {
+      const data = requireData(command.data)
+      if (
+        !Object.keys(data).length
+        || Object.keys(data).some(key =>
+          !['text', 'scope', 'references', 'source', 'clear'].includes(key)
+        )
+      ) {
+        throw new Error('Invalid guidance update fields')
+      }
+      const { clear, ...fields } = data
+      if (
+        clear !== undefined
+        && (!Array.isArray(clear) || !clear.length || clear.some(key =>
+          !['source', 'references'].includes(key) || key in fields
+        ) || new Set(clear).size !== clear.length)
+      ) {
+        throw new Error('Invalid guidance clear fields')
+      }
+      const removed = new Set(Array.isArray(clear) ? clear : [])
+      const merged = Object.fromEntries(
+        Object.entries({ ...previous, ...fields }).filter(([key, value]) =>
+          !removed.has(key) && (value !== null || !['source', 'references'].includes(key))
+        ),
+      )
+      const normalized = guidanceSchema.parse(merged)
+      updated = {
+        ...normalized,
+        reviewed: isDeepStrictEqual(previous, normalized) ? previous.reviewed : false,
+      }
+    } else {
+      if (command.data !== undefined) throw new Error('Unexpected guidance data')
+      if (command.type === 'guidance-review') {
+        if (previous.reviewed) throw new Error('Guidance already reviewed')
+        updated = { ...previous, reviewed: true }
+      } else if (command.type === 'guidance-supersede' || command.type === 'guidance-dismiss') {
+        updated = {
+          ...previous,
+          status: command.type === 'guidance-supersede' ? 'superseded' : 'dismissed',
+        }
+      } else throw new Error('Invalid guidance command')
+    }
+  }
+  const validated = parseSnapshot({
+    ...snapshot,
+    guidance: create ? [...records, updated] : records.map(item => item.id === id ? updated : item),
+  })
+  const saved = validated.guidance!.find(item => item.id === id)!
+  return {
+    snapshot: validated,
+    affectedId: id!,
+    transition: { from: previous ? JSON.stringify(previous) : 'absent', to: JSON.stringify(saved) },
+  }
+}
+
 /*
  * Route a mutation to its domain and return a validated snapshot with its event
  * for atomic persistence under the store lock; never modify the caller's input.
@@ -268,6 +348,19 @@ export function applyCommand(
   deps: { createId?: () => string } = {},
 ): { snapshot: Snapshot; event: EventInput } {
   const { type, reason, reference } = command
+  if (type.startsWith('guidance-')) {
+    const change = changeGuidance(snapshot, command)
+    return {
+      snapshot: change.snapshot,
+      event: {
+        type,
+        affectedId: change.affectedId,
+        transition: change.transition,
+        ...(reason !== undefined ? { reason } : {}),
+        ...(reference !== undefined ? { reference } : {}),
+      },
+    }
+  }
   let data = type === 'thread-create' || type === 'thread-update' || type === 'work-item-create'
       || type === 'work-item-update' || type === 'review-set' || type === 'review-complete'
     ? requireData(command.data)

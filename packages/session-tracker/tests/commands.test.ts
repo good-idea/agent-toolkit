@@ -366,3 +366,77 @@ describe('mutation commands', () => {
     expect(() => applyCommand(focused, { type: 'return' })).toThrow(/No return point/)
   })
 })
+
+describe('session guidance', () => {
+  it('reads old snapshots and preserves task navigation while tracking review and history', () => {
+    const added = applyCommand(base, {
+      type: 'guidance-add',
+      data: { text: ' Verify facts ', scope: 'session', source: 'notes' },
+    })
+    expect(added.snapshot.guidance).toEqual([{
+      id: 'g1',
+      text: 'Verify facts',
+      scope: 'session',
+      source: 'notes',
+      status: 'active',
+      reviewed: false,
+    }])
+    expect(added.snapshot.focus).toBe(base.focus)
+    expect(added.snapshot.workItems).toEqual(base.workItems)
+    expect(added.event.transition?.from).toBe('absent')
+    const reviewed = applyCommand(added.snapshot, { type: 'guidance-review', id: 'g1' }).snapshot
+    expect(reviewed.guidance?.[0]).toMatchObject({ status: 'active', reviewed: true })
+    const unchanged = applyCommand(reviewed, {
+      type: 'guidance-update',
+      id: 'g1',
+      data: { text: ' Verify facts ' },
+    }).snapshot
+    expect(unchanged.guidance?.[0].reviewed).toBe(true)
+    const edited = applyCommand(unchanged, {
+      type: 'guidance-update',
+      id: 'g1',
+      data: { text: 'Verify scope', source: null },
+    })
+    expect(edited.snapshot.guidance?.[0]).toEqual({
+      id: 'g1',
+      text: 'Verify scope',
+      scope: 'session',
+      status: 'active',
+      reviewed: false,
+    })
+    expect(JSON.parse(edited.event.transition!.from)).toMatchObject({
+      text: 'Verify facts',
+      reviewed: true,
+    })
+    expect(JSON.parse(edited.event.transition!.to)).toMatchObject({
+      text: 'Verify scope',
+      reviewed: false,
+    })
+    const ended = applyCommand(edited.snapshot, { type: 'guidance-supersede', id: 'g1' }).snapshot
+    expect(ended.guidance?.[0].status).toBe('superseded')
+    expect(() => applyCommand(ended, { type: 'guidance-review', id: 'g1' })).toThrow()
+    const second =
+      applyCommand(ended, { type: 'guidance-add', data: { text: 'Check tests', scope: 'work' } })
+        .snapshot
+    expect(
+      applyCommand(second, { type: 'guidance-dismiss', id: 'g2' }).snapshot.guidance?.[1].status,
+    ).toBe('dismissed')
+  })
+
+  it('rejects invalid edits and caller-controlled status without changing the snapshot', () => {
+    expect(() =>
+      applyCommand(base, {
+        type: 'guidance-add',
+        data: { text: 'x', scope: 's', status: 'active' },
+      })
+    ).toThrow()
+    expect(() => applyCommand(base, { type: 'guidance-add', data: { text: 'a\nb', scope: 's' } }))
+      .toThrow()
+    const snapshot =
+      applyCommand(base, { type: 'guidance-add', data: { text: 'x', scope: 's' } }).snapshot
+    for (const data of [{}, { status: 'dismissed' }, { text: null }, { references: [null] }]) {
+      expect(() => applyCommand(snapshot, { type: 'guidance-update', id: 'g1', data })).toThrow()
+    }
+    expect(snapshot.guidance?.[0]).toMatchObject({ status: 'active', text: 'x' })
+  })
+})

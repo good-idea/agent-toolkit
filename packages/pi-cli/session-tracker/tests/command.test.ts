@@ -175,6 +175,7 @@ it('shows the field guide without reading or initializing an idle tracker, inclu
   expect(await readdir(f.dir)).toEqual([])
   f.ctx.mode = 'rpc'
   await f.run('guide')
+  expect(f.output[0]?.text).toContain('/tracker guidance')
   expect(f.output[0]?.text).toContain('Park a thread to defer its WorkItems')
   expect(f.output[0]?.text).toContain('/tracker open <work-item-id>')
   expect(f.output[0]?.text).not.toContain('\x1b[')
@@ -210,6 +211,7 @@ it('documents slash-only full and never consumes it from unrelated commands', as
   const f = await fixture()
   await runProgram(['init'], f.env)
   await f.run('status --help')
+  expect(f.output[0]?.text).toContain('/tracker guidance')
   expect(f.output[0]?.text).toContain('/tracker status --full')
   expect(f.output[0]?.text).toContain('/tracker guide')
   expect(f.output[0]?.text).toContain('/tracker ?')
@@ -492,4 +494,52 @@ it('offers the worker/review picker and dispatches only the user-selected worker
   await handler('open p', f.ctx)
   expect(messages).toHaveLength(1)
   expect((await runProgram(['show'], f.env)).stdout).toBe(before)
+})
+
+it('manages session guidance deliberately and displays it in the compact overlay', async () => {
+  const f = await fixture()
+  await runProgram(['init'], f.env)
+  await f.run('guidance')
+  expect(f.output[0]?.text).toContain('No active guidance')
+  await f.run('guidance add Verify decisions before proceeding')
+  expect(f.output[0]?.text).toContain('g1')
+  await f.run('guidance review')
+  expect(f.output[0]?.text).toContain('Verify decisions before proceeding')
+  expect(JSON.parse((await runProgram(['guidance-list'], f.env)).stdout)[0].reviewed).toBe(false)
+  await f.run('')
+  expect(f.output[0]?.text).toContain('Guidance: 1 active; 1 unreviewed')
+  await f.run('guidance review g1')
+  expect(JSON.parse((await runProgram(['guidance-list'], f.env)).stdout)[0]).toMatchObject({
+    status: 'active',
+    reviewed: true,
+    scope: 'session',
+  })
+  await f.run('guidance review')
+  expect(f.output[0]?.text).toContain('No guidance awaiting review')
+  await f.run('guidance review missing')
+  expect(f.output[0]?.level).toBe('error')
+  await f.run('guidance add')
+  expect(f.output[0]?.level).toBe('error')
+})
+
+it('guidance views omit inactive entries, bound compact output and escape terminal controls', async () => {
+  const f = await fixture()
+  await runProgram(['init'], f.env)
+  for (let i = 0; i < 5; i++) {
+    await runProgram([
+      'guidance-add',
+      JSON.stringify({ text: `Entry ${i}${i === 4 ? '\u001b[31m' : ''}`, scope: 'session' }),
+    ], f.env)
+  }
+  await runProgram(['guidance-dismiss', 'g4'], f.env)
+  await f.run('')
+  const compact = f.output[0]!.text
+  expect(compact).toContain('4 active; 4 unreviewed')
+  expect(compact).toContain('Entry 4')
+  expect(compact).not.toContain('Entry 3')
+  expect(compact).not.toContain('\u001b[31m')
+  expect(compact).toContain('more')
+  await f.run('guidance')
+  expect(f.output[0]!.text).toContain('Entry 0')
+  expect(f.output[0]!.text).not.toContain('Entry 3')
 })

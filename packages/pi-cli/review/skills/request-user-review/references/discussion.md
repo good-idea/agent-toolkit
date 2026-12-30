@@ -2,6 +2,12 @@
 
 Apply this to incoming **Lumiere review comments**, not a request to open a review. Don't create commits or windows. The attached agent owns the reply for each incoming thread. Use `lumiere_reply` with the supplied `repo`, `thread_id` and Markdown `body`. Follow the prompt's reply-only instructions. A question, mention or another agent's advice never authorizes edits. Wait for explicit reviewer approval in that thread and respect existing assignment boundaries.
 
+When a reviewer clearly corrects a reusable practice, preserve the scope and
+review-thread provenance. In an existing tracked session, the primary follows
+the session-tracker skill's guidance capture; a worker reports the candidate to
+the primary with its result, never writes the parent's tracker. Respect reply-only
+and assignment boundaries; a comment or question alone does not authorize edits.
+
 ## Route the newest reviewer comment
 
 Handle each thread separately. Only a leading, standalone `@orchestrator` or `@both` in the new reviewer text requests consultation. Ignore mentions in quoted history, code, diffs and earlier replies. These are conventions, not native Lumiere commands.

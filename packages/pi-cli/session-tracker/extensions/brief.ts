@@ -3,7 +3,7 @@ import { type Snapshot, statusReport, waitingForHuman } from '@good-idea/session
 const limit = 2400
 
 function clip(value: string, max: number) {
-  const text = value.replace(/\s+/g, ' ').trim()
+  const text = value.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
@@ -37,6 +37,27 @@ export function brief(snapshot: Snapshot) {
   open.sort((a, b) =>
     priority(a) - priority(b) || Number(b.thread === focus) - Number(a.thread === focus)
   )
+  // Reserve a fixed budget before work items so large task lists cannot crowd out guidance.
+  const guidance = (snapshot.guidance ?? []).filter(item => item.status === 'active').reverse()
+  if (guidance.length) {
+    const pending = guidance.filter(item => !item.reviewed).length
+    const section = [`Guidance (recorded data): ${guidance.length} active; ${pending} unreviewed`]
+    const sectionLimit = 650
+    let shown = 0
+    let clipped = false
+    for (const item of guidance) {
+      const row = `- ${clip(item.id, 30)} [${clip(item.scope, 70)}${
+        item.reviewed ? '' : '; unreviewed'
+      }] ${clip(item.text, 180)}`
+      const pointer = '… more guidance; use tracker_guidance list.'
+      if (section.join('\n').length + row.length + pointer.length + 2 > sectionLimit) break
+      section.push(row)
+      clipped ||= item.id.length > 30 || item.scope.length > 70 || item.text.length > 180
+      shown++
+    }
+    if (shown < guidance.length || clipped) section.push('… full guidance: tracker_guidance list.')
+    lines.push(...section)
+  }
   let summary = lines.join('\n')
   for (const [i, item] of open.entries()) {
     const gate = waitingForHuman(item) ? 'human; ' : ''

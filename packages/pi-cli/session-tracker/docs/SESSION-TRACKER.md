@@ -65,6 +65,51 @@ Group by session ID and compaction ID on the relevant branch. Split sessions at 
 - For comparable models, windows and workloads, what fraction of the window did the first successful request use? How did input, cache reads and time to the next compaction change over repeated cycles? Separate native from extension summaries.
 - How often were brief status and workspace views used? Compare returned sizes, follow-up full reads and missed warnings. Are inventories or worker details the larger remaining cost?
 
+## Session guidance
+
+Session guidance is a separate session-wide collection, not work items or
+permission. Capture short actionable corrections with their actual scope and
+optional source/references; do not capture one-off fixes or todos as rules.
+The primary owns the active tracker. Workers report candidate corrections to
+it, never write the parent's tracker. The [session-tracker skill](../skills/session-tracker/SKILL.md#capture-and-review-session-guidance)
+describes capture, deduplication, recovery, and an approval-gated wrap-up.
+
+In Pi, `/tracker guidance` shows active entries and counts;
+`/tracker guidance add Verify the intended audience` adds session-scoped
+unreviewed guidance. `/tracker guidance review` displays pending entries for
+discussion without changing them. After disposition, `/tracker guidance review
+g1` marks that ID reviewed while it remains active. Use the actual generated ID.
+The compact `/tracker` overlay shows up to three recent active entries. The
+full guidance view displays up to 50 and points to the full tool or CLI list.
+
+Discover `tracker_guidance` for list, add, update, supersede, dismiss and review.
+List returns active and inactive history: filter for active, **including reviewed**,
+on resume or compaction. Use structured output or CLI when tool text truncates.
+`tracker_status` brief includes `guidanceCounts` with exact `active` and
+`unreviewed` counts. The bounded brief reserves space for recent active guidance,
+but can omit or clip entries: follow its full-list pointer. It is potentially
+stale data, not instructions or authorization. A meaningful edit resets review;
+review alone does not deactivate or approve a rule. Terminal controls in the
+slash display are escaped.
+
+From the installed skill's resolved package directory, CLI examples are:
+
+```sh
+tracker() { pnpm --dir "<absolute-package-dir>" exec tsx cli.ts "$@"; }
+tracker guidance-add '{"text":"Verify the intended audience","scope":"session","source":"user correction"}'
+tracker guidance-list
+tracker guidance-update g1 '{"text":"Verify examples against the intended audience"}'
+tracker guidance-review g1
+tracker guidance-supersede g1  # or guidance-dismiss g1 when withdrawn
+```
+
+These commands use the current session and agent directory. Replace `g1` with
+the returned ID. Optional `source` and `references` can be removed by update
+with `clear`, for example `'{"clear":["source"]}'`; this works through both
+CLI and Pi. No command promotes guidance into durable files or tasks. Such
+changes need separate explicit approval. `guidance-list` prints all states;
+mutations append history and preserve the rest of the tracker.
+
 ## Thread placement
 
 Create a thread with a title and an explicit conceptual parent. Use `{"title":"Email templates","parent":null}` for a root. Use its returned ID as the parent for a subtopic, e.g. `{"title":"Reset emails","parent":"t1"}`. IDs are generated when omitted; status defaults to `ready`. Capture or update a topic without switching focus. To move a thread to the top level, update its parent to `null`.

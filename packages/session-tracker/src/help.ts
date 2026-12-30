@@ -112,6 +112,9 @@ Example: session-tracker review-set 02 '{"state":"blocked","worktree":"/tmp/work
  */
 export function jsonHelp(type: string): string {
   switch (type) {
+    case 'guidance-add':
+    case 'guidance-update':
+      return '\nFields: text and scope are required single-line strings up to 240 characters; references is an optional array of nonempty strings and source is optional nonempty text. Updates accept one or more fields; use null or clear: ["references", "source"] to remove optional fields (use clear with the Pi tool). Meaningful changes require review again. IDs and status are managed by the tracker.\n'
     case 'thread-create':
       return recordHelp('thread', true)
     case 'thread-update':

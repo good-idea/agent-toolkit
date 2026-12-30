@@ -94,6 +94,16 @@ export const workItemSchema = z.strictObject({
   status: statusSchema,
 })
 
+export const guidanceSchema = z.strictObject({
+  id,
+  text: briefNote,
+  scope: briefNote,
+  references: z.array(text).optional(),
+  source: text.optional(),
+  status: z.enum(['active', 'superseded', 'dismissed']),
+  reviewed: z.boolean(),
+})
+
 export const SNAPSHOT_VERSION = 2
 
 export const snapshotSchema = z.strictObject({
@@ -102,6 +112,7 @@ export const snapshotSchema = z.strictObject({
   returnTo: z.array(id),
   threads: z.array(threadSchema),
   workItems: z.array(workItemSchema),
+  guidance: z.array(guidanceSchema).optional(),
 })
 
 export type Snapshot = z.infer<typeof snapshotSchema>
@@ -216,6 +227,12 @@ function validateRelationships(snapshot: Snapshot): void {
   for (const record of records) {
     if (ids.has(record.id)) throw new Error(`Duplicate ID: ${record.id}`)
     ids.add(record.id)
+  }
+
+  const guidanceIds = new Set<string>()
+  for (const item of snapshot.guidance ?? []) {
+    if (guidanceIds.has(item.id)) throw new Error(`Duplicate guidance ID: ${item.id}`)
+    guidanceIds.add(item.id)
   }
 
   validateThreads(snapshot, threads)

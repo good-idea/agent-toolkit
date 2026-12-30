@@ -451,3 +451,63 @@ test('brief status bounds large plans and prioritizes human gates over completed
   expect(summary.length).toBeLessThanOrEqual(2400)
   expect(trackerVersion).toMatch(/^\d+\.\d+\.\d+$/)
 })
+
+test('guidance tool and CLI share persistent review and lifecycle state', async () => {
+  const tracker = setup()
+  await tracker.call('tracker_init', {})
+  await tracker.call('tracker_guidance', {
+    action: 'add',
+    data: { text: 'Verify assumptions', scope: 'session', references: ['notes'] },
+  })
+  const added = await tracker.call('tracker_guidance', {
+    action: 'add',
+    data: { text: 'Stay focused', scope: 'session' },
+  })
+  expect(added.structuredContent).toMatchObject({ result: [{ id: 'g2' }] })
+  let result = await runProgram(['guidance-list'], tracker.env)
+  expect(JSON.parse(result.stdout)).toEqual([{
+    id: 'g1',
+    text: 'Verify assumptions',
+    scope: 'session',
+    references: ['notes'],
+    status: 'active',
+    reviewed: false,
+  }, { id: 'g2', text: 'Stay focused', scope: 'session', status: 'active', reviewed: false }])
+  result = await runProgram(['guidance-review', 'g1'], tracker.env)
+  expect(result.exitCode).toBe(0)
+  expect((await tracker.call('tracker_guidance', { action: 'list' })).structuredContent)
+    .toMatchObject({ result: [{ id: 'g1', status: 'active', reviewed: true }, { id: 'g2' }] })
+  await tracker.call('tracker_guidance', {
+    action: 'update',
+    id: 'g1',
+    data: { text: 'Verify facts', clear: ['references'] },
+  })
+  expect(JSON.parse((await runProgram(['guidance-list'], tracker.env)).stdout)[0]).toMatchObject({
+    text: 'Verify facts',
+    reviewed: false,
+  })
+  expect(JSON.parse((await runProgram(['guidance-list'], tracker.env)).stdout)[0].references)
+    .toBeUndefined()
+  expect((await runProgram(['guidance-dismiss', 'g1'], tracker.env)).exitCode).toBe(0)
+  await expect(tracker.call('tracker_guidance', { action: 'review', id: 'g1' })).rejects.toThrow()
+  expect((await tracker.call('tracker_guidance', { action: 'list' })).structuredContent)
+    .toMatchObject({ result: [{ status: 'dismissed' }, { id: 'g2' }] })
+})
+
+test('brief exposes exact active and unreviewed guidance counts without counting inactive entries', async () => {
+  const tracker = setup()
+  await tracker.call('tracker_init', {})
+  for (const text of ['One', 'Two', 'Three']) {
+    await tracker.call('tracker_guidance', { action: 'add', data: { text, scope: 'session' } })
+  }
+  await tracker.call('tracker_guidance', { action: 'review', id: 'g1' })
+  await tracker.call('tracker_guidance', { action: 'supersede', id: 'g3' })
+  const result = await tracker.call('tracker_status', { view: 'brief' })
+  expect(result.structuredContent).toMatchObject({
+    result: { guidanceCounts: { active: 2, unreviewed: 1 } },
+  })
+  const summary = (result.structuredContent as { result: { summary: string } }).result.summary
+  expect(summary).toContain('One')
+  expect(summary).toContain('Two')
+  expect(summary).not.toContain('Three')
+})

@@ -775,3 +775,40 @@ test('legacy review inputs are rejected without changing snapshot or history', a
   }
   expect([readFileSync(snapshotPath, 'utf8'), readFileSync(eventsPath, 'utf8')]).toEqual(after)
 })
+
+test('guidance extends an existing v2 session without changing its task state and records transitions', async () => {
+  const { root, json, run } = createTestTracker()
+  await json('init')
+  await json('thread-create', { id: 't', title: 'Work', parent: null })
+  await json('focus', 't')
+  const before = await json('show')
+  expect(before.guidance).toBeUndefined()
+  expect(await json('guidance-list')).toEqual([])
+  await json('guidance-add', { text: 'Check context', scope: 'session' }, '--reason', 'Agreed')
+  await json('guidance-review', 'g1')
+  const after = await json('show')
+  expect(after.focus).toBe(before.focus)
+  expect(after.threads).toEqual(before.threads)
+  expect(after.workItems).toEqual(before.workItems)
+  expect(after.guidance).toEqual([{
+    id: 'g1',
+    text: 'Check context',
+    scope: 'session',
+    status: 'active',
+    reviewed: true,
+  }])
+  const path = join(root, 'session-tracker/s')
+  const history = readFileSync(join(path, 'events.jsonl'), 'utf8').trim().split('\n').map(line =>
+    JSON.parse(line)
+  )
+  expect(history.slice(-2)).toMatchObject([{
+    type: 'guidance-add',
+    affectedId: 'g1',
+    reason: 'Agreed',
+  }, { type: 'guidance-review', affectedId: 'g1' }])
+  const snapshotBytes = readFileSync(join(path, 'snapshot.json'), 'utf8')
+  const eventsBytes = readFileSync(join(path, 'events.jsonl'), 'utf8')
+  expect((await run('guidance-update', 'g1', { reviewed: false })).exitCode).not.toBe(0)
+  expect(readFileSync(join(path, 'snapshot.json'), 'utf8')).toBe(snapshotBytes)
+  expect(readFileSync(join(path, 'events.jsonl'), 'utf8')).toBe(eventsBytes)
+})

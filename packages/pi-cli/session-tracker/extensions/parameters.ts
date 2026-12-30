@@ -117,6 +117,44 @@ const completionCommon = {
 }
 const reviewComplete = Type.Object({ ...completionCommon, lumiere }, objectOptions)
 export const parameters = {
+  guidance: Type.Union([
+    Type.Object({ action: Type.Literal('list') }, objectOptions),
+    Type.Object({
+      action: Type.Literal('add'),
+      data: Type.Object({
+        text: Type.String({ minLength: 1, maxLength: 240 }),
+        scope: Type.String({ minLength: 1, maxLength: 240 }),
+        references: Type.Optional(list),
+        source: Type.Optional(text),
+      }, objectOptions),
+      ...metadata,
+    }, objectOptions),
+    Type.Object({
+      action: Type.Literal('update'),
+      id,
+      data: Type.Object(
+        {
+          ...updateFields({
+            text: Type.String({ minLength: 1, maxLength: 240 }),
+            scope: Type.String({ minLength: 1, maxLength: 240 }),
+            references: list,
+            source: text,
+          }, ['text', 'scope']),
+          clear: Type.Optional(
+            Type.Array(Type.Union([Type.Literal('source'), Type.Literal('references')]), {
+              minItems: 1,
+              uniqueItems: true,
+            }),
+          ),
+        },
+        { ...objectOptions, minProperties: 1 },
+      ),
+      ...metadata,
+    }, objectOptions),
+    ...['review', 'supersede', 'dismiss'].map(action =>
+      Type.Object({ action: Type.Literal(action), id, ...metadata }, objectOptions)
+    ),
+  ]),
   status: Type.Object({
     view: Type.Optional(
       Type.Union(

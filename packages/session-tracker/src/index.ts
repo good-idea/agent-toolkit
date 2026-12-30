@@ -19,6 +19,7 @@ export {
 export { createSessionStore } from './safe-store.js'
 export {
   completedReview,
+  guidanceSchema,
   parseSnapshot,
   type Snapshot,
   SNAPSHOT_VERSION,

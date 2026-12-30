@@ -28,3 +28,25 @@ const snapshot = await executeTracker({ type: 'show' }, identity)
 ```
 
 Public filesystem operations validate the explicit identity and path. Storage requires a private POSIX local filesystem and is disposable memory, not a shared or durable database. Run `pnpm --filter @good-idea/session-tracker smoke:pack` after an offline-capable frozen install to check a packed consumer and executable in an unrelated directory.
+
+## Session guidance
+
+Guidance is stored separately from work items, with generated IDs, a short
+single-line `text` and `scope`, optional `source` and `references`, lifecycle
+status and an independent review flag. Existing v2 snapshots remain readable.
+Use the real ID returned by the first command; `g1` below is illustrative.
+
+```sh
+session-tracker guidance-add '{"text":"Verify intended audience","scope":"session","source":"user correction"}'
+session-tracker guidance-list
+session-tracker guidance-update g1 '{"text":"Verify examples for the intended audience"}'
+session-tracker guidance-review g1
+session-tracker guidance-dismiss g1 # or guidance-supersede g1
+```
+
+The list includes active, superseded and dismissed entries; filter active
+entries including reviewed ones when recovering. Review keeps guidance active;
+meaningful edits reset review. Update can clear optional fields with
+`'{"clear":["source","references"]}'` or null. Mutations append history
+under the same lock and do not change task focus or readiness. Guidance is
+session data, not authorization or a durable project rule.

@@ -5,6 +5,7 @@ import {
 } from '@earendil-works/pi-coding-agent'
 import {
   executeTracker,
+  guidanceSchema,
   resolveSession,
   threadSchema,
   type TrackerOperation,
@@ -33,9 +34,13 @@ const outputSchema = Type.Object({
     version: Type.Optional(Type.Number()),
     trackerVersion: Type.Optional(Type.String()),
     summary: Type.Optional(Type.String()),
+    guidanceCounts: Type.Optional(
+      Type.Object({ active: Type.Number(), unreviewed: Type.Number() }),
+    ),
     view: Type.Optional(Type.String()),
     threads: Type.Optional(Type.Array(threadOutput)),
     workItems: Type.Optional(Type.Array(workItemOutput)),
+    guidance: Type.Optional(Type.Array(Type.Unsafe(z.toJSONSchema(guidanceSchema)))),
     record: Type.Optional(
       Type.Union([threadOutput, workItemOutput], {
         description: 'Affected thread or WorkItem, including review handoff ID when opened',
@@ -177,7 +182,7 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
     name: 'tracker_status',
     label: 'Tracker status',
     description:
-      'Read current session tracker: brief for bounded focus, gates and next steps; show for snapshot; full, actionable or attention for reports.',
+      'Read current session tracker: brief for bounded focus, gates, next steps and active/unreviewed guidance counts; show for snapshot; full, actionable or attention for reports.',
     parameters: parameters.status,
     async execute(_id, args, _signal, _update, ctx) {
       if (args.view === 'brief') {
@@ -187,6 +192,12 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
           trackerVersion,
           focus: state.focus,
           returnTo: state.returnTo,
+          guidanceCounts: {
+            active: (state.guidance ?? []).filter(item => item.status === 'active').length,
+            unreviewed: (state.guidance ?? []).filter(item =>
+              item.status === 'active' && !item.reviewed
+            ).length,
+          },
           summary: brief(state),
         })
       }
@@ -204,6 +215,33 @@ export default function registerTrackerTools(pi: ExtensionAPI) {
     parameters: parameters.init,
     async execute(_id, args, _signal, _update, ctx) {
       return run({ type: 'init', ...args }, ctx)
+    },
+  })
+  pi.registerTool({
+    name: 'tracker_guidance',
+    label: 'Tracker guidance',
+    namespace,
+    exposure: 'deferred',
+    description:
+      'List or manage session-wide guidance. Review keeps it active; meaningful edits require review again. Use update data.clear to remove source or references.',
+    parameters: parameters.guidance,
+    outputSchema: Type.Object({ result: Type.Array(Type.Unsafe(z.toJSONSchema(guidanceSchema))) }),
+    async execute(_id, args, _signal, _update, ctx) {
+      const session = await resolveSession(trackerEnv(ctx))
+      if (args.action === 'list') {
+        const snapshot = await executeTracker({ type: 'show' }, session)
+        return toolResult(snapshot.guidance ?? [])
+      }
+      const { action, ...rest } = args
+      const snapshot = await executeTracker(
+        { type: `guidance-${action}`, ...rest } as Exclude<TrackerOperation, { type: 'status' }>,
+        session,
+      )
+      const records = snapshot.guidance ?? []
+      const affected = action === 'add'
+        ? records.at(-1)
+        : records.find(item => 'id' in rest && item.id === rest.id)
+      return toolResult(affected ? [affected] : [])
     },
   })
   pi.registerTool({
